@@ -1,0 +1,29 @@
+{
+  "name": "sacramentoshop",
+  "version": "1.0.0",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "test:report": "playwright show-report"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/RominaGrasso/SacramentoShop.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/RominaGrasso/SacramentoShop/issues"
+  },
+  "homepage": "https://github.com/RominaGrasso/SacramentoShop#readme",
+  "description": "",
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
+  }
+}
