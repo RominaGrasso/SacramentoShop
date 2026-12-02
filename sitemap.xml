@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <!-- Dominio: ajustá la base si usás otro (www, otro TLD, etc.) -->
   <url>
     <loc>https://sacraadventures.com/</loc>
   </url>
@@ -8,20 +7,43 @@
     <loc>https://sacraadventures.com/Home/agencies.html</loc>
   </url>
   <url>
+    <loc>https://sacraadventures.com/Home/cancellation.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Home/privacy.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Home/terms.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/paquetes/index.html</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Actividades/aboutus.html</loc>
   </url>
   <url>
+    <loc>https://sacraadventures.com/Actividades/aftertour.html</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Actividades/asado-boat.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/asado-experience-montevideo.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/bar.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/barbot-brewpub.html</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Actividades/barbot.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/bike.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/bodega-boutique.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/bruma.html</loc>
@@ -30,19 +52,16 @@
     <loc>https://sacraadventures.com/Actividades/cabal.html</loc>
   </url>
   <url>
+    <loc>https://sacraadventures.com/Actividades/candombe.html</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Actividades/chivito.html</loc>
   </url>
   <url>
-    <loc>https://sacraadventures.com/Actividades/s34-gin.html</loc>
-  </url>
-  <url>
-    <loc>https://sacraadventures.com/Actividades/vinos.html</loc>
-  </url>
-  <url>
-    <loc>https://sacraadventures.com/Actividades/quinton.html</loc>
-  </url>
-  <url>
     <loc>https://sacraadventures.com/Actividades/coffee1.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/colonia-wellness.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/corporate-boat.html</loc>
@@ -51,10 +70,37 @@
     <loc>https://sacraadventures.com/Actividades/day.html</loc>
   </url>
   <url>
+    <loc>https://sacraadventures.com/Actividades/experiencia-bodega.html</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Actividades/food1.html</loc>
   </url>
   <url>
+    <loc>https://sacraadventures.com/Actividades/fullday-colonia.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/fullday-punta.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/golden-mile.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/golfcart.html</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Actividades/historic-lasliebres.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/hotel-royal.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/hotel-sheraton.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/kayak.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/la-josefina.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/lasliebres-dining.html</loc>
@@ -63,10 +109,22 @@
     <loc>https://sacraadventures.com/Actividades/lasliebres.html</loc>
   </url>
   <url>
-    <loc>https://sacraadventures.com/Actividades/hotel-royal.html</loc>
+    <loc>https://sacraadventures.com/Actividades/legado.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/mate.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/mision-night.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/montevideo-city-tour.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/montevideo-ciudad-vieja.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/night-walkingtour.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/night.html</loc>
@@ -75,16 +133,22 @@
     <loc>https://sacraadventures.com/Actividades/plaza1.html</loc>
   </url>
   <url>
-    <loc>https://sacraadventures.com/Actividades/fullday-colonia.html</loc>
+    <loc>https://sacraadventures.com/Actividades/private-walkingtour.html</loc>
   </url>
   <url>
-    <loc>https://sacraadventures.com/Actividades/traslado-plaza-letras.html</loc>
+    <loc>https://sacraadventures.com/Actividades/quinton.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/romantic.html</loc>
   </url>
   <url>
+    <loc>https://sacraadventures.com/Actividades/s34-gin.html</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Actividades/sio-night.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/sio.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/sunset-boat.html</loc>
@@ -93,15 +157,18 @@
     <loc>https://sacraadventures.com/Actividades/toros-night.html</loc>
   </url>
   <url>
+    <loc>https://sacraadventures.com/Actividades/traslado-plaza-letras.html</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/Actividades/vinos.html</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Actividades/walking-asado.html</loc>
   </url>
   <url>
+    <loc>https://sacraadventures.com/Actividades/walking-charco.html</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Actividades/walkingtour.html</loc>
-  </url>
-  <url>
-    <loc>https://sacraadventures.com/Actividades/private-walkingtour.html</loc>
-  </url>
-  <url>
-    <loc>https://sacraadventures.com/Actividades/colonia-wellness.html</loc>
   </url>
 </urlset>

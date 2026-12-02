@@ -2,9 +2,9 @@
 
 const translations = {
     en: {
-      home_doc_title: "Tours & Experiences in Colonia del Sacramento | Sacramento Adventures",
+      home_doc_title: "Tours and Experiences in Colonia del Sacramento | Sacramento Adventures",
       home_meta_description:
-        "Discover tours and experiences in Colonia del Sacramento, including wineries, gastronomy, nature and authentic local activities. Book online.",
+        "Book tours and experiences in Colonia del Sacramento, Uruguay: wineries, gastronomy, nature, walking tours and local activities. Official tour operator.",
       hero_title: "Discover Colonia Like a Local",
       hero_text: "Selected tours, excursions and experiences in Colonia del Sacramento.",
       hero_book_tagline: "Book online in less than 2 minutes",
@@ -1816,6 +1816,9 @@ golden_mile_step_note:
         "Departure times: 10:00, 11:00, 12:00, 13:00, 14:00, 15:00, 16:00 and 17:00",
       cabal_availability_whatsapp_notice:
         "Please confirm availability with us on WhatsApp before completing your reservation.",
+      cabal_doc_title: "Horseback Riding in Colonia del Sacramento | Sacramento Adventures",
+      cabal_meta_description:
+        "Guided horseback rides in Colonia del Sacramento: woodland and lagoon (1 hour) or beach (1 hour 30 minutes). Optional transfer. Book online.",
       cabal_about_heading: "About this experience",
       cabal_about_p:
         "Just 10 minutes from downtown Colonia del Sacramento, a unique natural setting awaits you. Choose a 1-hour ride through woodland and lagoon, or a 1 hour 30 minute beach ride. Along the way you'll meet our loyal companions: Cacha, Mana, Negrita, Bimbo, Rosi, and Carmelito — they'll make the experience even more special. Book your spot and discover Colonia from a whole new perspective!",
@@ -4580,9 +4583,9 @@ golden_mile_step_note:
       payment_wa_prefill: "Hello! I have a question about my Sacramento Adventures payment."
     },
     es: {
-      home_doc_title: "Excursiones en Colonia del Sacramento | Sacramento Adventures",
+      home_doc_title: "Excursiones y experiencias en Colonia del Sacramento | Sacramento Adventures",
       home_meta_description:
-        "Descubrí excursiones y experiencias en Colonia del Sacramento: tours, bodegas, gastronomía, naturaleza y actividades locales. Reservá online.",
+        "Reservá tours y experiencias en Colonia del Sacramento, Uruguay: bodegas, gastronomía, naturaleza, walking tours y actividades locales. Operador turístico oficial.",
       hero_title: "Descubrí Colonia como un local",
       hero_text: "Tours, excursiones y experiencias seleccionadas en Colonia del Sacramento.",
       hero_book_tagline: "Reservá online en menos de 2 minutos",
@@ -6395,6 +6398,9 @@ golden_mile_step_note:
         "Horarios de salida: 10:00, 11:00, 12:00, 13:00, 14:00, 15:00, 16:00 y 17:00 hs",
       cabal_availability_whatsapp_notice:
         "Por favor, confirmá disponibilidad con nosotros por WhatsApp antes de completar tu reserva.",
+      cabal_doc_title: "Cabalgata en Colonia del Sacramento | Sacramento Adventures",
+      cabal_meta_description:
+        "Cabalgatas guiadas en Colonia del Sacramento: monte y laguna (1 hora) o playa (1 hora 30 minutos). Traslado opcional. Reservá online.",
       cabal_about_heading: "Sobre esta experiencia",
       cabal_about_p:
         "A solo 10 minutos del centro de Colonia del Sacramento te espera un entorno natural único. Elegí una cabalgata de 1 hora por el monte y la laguna, o un paseo de 1 hora y 30 minutos por la playa. En el camino conocerás a nuestros fieles compañeros: Cacha, Mana, Negrita, Bimbo, Rosi y Carmelito, quienes harán que la experiencia sea aún más especial. ¡Reservá tu lugar y vení a descubrir Colonia desde otra perspectiva!",
@@ -9160,9 +9166,9 @@ golden_mile_step_note:
       payment_wa_prefill: "¡Hola! Tengo una consulta sobre mi pago en Sacramento Adventures."
     },
     pt: {
-      home_doc_title: "Passeios em Colonia del Sacramento | Sacramento Adventures",
+      home_doc_title: "Passeios e experiências em Colonia del Sacramento | Sacramento Adventures",
       home_meta_description:
-        "Descubra passeios e experiências em Colonia del Sacramento, incluindo vinícolas, gastronomia, natureza e atividades locais. Reserve online.",
+        "Reserve passeios e experiências em Colonia del Sacramento, Uruguai: vinícolas, gastronomia, natureza, walking tours e atividades locais. Operador turístico oficial.",
       hero_title: "Descubra Colonia",
       hero_text: "Passeios, excursões e experiências selecionadas em Colonia del Sacramento.",
       hero_book_tagline: "Reserve online em menos de 2 minutos",
@@ -10973,6 +10979,9 @@ golden_mile_step_note:
         "Horários de partida: 10:00, 11:00, 12:00, 13:00, 14:00, 15:00, 16:00 e 17:00 h",
       cabal_availability_whatsapp_notice:
         "Por favor, confirme a disponibilidade conosco pelo WhatsApp antes de concluir sua reserva.",
+      cabal_doc_title: "Cavalgada em Colonia del Sacramento | Sacramento Adventures",
+      cabal_meta_description:
+        "Cavalgadas guiadas em Colonia del Sacramento: bosque e lagoa (1 hora) ou praia (1 hora 30 minutos). Traslado opcional. Reserve online.",
       cabal_about_heading: "Sobre a experiência",
       cabal_about_p:
         "A apenas 10 minutos do centro de Colonia del Sacramento, um cenário natural único te espera. Escolha uma cavalgada de 1 hora pelo bosque e a lagoa, ou um passeio de 1 hora e 30 minutos pela praia. No caminho, você conhecerá nossos fiéis companheiros: Cacha, Mana, Negrita, Bimbo, Rosi e Carmelito, que tornarão a experiência ainda mais especial. Reserve seu lugar e venha descobrir Colonia por outro ângulo!",
@@ -14780,6 +14789,14 @@ function initRentPopupBehavior() {
       const dict = translations[language];
       if (dict && Object.prototype.hasOwnProperty.call(dict, key) && "placeholder" in el) {
         el.setAttribute("placeholder", dict[key]);
+      }
+    });
+
+    document.querySelectorAll("[data-translate-content]").forEach((el) => {
+      const key = el.dataset.translateContent;
+      const dict = translations[language];
+      if (dict && Object.prototype.hasOwnProperty.call(dict, key)) {
+        el.setAttribute("content", dict[key]);
       }
     });
 
