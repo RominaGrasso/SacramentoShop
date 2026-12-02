@@ -4,7 +4,8 @@ const {
   TRACKING_URL,
   seedChosenLanguage,
   openHome,
-  openCabal
+  openCabal,
+  revealHomeKayakCard
 } = require("./helpers/site");
 
 const ORIGIN = "https://sacraadventures.com";
@@ -63,9 +64,10 @@ test.describe("i18n PoC behavior with JavaScript", () => {
   }) => {
     await seedChosenLanguage(page, "en");
     await openHome(page, "es");
-    const kayak = page.locator('#experiences a[href*="kayak.html"]').first();
+    const card = await revealHomeKayakCard(page);
+    const kayak = card.locator("a.btn").first();
     const href = await kayak.getAttribute("href");
-    expect(href).toMatch(/\/Actividades\/kayak\.html/);
+    expect(href).toMatch(/kayak(?:\.html)?(?:$|[?#])/i);
     expect(href).toContain("sacramento_lang=es");
     expect(await kayak.getAttribute("rel")).toMatch(/noopener/);
     expect(await kayak.getAttribute("target")).toBe("_blank");

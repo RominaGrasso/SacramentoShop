@@ -1,4 +1,45 @@
+const { expect } = require("@playwright/test");
+
 const CHECKOUT_URL = "https://checkout.example.test/pay/cabal-regression";
+
+const PAYMENT_PAGES = {
+  success: {
+    path: /\/home\/payment-success(?:\.html)?$/i,
+    bodyClass: "page-payment-success",
+    title: /payment confirmed/i
+  },
+  pending: {
+    path: /\/home\/payment-pending(?:\.html)?$/i,
+    bodyClass: "page-payment-pending",
+    title: /payment pending/i
+  },
+  failed: {
+    path: /\/home\/payment-failed(?:\.html)?$/i,
+    bodyClass: "page-payment-failed",
+    title: /payment not completed/i
+  }
+};
+
+function isPaymentReturnUrl(url) {
+  return /\/home\/payment-return(?:\.html)?(?:[/?#]|$)/i.test(String(url || ""));
+}
+
+async function expectPaymentOutcomePage(page, outcome, { ref } = {}) {
+  const spec = PAYMENT_PAGES[outcome];
+  await page.waitForURL((url) => spec.path.test(url.pathname) && !isPaymentReturnUrl(url.href));
+  const parsed = new URL(page.url());
+  expect(isPaymentReturnUrl(parsed.href)).toBe(false);
+  expect(parsed.pathname).toMatch(spec.path);
+  const bodyClass = (await page.locator("body").getAttribute("class")) || "";
+  const tokens = bodyClass.split(/\s+/).filter(Boolean);
+  expect(tokens).toContain(spec.bodyClass);
+  expect(tokens).not.toContain("page-payment-return");
+  await expect(page.locator("h1.payment-result__title")).toBeVisible();
+  await expect(page.locator("h1.payment-result__title")).toHaveText(spec.title);
+  if (ref) {
+    expect(parsed.searchParams.get("ref")).toBe(ref);
+  }
+}
 
 async function interceptPayments(page, options = {}) {
   const capture = {
@@ -89,6 +130,9 @@ async function startCabalReserve(page) {
 
 module.exports = {
   CHECKOUT_URL,
+  PAYMENT_PAGES,
   interceptPayments,
-  startCabalReserve
+  startCabalReserve,
+  isPaymentReturnUrl,
+  expectPaymentOutcomePage
 };

@@ -93,6 +93,21 @@
     }
   }
 
+  function validLang(value) {
+    const lang = String(value || "")
+      .trim()
+      .toLowerCase();
+    return VALID.has(lang) ? lang : null;
+  }
+
+  function normalizePathname(pathname) {
+    return String(pathname || "").replace(/\\/g, "/");
+  }
+
+  function pathnameKey(pathname) {
+    return normalizePathname(pathname).replace(/\/+$/, "") || "/";
+  }
+
   function getLocaleFromPath(pathname) {
     const raw =
       pathname ||
@@ -100,6 +115,29 @@
       "";
     const match = String(raw).match(/^\/(en|es|pt)(?=\/|$)/i);
     return match ? match[1].toLowerCase() : null;
+  }
+
+  /**
+   * Home aliases after Pretty URLs or relative links (not /home/payment-*).
+   * Localized /en|/es|/pt paths are never aliases.
+   */
+  function isHomeAlias(pathname) {
+    if (getLocaleFromPath(pathname)) return false;
+    const key = pathnameKey(pathname).toLowerCase();
+    return key === "/home" || key === "/home/index" || key === "/home/index.html";
+  }
+
+  /**
+   * Cabalgata aliases (legacy file + Pretty URL). Localized /{lang}/actividades/cabal/ is not an alias.
+   */
+  function isCabalAlias(pathname) {
+    if (getLocaleFromPath(pathname)) return false;
+    const key = pathnameKey(pathname).toLowerCase();
+    return key === "/actividades/cabal" || key === "/actividades/cabal.html";
+  }
+
+  function activeViewLang() {
+    return getLocaleFromPath() || getViewLanguage() || getStoredLanguage();
   }
 
   function isLanguageGatewayPath(pathname) {
@@ -201,21 +239,76 @@
     return safe;
   }
 
-  function consumeViewLangQuery() {
+  function hrefOf(url) {
+    return url.pathname + url.search + url.hash;
+  }
+
+  function replaceLocation(url) {
+    const next = hrefOf(url);
+    if (window.history && window.history.replaceState) {
+      window.history.replaceState(null, "", next);
+    }
+  }
+
+  function applyDocumentLang(lang) {
+    if (!validLang(lang) || typeof document === "undefined") return;
+    document.documentElement.lang = lang;
+    document.documentElement.classList.add("sacramento-lang-ready");
+    global.__SACRAMENTO_ACTIVE_LANG__ = lang;
+  }
+
+  /**
+   * Explicit vs legacy:
+   * - Path /en|/es|/pt is an explicit localized URL. It always wins.
+   *   sacramento_lang is stripped and never changes that locale (residual query).
+   * - Home/Cabalgata aliases are legacy entry points. A valid sacramento_lang is
+   *   recovered, then we replace to the localized path and drop the param.
+   * Netlify 301 /home → /en/?sacramento_lang=es is indistinguishable from an
+   * explicit visit to /en/?sacramento_lang=es, so we do not recover on localized
+   * paths. In-site links are rewritten to /{lang}/ so that 301 is not used.
+   */
+  function recoverLegacyLanguage() {
     if (typeof window === "undefined" || !window.location) return;
     try {
       const url = new URL(window.location.href);
-      const fromQuery = url.searchParams.get(VIEW_QUERY);
-      if (fromQuery && VALID.has(fromQuery.toLowerCase())) {
-        setViewLanguage(fromQuery.toLowerCase());
+      const queryLang = validLang(url.searchParams.get(VIEW_QUERY));
+      const hadQuery = url.searchParams.has(VIEW_QUERY);
+      if (hadQuery) url.searchParams.delete(VIEW_QUERY);
+
+      const pathLocale = getLocaleFromPath(url.pathname);
+      if (pathLocale) {
+        setViewLanguage(pathLocale);
+        applyDocumentLang(pathLocale);
+        if (hadQuery) replaceLocation(url);
+        return;
       }
-      if (url.searchParams.has(VIEW_QUERY)) {
-        url.searchParams.delete(VIEW_QUERY);
-        const next = url.pathname + url.search + url.hash;
-        if (window.history && window.history.replaceState) {
-          window.history.replaceState(null, "", next);
+
+      if (isLanguageGatewayPath(url.pathname)) {
+        if (queryLang) setViewLanguage(queryLang);
+        if (hadQuery) replaceLocation(url);
+        return;
+      }
+
+      if (isHomeAlias(url.pathname) || isCabalAlias(url.pathname)) {
+        const lang =
+          queryLang || getViewLanguage() || getStoredLanguage() || detectLanguageFromNavigator();
+        setViewLanguage(lang);
+        url.pathname = isHomeAlias(url.pathname)
+          ? "/" + lang + "/"
+          : "/" + lang + "/actividades/cabal/";
+        const next = hrefOf(url);
+        const current = hrefOf(new URL(window.location.href));
+        if (next !== current && !global.__SACRAMENTO_LEGACY_LANG_REDIRECT__) {
+          global.__SACRAMENTO_LEGACY_LANG_REDIRECT__ = true;
+          window.location.replace(next);
         }
+        return;
       }
+
+      if (queryLang) setViewLanguage(queryLang);
+      if (hadQuery) replaceLocation(url);
+      const view = getViewLanguage();
+      if (view) applyDocumentLang(view);
     } catch (_) {
       /* ignore */
     }
@@ -224,15 +317,31 @@
   function decorateUrlWithViewLang(url, lang) {
     if (!url || !lang || !VALID.has(lang)) return url;
     if (getLocaleFromPath(url.pathname) || isLanguageGatewayPath(url.pathname)) return url;
-    const path = url.pathname.replace(/\\/g, "/");
+    if (isHomeAlias(url.pathname) || isCabalAlias(url.pathname)) return url;
+    const path = normalizePathname(url.pathname);
     if (!path || path === "/") return url;
     url.searchParams.set(VIEW_QUERY, lang);
     return url;
   }
 
+  function applyLangToInternalUrl(url, lang) {
+    if (!url || !validLang(lang)) return url;
+    if (isHomeAlias(url.pathname)) {
+      url.pathname = "/" + lang + "/";
+      url.searchParams.delete(VIEW_QUERY);
+      return url;
+    }
+    if (isCabalAlias(url.pathname)) {
+      url.pathname = "/" + lang + "/actividades/cabal/";
+      url.searchParams.delete(VIEW_QUERY);
+      return url;
+    }
+    return decorateUrlWithViewLang(url, lang);
+  }
+
   function rewriteLocaleAwareInternalLinks(root) {
     if (typeof document === "undefined" || typeof window === "undefined") return;
-    const lang = getLocaleFromPath() || getViewLanguage();
+    const lang = activeViewLang();
     if (!lang || !VALID.has(lang)) return;
     const scope = root && root.querySelectorAll ? root : document;
     scope.querySelectorAll("a[href]").forEach((anchor) => {
@@ -253,15 +362,8 @@
         return;
       }
       if (url.origin !== window.location.origin) return;
-      const pathname = url.pathname.replace(/\\/g, "/");
-      if (/\/Home\/index\.html$/i.test(pathname)) {
-        url.pathname = "/" + lang + "/";
-      } else if (/\/Actividades\/cabal\.html$/i.test(pathname)) {
-        url.pathname = "/" + lang + "/actividades/cabal/";
-      } else {
-        decorateUrlWithViewLang(url, lang);
-      }
-      anchor.setAttribute("href", url.pathname + url.search + url.hash);
+      applyLangToInternalUrl(url, lang);
+      anchor.setAttribute("href", hrefOf(url));
     });
   }
 
@@ -271,19 +373,13 @@
     window.__SACRAMENTO_OPEN_WRAPPED__ = true;
     const original = window.open.bind(window);
     window.open = function (url, target, features) {
-      const lang = getLocaleFromPath() || getViewLanguage();
+      const lang = activeViewLang();
       if (url && lang && typeof url === "string") {
         try {
           const resolved = new URL(url, window.location.href);
           if (resolved.origin === window.location.origin) {
-            if (/\/Home\/index\.html$/i.test(resolved.pathname)) {
-              resolved.pathname = "/" + lang + "/";
-            } else if (/\/Actividades\/cabal\.html$/i.test(resolved.pathname)) {
-              resolved.pathname = "/" + lang + "/actividades/cabal/";
-            } else {
-              decorateUrlWithViewLang(resolved, lang);
-            }
-            url = resolved.pathname + resolved.search + resolved.hash;
+            applyLangToInternalUrl(resolved, lang);
+            url = hrefOf(resolved);
           }
         } catch (_) {
           /* keep original url */
@@ -310,21 +406,16 @@
   global.sacramentoNavigateToLocalizedLang = navigateToLocalizedLang;
   global.sacramentoRewriteLocaleAwareInternalLinks = rewriteLocaleAwareInternalLinks;
   global.sacramentoResolveSiteUrl = resolveSiteUrl;
+  global.sacramentoIsHomeAlias = isHomeAlias;
+  global.sacramentoIsCabalAlias = isCabalAlias;
+  global.sacramentoValidLang = validLang;
   global.__SACRAMENTO_ASSETS_BASE__ = "/Assets/";
   global.__SACRAMENTO_HOME_BASE__ = "/Home/";
 
   clearLegacyViewLanguage();
-  consumeViewLangQuery();
+  recoverLegacyLanguage();
 
-  const pathLocale = getLocaleFromPath();
-  if (pathLocale) {
-    setViewLanguage(pathLocale);
-    if (typeof document !== "undefined") {
-      document.documentElement.lang = pathLocale;
-      document.documentElement.classList.add("sacramento-lang-ready");
-    }
-    global.__SACRAMENTO_ACTIVE_LANG__ = pathLocale;
-  } else if (typeof document !== "undefined" && !hasUserChosenLanguage()) {
+  if (typeof document !== "undefined" && isLanguageGatewayPath() && !hasUserChosenLanguage()) {
     document.documentElement.classList.add("sacramento-awaiting-lang");
   }
 

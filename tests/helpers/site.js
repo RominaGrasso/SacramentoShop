@@ -327,6 +327,78 @@ async function openGateway(page) {
   await page.goto("/");
 }
 
+async function revealHomeCard(page, card) {
+  const more = page.locator("#homeExperiencesMoreBtn");
+  await page.locator("#experiences").waitFor();
+  if (!(await card.isVisible().catch(() => false))) {
+    await expect(more).toBeVisible();
+    if ((await more.getAttribute("aria-expanded")) !== "true") {
+      await more.click();
+    }
+  }
+  await expect(card).toBeVisible();
+  return card;
+}
+
+async function revealHomeKayakCard(page) {
+  return revealHomeCard(page, page.locator("#home-kayak-card"));
+}
+
+async function revealHomeMateCard(page) {
+  return revealHomeCard(page, page.locator(".card:has(#home-mateonly-meta-panel)"));
+}
+
+async function revealHomeCabalCard(page) {
+  return revealHomeCard(page, page.locator("#home-cabal-card"));
+}
+
+async function expectLocalizedHome(page, lang) {
+  await page.waitForURL(new RegExp(`/${lang}/(?:\\?.*)?(?:#.*)?$`));
+  expect(new URL(page.url()).pathname).toMatch(new RegExp(`^/${lang}/?$`));
+  expect(new URL(page.url()).searchParams.has("sacramento_lang")).toBe(false);
+  await expect(page.locator("html")).toHaveAttribute("lang", lang);
+  await expect(page.locator("h1[data-translate='hero_title']")).toHaveText(COPY[lang].hero);
+}
+
+/**
+ * Netlify Pretty URL + i18n 301s from feature/seo-improvements.
+ * If a click still targets /home or legacy cabal, the browser lands on /en/
+ * and language-preserving tests fail — reproducing the DP defect locally.
+ */
+async function simulateNetlifyI18nRedirects(page) {
+  await page.route(
+    (url) => {
+      let path;
+      try {
+        path = new URL(url).pathname;
+      } catch {
+        return false;
+      }
+      const key = path.replace(/\/+$/, "").toLowerCase() || "/";
+      return (
+        key === "/home" ||
+        key === "/home/index" ||
+        key === "/home/index.html" ||
+        key === "/actividades/cabal" ||
+        key === "/actividades/cabal.html"
+      );
+    },
+    async (route) => {
+      const current = new URL(route.request().url());
+      const key = current.pathname.replace(/\/+$/, "").toLowerCase();
+      const destPath = key.includes("cabal") ? "/en/actividades/cabal/" : "/en/";
+      await route.fulfill({
+        status: 301,
+        headers: {
+          location: destPath + current.search + current.hash,
+          "content-type": "text/plain"
+        },
+        body: ""
+      });
+    }
+  );
+}
+
 async function choosePromptLanguage(page, lang) {
   const prompt = page.locator("#sacramentoLanguagePrompt");
   await prompt.waitFor();
@@ -365,5 +437,11 @@ module.exports = {
   openHome,
   openCabal,
   openGateway,
+  revealHomeCard,
+  revealHomeKayakCard,
+  revealHomeMateCard,
+  revealHomeCabalCard,
+  expectLocalizedHome,
+  simulateNetlifyI18nRedirects,
   choosePromptLanguage
 };

@@ -9,7 +9,11 @@ const {
   gtagConfigs,
   seedChosenLanguage,
   openHome,
+  revealHomeKayakCard,
+  expectLocalizedHome,
+  simulateNetlifyI18nRedirects,
   openCabal,
+  blockTracking,
   blockCustomerNotifications,
   stubWhatsAppOpener,
   capturedWhatsApp
@@ -173,23 +177,34 @@ test.describe("Language tab isolation and navigation", () => {
     expect(await page.evaluate(() => sessionStorage.getItem("sacramentoViewLang"))).toBe("pt");
   });
 
-  test("legacy kayak and back-home stay on the active view language", async ({ page, context }) => {
+  test("legacy kayak and back-home stay on the active view language", async ({ page }) => {
+    await simulateNetlifyI18nRedirects(page);
     await seedChosenLanguage(page, "en");
     await openHome(page, "es");
-    const kayak = page.locator('#experiences a[href*="kayak.html"]').first();
+    const card = await revealHomeKayakCard(page);
+    await expect(card).toBeVisible();
+    const kayak = card.locator("a.btn").first();
     const href = await kayak.getAttribute("href");
+    expect(href).toMatch(/kayak(?:\.html)?(?:$|[?#])/i);
     expect(href).toContain("sacramento_lang=es");
     expect(await kayak.getAttribute("rel")).toMatch(/noopener/);
     expect(await kayak.getAttribute("target")).toBe("_blank");
 
-    const activity = await context.newPage();
-    await activity.goto(href);
+    const popupPromise = page.waitForEvent("popup");
+    await kayak.click();
+    const activity = await popupPromise;
+    await simulateNetlifyI18nRedirects(activity);
+    await blockTracking(activity);
+    await activity.waitForLoadState("domcontentloaded");
     await expect(activity.locator("html")).toHaveAttribute("lang", "es");
-    await expect(activity.locator("a.logo")).toHaveAttribute("href", /\/es\//);
-    await activity.locator("a.logo").click();
-    await activity.waitForURL(/\/es\/(?:\?.*)?(?:#.*)?$/);
-    await expect(activity.locator("h1[data-translate='hero_title']")).toHaveText(COPY.es.hero);
+
+    const logo = activity.locator("a.logo");
+    await expect(logo).toHaveAttribute("href", /\/es\/(?:\?.*)?(?:#.*)?$/);
+    expect(await logo.getAttribute("href")).not.toMatch(/sacramento_lang=/);
+    await logo.click();
+    await expectLocalizedHome(activity, "es");
     expect(await activity.evaluate(() => localStorage.getItem("selectedLanguage"))).toBe("en");
+    expect(await activity.evaluate(() => sessionStorage.getItem("sacramentoViewLang"))).toBe("es");
     await activity.close();
   });
 });

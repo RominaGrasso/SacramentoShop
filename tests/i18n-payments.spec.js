@@ -6,7 +6,12 @@ const {
   stubWhatsAppOpener,
   capturedWhatsApp
 } = require("./helpers/site");
-const { CHECKOUT_URL, interceptPayments, startCabalReserve } = require("./helpers/payments");
+const {
+  CHECKOUT_URL,
+  interceptPayments,
+  startCabalReserve,
+  expectPaymentOutcomePage
+} = require("./helpers/payments");
 
 const LOCALES = ["en", "es", "pt"];
 
@@ -191,30 +196,34 @@ test.describe("Confirmation URL construction", () => {
 
 test.describe("Payment return pages (mocked, /Home)", () => {
   test("approved result routes to payment-success.html", async ({ page }) => {
-    await interceptPayments(page, {
+    const capture = await interceptPayments(page, {
       resultBody: { paymentStatus: "approved" }
     });
     await seedChosenLanguage(page, "en");
     await page.goto("/Home/payment-return.html?ref=poc-approved");
-    await page.waitForURL(/\/Home\/payment-success\.html/);
+    await expectPaymentOutcomePage(page, "success");
+    expect(capture.resultGets.some((url) => /ref=poc-approved/.test(url))).toBe(true);
+    expect(capture.resolvePosts).toEqual([]);
   });
 
   test("pending result routes to payment-pending.html", async ({ page }) => {
-    await interceptPayments(page, {
+    const capture = await interceptPayments(page, {
       resultBody: { paymentStatus: "pending" }
     });
     await seedChosenLanguage(page, "en");
     await page.goto("/Home/payment-return.html?ref=poc-pending");
-    await page.waitForURL(/\/Home\/payment-pending\.html/);
+    await expectPaymentOutcomePage(page, "pending", { ref: "poc-pending" });
+    expect(capture.resultGets.some((url) => /ref=poc-pending/.test(url))).toBe(true);
   });
 
   test("rejected result routes to payment-failed.html", async ({ page }) => {
-    await interceptPayments(page, {
+    const capture = await interceptPayments(page, {
       resultBody: { paymentStatus: "failed" }
     });
     await seedChosenLanguage(page, "en");
     await page.goto("/Home/payment-return.html?ref=poc-failed");
-    await page.waitForURL(/\/Home\/payment-failed\.html/);
+    await expectPaymentOutcomePage(page, "failed", { ref: "poc-failed" });
+    expect(capture.resultGets.some((url) => /ref=poc-failed/.test(url))).toBe(true);
   });
 
   test("cancelled query routes to payment-failed.html without calling Plexo checkout", async ({
@@ -225,8 +234,9 @@ test.describe("Payment return pages (mocked, /Home)", () => {
     });
     await seedChosenLanguage(page, "en");
     await page.goto("/Home/payment-return.html?ref=poc-cancel&cancel=1");
-    await page.waitForURL(/\/Home\/payment-failed\.html/);
+    await expectPaymentOutcomePage(page, "failed", { ref: "poc-cancel" });
     expect(capture.resultGets).toEqual([]);
+    expect(capture.resolvePosts).toEqual([]);
   });
 });
 
