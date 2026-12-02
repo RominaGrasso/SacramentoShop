@@ -91,13 +91,14 @@ test.describe("Gateway tracking skip", () => {
       await seedChosenLanguage(page, lang);
       await page.goto(`/${CAMPAIGN_SEARCH}${CAMPAIGN_HASH}`);
       await page.waitForURL(new RegExp(`/${lang}/`));
+      await page.locator("h1[data-translate='hero_title']").waitFor();
       expectCampaignAttribution(page.url());
 
-      const log = await readTrackingLog(page);
-      expectGtagConfigured(log);
-      expectPixelArmed(log);
+      await expect.poll(async () => gtagConfigs(await readTrackingLog(page)).length).toBe(1);
+      await expect.poll(async () => pixelInits(await readTrackingLog(page)).length).toBe(1);
+      await expect.poll(async () => pixelPageViews(await readTrackingLog(page)).length).toBeGreaterThan(0);
       expect(trackingHitsOnGateway(hits)).toEqual([]);
-      expect(trackingHitsOnLocale(hits, lang).length).toBeGreaterThan(0);
+      await expect.poll(() => trackingHitsOnLocale(hits, lang).length).toBeGreaterThan(0);
     });
   }
 
@@ -130,12 +131,15 @@ test.describe("Gateway tracking skip", () => {
     await page.goto("/");
     await choosePromptLanguage(page, "es");
     await page.locator("h1[data-translate='hero_title']").waitFor();
-    await dismissWelcomeIfPresent(page);
+    const welcomeDismiss = page.locator("#sacramentoWelcomeModal [data-welcome-dismiss]");
+    await expect(welcomeDismiss).toBeVisible();
+    await welcomeDismiss.click();
+    await expect(page.locator("#sacramentoWelcomeModal")).not.toHaveClass(/active/);
     expect(metaHits(hits)).toEqual([]);
     expectPixelQuiet(await readTrackingLog(page));
     await page.waitForFunction(() => typeof window.sacramentoOpenCookiePreferences === "function");
     await page.evaluate(() => window.sacramentoOpenCookiePreferences());
-    await page.locator("#cookie-consent").waitFor({ state: "visible" });
+    await expect(page.locator("#cookie-consent")).toBeVisible();
     await page.locator("#cookie-consent .cookie-consent__btn--accept").click();
     await expect
       .poll(async () => consentState(await readTrackingLog(page)))

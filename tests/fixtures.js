@@ -1,9 +1,14 @@
 const { test: base, expect } = require("@playwright/test");
-const { blockTracking } = require("./helpers/site");
+const { attachAutomationRoutes, patchNavigationToDomContentLoaded } = require("./helpers/site");
 
 const test = base.extend({
+  context: async ({ context }, use) => {
+    await attachAutomationRoutes(context);
+    context.on("page", patchNavigationToDomContentLoaded);
+    await use(context);
+  },
   page: async ({ page }, use) => {
-    await blockTracking(page);
+    patchNavigationToDomContentLoaded(page);
     await use(page);
   }
 });

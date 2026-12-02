@@ -2,6 +2,7 @@ const fs = require("fs");
 const path = require("path");
 const { test, expect } = require("./fixtures");
 const {
+  COPY,
   seedLanguagePreference,
   choosePromptLanguage,
   dismissWelcomeIfPresent,
@@ -23,7 +24,18 @@ function cookieSource() {
 }
 
 async function waitForCookieConsentScript(page) {
-  await page.waitForFunction(() => typeof window.sacramentoOpenCookiePreferences === "function");
+  const deadline = Date.now() + 15_000;
+  while (Date.now() < deadline) {
+    if (await page.evaluate(() => typeof window.sacramentoOpenCookiePreferences === "function")) {
+      return;
+    }
+    try {
+      await page.clock.fastForward(50);
+    } catch {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+  throw new Error("cookie consent script did not initialize");
 }
 
 test("cookie banner delay remains 8000ms as on main", () => {
@@ -101,6 +113,7 @@ for (const viewport of VIEWPORTS) {
         const next = lang === "en" ? "es" : "en";
         await page.locator(`header .lang-btn[data-lang="${next}"]`).click();
         await page.waitForURL(new RegExp(`/${next}/`));
+        await expect(page.locator("h1[data-translate='hero_title']")).toHaveText(COPY[next].hero);
         await waitForCookieConsentScript(page);
         await page.clock.fastForward(COOKIE_DELAY_MS + 250);
         await expect(page.locator("#cookie-consent")).toHaveCount(0);

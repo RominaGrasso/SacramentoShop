@@ -13,7 +13,7 @@ const {
   expectLocalizedHome,
   simulateNetlifyI18nRedirects,
   openCabal,
-  blockTracking,
+  NAV_READY,
   blockCustomerNotifications,
   stubWhatsAppOpener,
   capturedWhatsApp
@@ -194,8 +194,7 @@ test.describe("Language tab isolation and navigation", () => {
     await kayak.click();
     const activity = await popupPromise;
     await simulateNetlifyI18nRedirects(activity);
-    await blockTracking(activity);
-    await activity.waitForLoadState("domcontentloaded");
+    await activity.waitForURL(/\/(Actividades|actividades)\//i, NAV_READY);
     await expect(activity.locator("html")).toHaveAttribute("lang", "es");
 
     const logo = activity.locator("a.logo");
@@ -241,21 +240,26 @@ test.describe("Tracking probes", () => {
     await seedChosenLanguage(page, "en");
     await page.goto("/en/");
     await page.locator("h1[data-translate='hero_title']").waitFor();
+    await expect.poll(async () => gtagConfigs(await readTrackingLog(page)).length).toBe(1);
     const log = await readTrackingLog(page);
-    const configs = log.filter(
-      (row) =>
-        row.source === "dataLayer" &&
-        (row.command === "config" || (row.args && row.args[0] && row.args[0][0] === "config"))
-    );
     const pixelViews = log.filter(
       (row) =>
         row.source === "fbq" &&
         Array.isArray(row.args) &&
         (row.args[0] === "track" || row.args[0] === "init")
     );
-    expect(configs.length).toBe(1);
     expect(pixelViews.filter((row) => row.args[0] === "init").length).toBeLessThanOrEqual(1);
-    expect(pixelViews.filter((row) => row.args[1] === "PageView" || row.args[0] === "track").length).toBeGreaterThan(0);
+    await expect
+      .poll(async () => {
+        const rows = await readTrackingLog(page);
+        return rows.filter(
+          (row) =>
+            row.source === "fbq" &&
+            Array.isArray(row.args) &&
+            (row.args[1] === "PageView" || row.args[0] === "track")
+        ).length;
+      })
+      .toBeGreaterThan(0);
   });
 
   test("gateway redirect with a saved preference is a client navigation, not a second explicit choice", async ({

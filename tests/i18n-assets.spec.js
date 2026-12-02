@@ -1,5 +1,5 @@
 const { test, expect } = require("./fixtures");
-const { seedChosenLanguage, openHome, openCabal } = require("./helpers/site");
+const { seedChosenLanguage, openHome, openCabal, expectImageDecoded } = require("./helpers/site");
 
 const LOCALES = ["en", "es", "pt"];
 const VIEWPORTS = [
@@ -54,6 +54,7 @@ async function collectPageIssues(page) {
         const imgs = [...document.images];
         await Promise.all(
           imgs.map((img) => {
+            if (!img.getAttribute("src") && !img.currentSrc) return Promise.resolve();
             img.loading = "eager";
             if (img.complete) return Promise.resolve();
             return new Promise((resolve) => {
@@ -74,10 +75,7 @@ async function assertVisibleImages(page, selector) {
   for (let i = 0; i < count; i += 1) {
     const img = images.nth(i);
     await img.scrollIntoViewIfNeeded();
-    await expect(img).toBeVisible();
-    expect(
-      await img.evaluate((node) => node.complete && node.naturalWidth > 0)
-    ).toBe(true);
+    await expectImageDecoded(img);
   }
 }
 
@@ -124,10 +122,7 @@ test.describe("Prerendered asset loading", () => {
           await assertVisibleImages(page, "header .logo img");
           const cabalCover = page.locator("#home-cabal-card .carousel-track img").first();
           await cabalCover.scrollIntoViewIfNeeded();
-          await expect(cabalCover).toBeVisible();
-          expect(
-            await cabalCover.evaluate((img) => img.complete && img.naturalWidth > 0)
-          ).toBe(true);
+          await expectImageDecoded(cabalCover);
           expect(issues.notFound, issues.notFound.join("\n")).toEqual([]);
           expect(issues.jsErrors, issues.jsErrors.join("\n")).toEqual([]);
         });

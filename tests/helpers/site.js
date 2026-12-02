@@ -13,26 +13,37 @@ const COPY = {
   en: {
     hero: "Discover Colonia Like a Local",
     cabalHeading: "About this experience",
-    waIntro: "Hello! I'd like to book the horseback riding experience:"
+    waIntro: "Hello! I'd like to book the horseback riding experience:",
+    mateTitle: "Traditional Mate Experience",
+    kayakTitle: "Kayak Experience"
   },
   es: {
     hero: "Descubrí Colonia como un local",
     cabalHeading: "Sobre esta experiencia",
-    waIntro: "¡Hola! Quiero reservar la cabalgata:"
+    waIntro: "¡Hola! Quiero reservar la cabalgata:",
+    mateTitle: "Experiencia Tradicional de Mate",
+    kayakTitle: "Paseo en Kayak"
   },
   pt: {
     hero: "Descubra Colonia",
     cabalHeading: "Sobre a experiência",
-    waIntro: "Olá! Quero reservar o passeio a cavalo:"
+    waIntro: "Olá! Quero reservar o passeio a cavalo:",
+    mateTitle: "Experiência tradicional de mate",
+    kayakTitle: "Passeio de Caiaque"
   }
 };
 
+const NAV_READY = { waitUntil: "domcontentloaded" };
+
+function isRemotePreview() {
+  return Boolean(process.env.PLAYWRIGHT_BASE_URL);
+}
+
 async function dismissWelcomeIfPresent(page) {
-  const welcome = page.locator("#sacramentoWelcomeModal [data-welcome-dismiss]");
-  if (await welcome.isVisible().catch(() => false)) {
-    await welcome.click();
-    await page.locator("#sacramentoWelcomeModal").waitFor({ state: "detached" });
-  }
+  const dismiss = page.locator("#sacramentoWelcomeModal.active [data-welcome-dismiss]");
+  if (!(await dismiss.isVisible().catch(() => false))) return;
+  await dismiss.click();
+  await expect(page.locator("#sacramentoWelcomeModal")).not.toHaveClass(/active/);
 }
 
 async function seedChosenLanguage(page, lang) {
@@ -69,6 +80,9 @@ async function seedLanguagePreference(page, { lang, chosen = true, cookies } = {
 
 const TRACKING_URL =
   /googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net|googleadservices\.com|facebook\.com\/tr|connect\.facebook\.net|meta\.com\/tr/i;
+/** Beacons and collect endpoints only. Library scripts must load so probes can observe gtag/fbq. */
+const TRACKING_BEACON_URL =
+  /google-analytics\.com\/(?:g\/)?collect|analytics\.google\.com\/g\/collect|doubleclick\.net|googleadservices\.com|facebook\.com\/tr|meta\.com\/tr/i;
 
 const CAMPAIGN_SEARCH =
   "?utm_source=newsletter&utm_medium=email&utm_campaign=poc&gclid=gclid-test&fbclid=fbclid-test";
@@ -99,15 +113,52 @@ function expectCampaignAttribution(url) {
 
 const WHATSAPP_URL = /wa\.me|api\.whatsapp\.com/i;
 const PAYMENTS_URL = /\/api\/payments\/|sacramento-payments/i;
+const NETLIFY_PREVIEW_CHROME =
+  /app\.netlify\.com|netlify\.com\/cdp|sessions\.bugsnag\.com|cdn\.segment\.com|api\.segment\.io|segment\.com\/analytics/i;
+const PAYMENTS_HEALTH = /sacramento-payments-test\.onrender\.com\/health(?:[/?#]|$)/i;
 
-async function blockTracking(page) {
-  await page.route(TRACKING_URL, async (route) => {
+async function fulfillEmpty(route) {
+  await route.fulfill({
+    status: 204,
+    contentType: "text/plain",
+    body: ""
+  });
+}
+
+async function blockTracking(target) {
+  await target.route(TRACKING_BEACON_URL, fulfillEmpty);
+}
+
+async function blockNetlifyPreviewChrome(target) {
+  await target.route(NETLIFY_PREVIEW_CHROME, fulfillEmpty);
+}
+
+async function mockPaymentsHealth(target) {
+  await target.route(PAYMENTS_HEALTH, fulfillEmpty);
+}
+
+async function attachAutomationRoutes(target) {
+  await blockTracking(target);
+  await blockNetlifyPreviewChrome(target);
+  await mockPaymentsHealth(target);
+  await target.route(WHATSAPP_URL, async (route) => {
     await route.fulfill({
-      status: 204,
+      status: 200,
       contentType: "text/plain",
-      body: ""
+      body: "whatsapp-blocked-in-tests"
     });
   });
+}
+
+function patchNavigationToDomContentLoaded(page) {
+  if (page.__sacramentoNavPatched) return;
+  page.__sacramentoNavPatched = true;
+  const goto = page.goto.bind(page);
+  page.goto = (url, options = {}) => goto(url, { ...options, ...NAV_READY });
+  const waitForURL = page.waitForURL.bind(page);
+  page.waitForURL = (url, options = {}) => waitForURL(url, { ...options, ...NAV_READY });
+  const reload = page.reload.bind(page);
+  page.reload = (options = {}) => reload({ ...options, ...NAV_READY });
 }
 
 async function installTrackingProbe(page) {
@@ -313,9 +364,27 @@ async function capturedWhatsApp(page) {
   return page.evaluate(() => window.__SACRAMENTO_TEST_WA__ || []);
 }
 
+async function expectImageDecoded(locator) {
+  await expect(locator).toBeVisible();
+  await locator.evaluate(async (img) => {
+    img.loading = "eager";
+    if (typeof img.decode === "function") {
+      try {
+        await img.decode();
+      } catch (_) {
+        /* broken image still fails the poll below */
+      }
+    }
+  });
+  await expect
+    .poll(async () => locator.evaluate((img) => Boolean(img.complete && img.naturalWidth > 0)))
+    .toBe(true);
+}
+
 async function openHome(page, lang = "en") {
   await page.goto(`/${lang}/`);
-  await page.locator("h1[data-translate='hero_title']").waitFor();
+  await expect(page.locator("html")).toHaveAttribute("lang", lang);
+  await expect(page.locator("h1[data-translate='hero_title']")).toHaveText(COPY[lang].hero);
 }
 
 async function openCabal(page, lang = "en") {
@@ -353,11 +422,17 @@ async function revealHomeCabalCard(page) {
 }
 
 async function expectLocalizedHome(page, lang) {
-  await page.waitForURL(new RegExp(`/${lang}/(?:\\?.*)?(?:#.*)?$`));
+  await page.waitForURL(new RegExp(`/${lang}/(?:\\?.*)?(?:#.*)?$`), NAV_READY);
   expect(new URL(page.url()).pathname).toMatch(new RegExp(`^/${lang}/?$`));
   expect(new URL(page.url()).searchParams.has("sacramento_lang")).toBe(false);
   await expect(page.locator("html")).toHaveAttribute("lang", lang);
   await expect(page.locator("h1[data-translate='hero_title']")).toHaveText(COPY[lang].hero);
+}
+
+async function expectActivityViewLang(page, lang, titleKey, titleText) {
+  await page.waitForURL(/\/(Actividades|actividades)\//i, NAV_READY);
+  await expect(page.locator("html")).toHaveAttribute("lang", lang);
+  await expect(page.locator(`[data-translate='${titleKey}']`).first()).toHaveText(titleText);
 }
 
 /**
@@ -410,6 +485,8 @@ async function choosePromptLanguage(page, lang) {
 module.exports = {
   LANG_KEYS,
   COPY,
+  NAV_READY,
+  isRemotePreview,
   TRACKING_URL,
   CAMPAIGN_SEARCH,
   CAMPAIGN_HASH,
@@ -430,6 +507,10 @@ module.exports = {
   consentUpdates,
   consentState,
   blockTracking,
+  blockNetlifyPreviewChrome,
+  mockPaymentsHealth,
+  attachAutomationRoutes,
+  patchNavigationToDomContentLoaded,
   revealCookieBanner,
   blockCustomerNotifications,
   stubWhatsAppOpener,
@@ -442,6 +523,8 @@ module.exports = {
   revealHomeMateCard,
   revealHomeCabalCard,
   expectLocalizedHome,
+  expectImageDecoded,
+  expectActivityViewLang,
   simulateNetlifyI18nRedirects,
   choosePromptLanguage
 };

@@ -6,7 +6,9 @@ const {
   stubWhatsAppOpener,
   capturedWhatsApp,
   openHome,
-  openCabal
+  openCabal,
+  expectImageDecoded,
+  NAV_READY
 } = require("./helpers/site");
 
 test.describe("Cabalgata baseline", () => {
@@ -23,7 +25,7 @@ test.describe("Cabalgata baseline", () => {
     const popupPromise = page.waitForEvent("popup");
     await explore.click();
     const cabalPage = await popupPromise;
-    await cabalPage.waitForLoadState("domcontentloaded");
+    await cabalPage.waitForURL(/\/en\/actividades\/cabal\/?$/, NAV_READY);
 
     await expect(cabalPage).toHaveURL(/\/en\/actividades\/cabal\/?$/);
     await expect(cabalPage.locator("#cabalCreateBtn")).toBeVisible();
@@ -158,8 +160,7 @@ test.describe("Cabalgata baseline", () => {
 
     const cabalCover = page.locator("#home-cabal-card .carousel-track img").first();
     await cabalCover.scrollIntoViewIfNeeded();
-    await expect(cabalCover).toBeVisible();
-    expect(await cabalCover.evaluate((img) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expectImageDecoded(cabalCover);
 
     await openCabal(page);
     const gallery = page.locator(".gallery-grid img").first();

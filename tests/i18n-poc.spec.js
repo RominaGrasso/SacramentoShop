@@ -5,13 +5,24 @@ const {
   seedChosenLanguage,
   openHome,
   openCabal,
-  revealHomeKayakCard
+  revealHomeKayakCard,
+  isRemotePreview
 } = require("./helpers/site");
 
 const ORIGIN = "https://sacraadventures.com";
 
 test.describe("i18n PoC HTML without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
+  test.beforeEach(() => {
+    if (isRemotePreview()) {
+      test.info().annotations.push({
+        type: "debt",
+        description:
+          "Netlify Deploy Preview serves a JS challenge interstitial when JavaScript is disabled; prerendered HTML is covered on the local static server"
+      });
+      test.skip();
+    }
+  });
 
   test("gateway is a language selector, not a commercial home duplicate", async ({ page }) => {
     await page.goto("/");
