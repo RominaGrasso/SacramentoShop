@@ -27,10 +27,10 @@ module.exports = defineConfig({
   ],
   webServer: startLocalServer
     ? {
-        command: `python3 -m http.server ${PORT} --bind 127.0.0.1`,
-        url: `${defaultBaseURL}/Home/index.html`,
+        command: `npm run prerender && python3 -m http.server ${PORT} --bind 127.0.0.1`,
+        url: `${defaultBaseURL}/en/`,
         reuseExistingServer: !process.env.CI,
-        timeout: 30_000
+        timeout: 60_000
       }
     : undefined
 });

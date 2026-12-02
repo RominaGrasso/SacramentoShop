@@ -2,9 +2,10 @@ const { test, expect } = require("./fixtures");
 const { revealCookieBanner } = require("./helpers/site");
 
 test("El usuario puede explorar experiencias en inglés", async ({ page }) => {
-  await page.goto("/Home/index.html");
+  await page.goto("/");
 
   await page.locator('#sacramentoLanguagePrompt [data-lang="en"]').click();
+  await page.waitForURL(/\/en\/(?:\?.*)?(?:#.*)?$/);
   await expect(page.locator("#sacramentoLanguagePrompt")).toHaveCount(0);
 
   const welcomeCta = page.locator("#sacramentoWelcomeModal [data-welcome-dismiss]");

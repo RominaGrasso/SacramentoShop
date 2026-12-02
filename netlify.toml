@@ -1,18 +1,53 @@
-# Publicar todo el repo para que ../Styles, ../Assets y ../Home/index.js
-# resuelvan bien desde Home/index.html y Actividades/*.html
+# Publicar todo el repo para que /Styles, /Assets y /Home resuelvan
+# desde las páginas prerenderizadas /en /es /pt y el resto del catálogo.
 [build]
+  command = "npm run prerender"
   publish = "."
 
-# Si alguien entra con /home/ (minúsculas), llevar a la home real
+[build.environment]
+  NODE_VERSION = "20"
+
+[[redirects]]
+  from = "/Home/index.html"
+  to = "/en/"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/home"
-  to = "/Home/index.html"
-  status = 302
+  to = "/en/"
+  status = 301
+  force = true
 
 [[redirects]]
   from = "/home/"
-  to = "/Home/index.html"
-  status = 302
+  to = "/en/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/Actividades/cabal.html"
+  to = "/en/actividades/cabal/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/actividades/cabal.html"
+  to = "/en/actividades/cabal/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/actividades/cabal"
+  to = "/en/actividades/cabal/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/Actividades/cabal"
+  to = "/en/actividades/cabal/"
+  status = 301
+  force = true
 
 [[redirects]]
   from = "/paquetes"

@@ -13773,7 +13773,8 @@ function injectRentBadgeInActivityHero() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
   const path = window.location.pathname || "";
-  const isActivityPage = path.includes("/Actividades/");
+  const isActivityPage =
+    path.includes("/Actividades/") || /\/(en|es|pt)\/actividades\//i.test(path);
   const isCorporatePage = path.includes("corporate-boat.html");
   const isAboutPage = path.includes("about.html") || path.includes("aboutus.html");
 
@@ -14286,8 +14287,17 @@ function initRentPopupBehavior() {
 }
   
   // ===== CHANGE LANGUAGE =====
+  function isLocalizedSitePath() {
+    return /^\/(en|es|pt)(?=\/|$)/i.test(window.location.pathname || "");
+  }
+
   function getSacramentoAssetsBase() {
     if (window.__SACRAMENTO_ASSETS_BASE__) return window.__SACRAMENTO_ASSETS_BASE__;
+
+    if (isLocalizedSitePath()) {
+      window.__SACRAMENTO_ASSETS_BASE__ = "/Assets/";
+      return window.__SACRAMENTO_ASSETS_BASE__;
+    }
 
     try {
       window.__SACRAMENTO_ASSETS_BASE__ = new URL("../Assets/", window.location.href).href;
@@ -14311,6 +14321,7 @@ function initRentPopupBehavior() {
   }
 
   function getCardMetaSpriteUrl() {
+    if (isLocalizedSitePath()) return "/Assets/icons/card-meta.svg";
     try {
       return new URL("../Assets/icons/card-meta.svg", window.location.href).href;
     } catch (_) {
@@ -14322,6 +14333,7 @@ function initRentPopupBehavior() {
     if (document.getElementById("sacramento-card-meta-sprite")) {
       return `#${iconId}`;
     }
+    if (isLocalizedSitePath()) return `/Assets/icons/card-meta.svg#${iconId}`;
     return `../Assets/icons/card-meta.svg#${iconId}`;
   }
 
@@ -14738,9 +14750,10 @@ function initRentPopupBehavior() {
   window.sacramentoRefreshCardSeeMoreLabels = refreshCardSeeMoreLabels;
   window.sacramentoInitCardSeeMore = initCardSeeMoreToggles;
 
-  function setLanguage(language) {
+  function setLanguage(language, options) {
   
     if (!translations[language]) language = "en";
+    const persist = Boolean(options && options.persist);
   
     document.querySelectorAll("[data-translate-html]").forEach((el) => {
       if (el.hasAttribute("data-i18n-skip") || el.closest("[data-i18n-skip]")) return;
@@ -14809,7 +14822,19 @@ function initRentPopupBehavior() {
         translations[language][guidedKey] || translations.en[guidedKey] || guidedHelpText.textContent;
     }
 
-    localStorage.setItem("selectedLanguage", language);
+    if (persist) {
+      if (typeof window.sacramentoPersistLanguageChoice === "function") {
+        window.sacramentoPersistLanguageChoice(language);
+      } else {
+        localStorage.setItem("selectedLanguage", language);
+      }
+    } else if (
+      typeof window.sacramentoSetViewLanguage === "function" &&
+      typeof window.sacramentoGetLocaleFromPath === "function" &&
+      window.sacramentoGetLocaleFromPath()
+    ) {
+      window.sacramentoSetViewLanguage(language);
+    }
     window.__SACRAMENTO_ACTIVE_LANG__ = language;
     document.documentElement.lang = language;
 
@@ -14985,12 +15010,32 @@ function initRentPopupBehavior() {
       const lang = button.dataset.lang;
       if (lang !== "en" && lang !== "es" && lang !== "pt") return;
       event.preventDefault();
-      if (typeof window.sacramentoMarkLanguageChosen === "function") {
-        window.sacramentoMarkLanguageChosen();
-      }
       document.documentElement.classList.remove("sacramento-awaiting-lang");
       document.documentElement.classList.add("sacramento-lang-ready");
-      setLanguage(lang);
+      if (typeof window.sacramentoPersistLanguageChoice === "function") {
+        window.sacramentoPersistLanguageChoice(lang);
+      }
+      if (typeof window.sacramentoPersistCabalBookingUi === "function") {
+        window.sacramentoPersistCabalBookingUi();
+      }
+      const pathLocale =
+        typeof window.sacramentoGetLocaleFromPath === "function"
+          ? window.sacramentoGetLocaleFromPath()
+          : null;
+      if (pathLocale) {
+        const nextPath =
+          typeof window.sacramentoLocalizedPathForLang === "function"
+            ? window.sacramentoLocalizedPathForLang(lang)
+            : "/" + lang + "/";
+        const dest = nextPath + window.location.search + window.location.hash;
+        const current =
+          window.location.pathname + window.location.search + window.location.hash;
+        if (dest !== current) {
+          window.location.assign(dest);
+          return;
+        }
+      }
+      setLanguage(lang, { persist: true });
     });
   }
 
@@ -15179,7 +15224,7 @@ function initRentPopupBehavior() {
 
   if (window.SACRAMENTO_I18N_ONLY) {
     const savedLanguage = getInitialLanguage();
-    setLanguage(savedLanguage);
+    setLanguage(savedLanguage, { persist: false });
     return;
   }
 
@@ -15188,7 +15233,7 @@ function initRentPopupBehavior() {
 
     /* ===== LANGUAGE ===== */
     const savedLanguage = getInitialLanguage();
-    setLanguage(savedLanguage);
+    setLanguage(savedLanguage, { persist: false });
     startActivityEmojiIconObserver();
 
     initHomeLupajackSoonPopup();
@@ -15403,7 +15448,7 @@ function initRentPopupBehavior() {
     scheduleCardSeeMoreRefresh(experiencesRoot);
 
     if (window.__SACRAMENTO_PENDING_LANG__) {
-      setLanguage(window.__SACRAMENTO_PENDING_LANG__);
+      setLanguage(window.__SACRAMENTO_PENDING_LANG__, { persist: true });
       delete window.__SACRAMENTO_PENDING_LANG__;
       if (!isHome) {
         initGalleryLightbox();
@@ -15418,12 +15463,14 @@ function initRentPopupBehavior() {
         bootHomePage();
         return;
       }
-      setLanguage(getInitialLanguage());
+      setLanguage(getInitialLanguage(), { persist: false });
       initGalleryLightbox();
     };
 
     if (
       window.__SACRAMENTO_NEEDS_BOOT_HOME__ ||
+      (typeof window.sacramentoGetLocaleFromPath === "function" &&
+        window.sacramentoGetLocaleFromPath()) ||
       (typeof window.sacramentoHasUserChosenLanguage === "function" &&
         window.sacramentoHasUserChosenLanguage())
     ) {

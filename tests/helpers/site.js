@@ -1,9 +1,12 @@
+const { expect } = require("@playwright/test");
+
 const LANG_KEYS = {
   selected: "selectedLanguage",
   chosen: "sacramentoLanguageChosen",
   welcome: "sacramentoWelcomeSeen",
   cookies: "sacramentoCookieConsent",
-  cabal: "cabal_booking_config"
+  cabal: "cabal_booking_config",
+  view: "sacramentoViewLang"
 };
 
 const COPY = {
@@ -33,19 +36,66 @@ async function dismissWelcomeIfPresent(page) {
 }
 
 async function seedChosenLanguage(page, lang) {
+  await seedLanguagePreference(page, {
+    lang,
+    chosen: true,
+    cookies: "accepted"
+  });
+}
+
+async function seedLanguagePreference(page, { lang, chosen = true, cookies } = {}) {
   await page.addInitScript(
-    ({ lang, LANG_KEYS }) => {
-      localStorage.setItem(LANG_KEYS.selected, lang);
-      localStorage.setItem(LANG_KEYS.chosen, "1");
+    ({ lang, chosen, cookies, LANG_KEYS }) => {
+      if (lang == null) {
+        localStorage.removeItem(LANG_KEYS.selected);
+      } else {
+        localStorage.setItem(LANG_KEYS.selected, lang);
+      }
+      if (chosen) {
+        localStorage.setItem(LANG_KEYS.chosen, "1");
+      } else {
+        localStorage.removeItem(LANG_KEYS.chosen);
+      }
       localStorage.setItem(LANG_KEYS.welcome, "1");
-      localStorage.setItem(LANG_KEYS.cookies, "accepted");
+      if (cookies) {
+        localStorage.setItem(LANG_KEYS.cookies, cookies);
+      } else {
+        localStorage.removeItem(LANG_KEYS.cookies);
+      }
     },
-    { lang, LANG_KEYS }
+    { lang, chosen, cookies, LANG_KEYS }
   );
 }
 
 const TRACKING_URL =
   /googletagmanager\.com|google-analytics\.com|analytics\.google\.com|doubleclick\.net|googleadservices\.com|facebook\.com\/tr|connect\.facebook\.net|meta\.com\/tr/i;
+
+const CAMPAIGN_SEARCH =
+  "?utm_source=newsletter&utm_medium=email&utm_campaign=poc&gclid=gclid-test&fbclid=fbclid-test";
+const CAMPAIGN_HASH = "#experiences";
+
+function campaignParamsFromUrl(url) {
+  const parsed = new URL(url);
+  return {
+    utm_source: parsed.searchParams.get("utm_source"),
+    utm_medium: parsed.searchParams.get("utm_medium"),
+    utm_campaign: parsed.searchParams.get("utm_campaign"),
+    gclid: parsed.searchParams.get("gclid"),
+    fbclid: parsed.searchParams.get("fbclid"),
+    hash: parsed.hash
+  };
+}
+
+function expectCampaignAttribution(url) {
+  const params = campaignParamsFromUrl(url);
+  expect(params.utm_source).toBe("newsletter");
+  expect(params.utm_medium).toBe("email");
+  expect(params.utm_campaign).toBe("poc");
+  expect(params.gclid).toBe("gclid-test");
+  expect(params.fbclid).toBe("fbclid-test");
+  expect(params.hash).toBe(CAMPAIGN_HASH);
+  return params;
+}
 
 const WHATSAPP_URL = /wa\.me|api\.whatsapp\.com/i;
 const PAYMENTS_URL = /\/api\/payments\/|sacramento-payments/i;
@@ -58,6 +108,145 @@ async function blockTracking(page) {
       body: ""
     });
   });
+}
+
+async function installTrackingProbe(page) {
+  await page.addInitScript(() => {
+    window.__SACRAMENTO_TRACKING_LOG__ = [];
+    const log = (entry) => {
+      window.__SACRAMENTO_TRACKING_LOG__.push(entry);
+    };
+
+    window.dataLayer = window.dataLayer || [];
+    const origPush = window.dataLayer.push.bind(window.dataLayer);
+    window.dataLayer.push = function () {
+      const args = Array.from(arguments);
+      const first = args[0];
+      const command =
+        first && typeof first === "object" && "0" in first ? first[0] : first;
+      log({ source: "dataLayer", command, args });
+      return origPush.apply(window.dataLayer, args);
+    };
+
+    let rawFbq = null;
+    const wrapFbq = (fn) => {
+      if (!fn || fn.__sacramentoWrapped) return fn;
+      const wrapped = function () {
+        log({ source: "fbq", args: Array.from(arguments) });
+        if (typeof fn.callMethod === "function") {
+          return fn.callMethod.apply(fn, arguments);
+        }
+        return fn.apply(this, arguments);
+      };
+      wrapped.__sacramentoWrapped = true;
+      try {
+        Object.keys(fn).forEach((key) => {
+          wrapped[key] = fn[key];
+        });
+      } catch (_) {
+        /* ignore */
+      }
+      return wrapped;
+    };
+    Object.defineProperty(window, "fbq", {
+      configurable: true,
+      set(value) {
+        rawFbq = wrapFbq(value);
+      },
+      get() {
+        return rawFbq;
+      }
+    });
+  });
+}
+
+async function readTrackingLog(page) {
+  return page.evaluate(() => window.__SACRAMENTO_TRACKING_LOG__ || []);
+}
+
+function documentPathFromRequest(request) {
+  try {
+    const frame = request.frame();
+    if (!frame) return "";
+    return new URL(frame.url()).pathname;
+  } catch {
+    return "";
+  }
+}
+
+function isGatewayPathname(pathname) {
+  const p = String(pathname || "").replace(/\/+$/, "") || "/";
+  return p === "/" || p === "/index.html";
+}
+
+function isTrackingNetworkUrl(url) {
+  return TRACKING_URL.test(url) || /\/Home\/meta-pixel\.js/i.test(url);
+}
+
+function attachTrackingRequestLog(page) {
+  const hits = [];
+  page.on("request", (request) => {
+    const url = request.url();
+    if (!isTrackingNetworkUrl(url)) return;
+    hits.push({
+      url,
+      documentPath: documentPathFromRequest(request)
+    });
+  });
+  return hits;
+}
+
+function trackingHitsOnGateway(hits) {
+  return hits.filter((row) => isGatewayPathname(row.documentPath));
+}
+
+function trackingHitsOnLocale(hits, lang) {
+  const prefix = `/${lang}/`;
+  return hits.filter((row) => String(row.documentPath || "").startsWith(prefix));
+}
+
+function gtagConfigs(log) {
+  return log.filter((row) => {
+    if (row.source !== "dataLayer") return false;
+    if (row.command === "config") return true;
+    const args = row.args || [];
+    return args[0] === "config" || (args[0] && args[0][0] === "config");
+  });
+}
+
+function pixelInits(log) {
+  return log.filter(
+    (row) =>
+      row.source === "fbq" && Array.isArray(row.args) && row.args[0] === "init"
+  );
+}
+
+function pixelPageViews(log) {
+  return log.filter(
+    (row) =>
+      row.source === "fbq" &&
+      Array.isArray(row.args) &&
+      (row.args[0] === "track" || row.args[1] === "PageView")
+  );
+}
+
+function consentUpdates(log) {
+  return log.filter((row) => {
+    if (row.source !== "dataLayer") return false;
+    if (row.command === "consent") return true;
+    const args = row.args || [];
+    return args[0] === "consent" || (args[0] && args[0][0] === "consent");
+  });
+}
+
+function consentState(log) {
+  const updates = consentUpdates(log);
+  const last = updates[updates.length - 1];
+  if (!last) return null;
+  const args = last.args || [];
+  const payload = args.find((item) => item && typeof item === "object" && !("0" in item) && ("analytics_storage" in item || "ad_storage" in item))
+    || (args[0] && args[0][2]);
+  return payload || null;
 }
 
 async function revealCookieBanner(page) {
@@ -124,29 +313,50 @@ async function capturedWhatsApp(page) {
   return page.evaluate(() => window.__SACRAMENTO_TEST_WA__ || []);
 }
 
-async function openHome(page) {
-  await page.goto("/Home/index.html");
+async function openHome(page, lang = "en") {
+  await page.goto(`/${lang}/`);
   await page.locator("h1[data-translate='hero_title']").waitFor();
 }
 
-async function openCabal(page) {
-  await page.goto("/Actividades/cabal.html");
+async function openCabal(page, lang = "en") {
+  await page.goto(`/${lang}/actividades/cabal/`);
   await page.locator("#cabalCreateBtn").waitFor();
+}
+
+async function openGateway(page) {
+  await page.goto("/");
 }
 
 async function choosePromptLanguage(page, lang) {
   const prompt = page.locator("#sacramentoLanguagePrompt");
   await prompt.waitFor();
   await prompt.locator(`[data-lang="${lang}"]`).click();
-  await prompt.waitFor({ state: "detached" });
+  await page.waitForURL(new RegExp(`/${lang}/(?:\\?.*)?(?:#.*)?$`));
+  await prompt.waitFor({ state: "detached" }).catch(() => {});
 }
 
 module.exports = {
   LANG_KEYS,
   COPY,
   TRACKING_URL,
+  CAMPAIGN_SEARCH,
+  CAMPAIGN_HASH,
+  campaignParamsFromUrl,
+  expectCampaignAttribution,
+  installTrackingProbe,
+  readTrackingLog,
   dismissWelcomeIfPresent,
   seedChosenLanguage,
+  seedLanguagePreference,
+  attachTrackingRequestLog,
+  trackingHitsOnGateway,
+  trackingHitsOnLocale,
+  isGatewayPathname,
+  gtagConfigs,
+  pixelInits,
+  pixelPageViews,
+  consentUpdates,
+  consentState,
   blockTracking,
   revealCookieBanner,
   blockCustomerNotifications,
@@ -154,5 +364,6 @@ module.exports = {
   capturedWhatsApp,
   openHome,
   openCabal,
+  openGateway,
   choosePromptLanguage
 };

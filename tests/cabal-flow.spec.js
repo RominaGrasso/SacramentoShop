@@ -19,13 +19,13 @@ test.describe("Cabalgata baseline", () => {
     const card = page.locator("#home-cabal-card");
     await expect(card).toBeVisible();
 
-    const explore = card.locator("a.btn[href$='cabal.html']");
+    const explore = card.locator("a.btn[href*='actividades/cabal']");
     const popupPromise = page.waitForEvent("popup");
     await explore.click();
     const cabalPage = await popupPromise;
     await cabalPage.waitForLoadState("domcontentloaded");
 
-    await expect(cabalPage).toHaveURL(/\/Actividades\/cabal\.html$/);
+    await expect(cabalPage).toHaveURL(/\/en\/actividades\/cabal\/?$/);
     await expect(cabalPage.locator("#cabalCreateBtn")).toBeVisible();
     await expect(cabalPage.locator("[data-translate='cabal_about_heading']")).toHaveText(
       COPY.en.cabalHeading
@@ -49,12 +49,17 @@ test.describe("Cabalgata baseline", () => {
     await expect(page.locator("#cabalBookingSummary")).toContainText("USD 80");
 
     await page.locator('header .lang-btn[data-lang="es"]').click();
-    await expect(heading).toHaveText(COPY.es.cabalHeading);
-    await expect(page.locator("#cabalBookingSummary")).toContainText("USD 80");
+    await page.waitForURL(/\/es\/actividades\/cabal\/?$/);
+    await expect(page.locator("[data-translate='cabal_about_heading']")).toHaveText(
+      COPY.es.cabalHeading
+    );
     await expect(page.locator("#cabalCreateBtn")).toHaveText("Creá tu experiencia");
 
     await page.locator('header .lang-btn[data-lang="pt"]').click();
-    await expect(heading).toHaveText(COPY.pt.cabalHeading);
+    await page.waitForURL(/\/pt\/actividades\/cabal\/?$/);
+    await expect(page.locator("[data-translate='cabal_about_heading']")).toHaveText(
+      COPY.pt.cabalHeading
+    );
   });
 
   test("opens the booking form", async ({ page }) => {
@@ -128,8 +133,8 @@ test.describe("Cabalgata baseline", () => {
 
   test("returns from cabalgata to home", async ({ page }) => {
     await openCabal(page);
-    await page.locator("a.btn.secondary[href$='index.html']").click();
-    await expect(page).toHaveURL(/\/Home\/index\.html$/);
+    await page.locator("a.btn.secondary[href$='/en/']").click();
+    await expect(page).toHaveURL(/\/en\/(?:\?.*)?(?:#.*)?$/);
     await expect(page.locator("h1[data-translate='hero_title']")).toBeVisible();
   });
 

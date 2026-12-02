@@ -4,6 +4,24 @@
     <loc>https://sacraadventures.com/</loc>
   </url>
   <url>
+    <loc>https://sacraadventures.com/en/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/es/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/pt/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/en/actividades/cabal/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/es/actividades/cabal/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/pt/actividades/cabal/</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Home/agencies.html</loc>
   </url>
   <url>
@@ -47,9 +65,6 @@
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/bruma.html</loc>
-  </url>
-  <url>
-    <loc>https://sacraadventures.com/Actividades/cabal.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/candombe.html</loc>

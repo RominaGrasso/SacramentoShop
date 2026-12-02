@@ -30,7 +30,13 @@ test.describe("SEO technical", () => {
     expect(new Set(locs).size).toBe(locs.length);
 
     expect(locs).toContain(`${ORIGIN}/`);
-    expect(locs).toContain(`${ORIGIN}/Actividades/cabal.html`);
+    expect(locs).toContain(`${ORIGIN}/en/`);
+    expect(locs).toContain(`${ORIGIN}/es/`);
+    expect(locs).toContain(`${ORIGIN}/pt/`);
+    expect(locs).toContain(`${ORIGIN}/en/actividades/cabal/`);
+    expect(locs).toContain(`${ORIGIN}/es/actividades/cabal/`);
+    expect(locs).toContain(`${ORIGIN}/pt/actividades/cabal/`);
+    expect(locs).not.toContain(`${ORIGIN}/Actividades/cabal.html`);
     expect(locs).toContain(`${ORIGIN}/paquetes/index.html`);
     expect(locs).not.toContain(`${ORIGIN}/Home/admin.html`);
     expect(locs.some((u) => /payment/i.test(u))).toBe(false);
@@ -43,7 +49,8 @@ test.describe("SEO technical", () => {
     const paths = locs.map((u) => new URL(u).pathname);
     const sample = [
       "/",
-      "/Actividades/cabal.html",
+      "/en/",
+      "/en/actividades/cabal/",
       "/Home/agencies.html",
       "/paquetes/index.html"
     ];
@@ -67,21 +74,23 @@ test.describe("SEO technical", () => {
   });
 
   test("home HTML has title, meta description and self canonical", async ({ request }) => {
-    const html = await (await request.get("/Home/index.html")).text();
+    const html = await (await request.get("/en/")).text();
     expect(html).toMatch(/<title[^>]*>[^<]*Sacramento Adventures/i);
     expect(html).toMatch(
       /<meta[^>]*name="description"[^>]*content="[^"]{40,}"|<meta[^>]*content="[^"]{40,}"[^>]*name="description"/
     );
-    expect(html).toContain('href="https://sacraadventures.com/Home/index.html" rel="canonical"');
+    expect(html).toContain('href="https://sacraadventures.com/en/" rel="canonical"');
     expect(html).toContain('data-translate-content="home_meta_description"');
   });
 
   test("cabalgata HTML has title, meta description and self canonical", async ({ request }) => {
-    const html = await (await request.get("/Actividades/cabal.html")).text();
+    const html = await (await request.get("/en/actividades/cabal/")).text();
     expect(html).toMatch(/<title[^>]*>[^<]*Horseback Riding/i);
     expect(html).toMatch(/name="description"/);
     expect(html).toContain('data-translate-content="cabal_meta_description"');
-    expect(html).toContain('href="https://sacraadventures.com/Actividades/cabal.html" rel="canonical"');
+    expect(html).toContain(
+      'href="https://sacraadventures.com/en/actividades/cabal/" rel="canonical"'
+    );
   });
 
   test("payment pages send noindex in HTML and are absent from the sitemap", async ({ request }) => {
@@ -109,14 +118,16 @@ test.describe("SEO technical", () => {
     await seedChosenLanguage(page, "en");
     await openHome(page);
     await page.locator('header .lang-btn[data-lang="es"]').click();
+    await page.waitForURL(/\/es\/(?:\?.*)?(?:#.*)?$/);
     await expect(page).toHaveTitle(/Excursiones y experiencias en Colonia del Sacramento/);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content",
       /Reservá tours y experiencias en Colonia del Sacramento/
     );
 
-    await openCabal(page);
+    await openCabal(page, "es");
     await page.locator('header .lang-btn[data-lang="pt"]').click();
+    await page.waitForURL(/\/pt\/actividades\/cabal\/?$/);
     await expect(page).toHaveTitle(/Cavalgada em Colonia del Sacramento/);
     await expect(page.locator('meta[name="description"]')).toHaveAttribute(
       "content",

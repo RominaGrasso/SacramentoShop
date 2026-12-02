@@ -1,26 +1,46 @@
 <!DOCTYPE html>
-
-<html>
+<html lang="en">
 <head>
 <link href="https://sacraadventures.com/" rel="canonical"/>
-<link href="/Assets/images/favicon.png?v=2" rel="icon" type="image/png"/>
+<link href="https://sacraadventures.com/en/" hreflang="en" rel="alternate"/>
+<link href="https://sacraadventures.com/es/" hreflang="es" rel="alternate"/>
+<link href="https://sacraadventures.com/pt/" hreflang="pt" rel="alternate"/>
+<link href="https://sacraadventures.com/" hreflang="x-default" rel="alternate"/>
+<meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
-<meta content="0; url=Home/index.html" http-equiv="refresh"/>
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-72TT5VCG5S"></script>
+<title>Choose your language | Sacramento Adventures</title>
+<meta content="Choose English, Spanish or Portuguese to browse tours and experiences in Colonia del Sacramento." name="description"/>
+<link href="/Assets/images/favicon.png?v=2" rel="icon" type="image/png"/>
+<link href="/Styles/styles.css?v=20261115radisson" rel="stylesheet"/>
 <script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-72TT5VCG5S');
+(function () {
+  try {
+    if (localStorage.getItem("sacramentoLanguageChosen") === "1") {
+      var lang = localStorage.getItem("selectedLanguage");
+      if (lang === "en" || lang === "es" || lang === "pt") {
+        location.replace("/" + lang + "/" + location.search + location.hash);
+      }
+    }
+  } catch (e) {}
+})();
 </script>
-
-<!-- Meta Pixel Code -->
-<script src="Home/meta-pixel.js?v=20260715"></script>
-<noscript><img alt="" height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=980635468354179&amp;ev=PageView&amp;noscript=1"/></noscript>
-<!-- End Meta Pixel Code -->
-
-
 </head>
+<body class="page-language-gateway">
+<header>
+<div class="logo-container">
+<a class="logo" href="/">
+<img alt="Sacramento Adventures Logo" decoding="async" src="/Assets/images/sacramento-logo-new.svg"/>
+</a>
+</div>
+</header>
+<noscript>
+<nav aria-label="Language">
+<a href="/en/">English</a>
+<a href="/es/">Español</a>
+<a href="/pt/">Português</a>
+</nav>
+</noscript>
+<script src="/Home/language-init.js?v=20261202i18n"></script>
+<script src="/Home/language-prompt.js?v=20261202i18n"></script>
+</body>
 </html>

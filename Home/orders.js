@@ -432,25 +432,12 @@ function sacramentoEscapeHtml(text) {
 function sacramentoBuildReservePendingTabAssets() {
   const fontsHref =
     "https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap";
-  if (typeof window === "undefined") {
-    return {
-      stylesHref: "/Styles/styles.css",
-      logoSrc: "/Assets/images/sacramento-logo-new.svg",
-      fontsHref
-    };
-  }
-  let stylesHref = "/Styles/styles.css";
-  let logoSrc = "/Assets/images/sacramento-logo-new.svg";
-  try {
-    stylesHref = new URL("../Styles/styles.css", window.location.href).href;
-  } catch {
-    /* keep fallback */
-  }
-  try {
-    logoSrc = new URL("../Assets/images/sacramento-logo-new.svg", window.location.href).href;
-  } catch {
-    /* keep fallback */
-  }
+  const origin =
+    typeof window !== "undefined" && window.location && window.location.origin
+      ? String(window.location.origin).replace(/\/+$/, "")
+      : "";
+  const stylesHref = `${origin}/Styles/styles.css`;
+  const logoSrc = `${origin}/Assets/images/sacramento-logo-new.svg`;
   return { stylesHref, logoSrc, fontsHref };
 }
 
@@ -1192,11 +1179,11 @@ async function resolveDynamicPaymentLink(dynamicPayment, payload, options = {}) 
 }
 
 function sacramentoPaymentSuccessPageUrl() {
-  try {
-    return new URL("payment-success.html", window.location.href).href;
-  } catch {
-    return "payment-success.html";
-  }
+  const origin =
+    typeof window !== "undefined" && window.location && window.location.origin
+      ? String(window.location.origin).replace(/\/+$/, "")
+      : "";
+  return `${origin}/Home/payment-success.html`;
 }
 
 async function sacramentoRetryPaymentLinkFromPendingTab() {

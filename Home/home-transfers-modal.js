@@ -2,7 +2,7 @@
  * Home: "Traslados" chip + private transfers catalog modal + availability / WhatsApp flow.
  */
 (function () {
-  const TRANSFER_IMAGE = "../Assets/images/electricoroginal.jpg";
+  const TRANSFER_IMAGE = "/Assets/images/electricoroginal.jpg";
   const TRANSFER_IMAGE_ALT_KEY = "traslado_plaza_letras_meta_1";
 
   const TRANSFER_CATALOG = [
