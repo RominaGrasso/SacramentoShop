@@ -16,7 +16,9 @@
     "fullday1.html",
     "fullday2.html",
     "fullday3.html",
-    "fullday4.html"
+    "fullday4.html",
+    "sio-night.html",
+    "corporate-boat.html"
   ]);
 
   /** Fixed schedule notes shown when an experience is selected (slug → i18n). */

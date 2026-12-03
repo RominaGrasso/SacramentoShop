@@ -121,14 +121,6 @@
         { id: "lang_pt", price: 18, labelKey: "walking_price_lang_pt", labelFallback: "Portuguese guide" }
       ]
     },
-    "sio-night.html": {
-      pricingMode: "perNight",
-      variants: [{ id: "night", price: 115, labelKey: "home_card_price_per_night", labelFallback: "per night" }]
-    },
-    "corporate-boat.html": {
-      pricingMode: "group",
-      variants: [{ id: "charter", price: 150, labelKey: "pkg_builder_group_rate", labelFallback: "Group rate" }]
-    },
     "cabal.html": {
       pricingMode: "perPerson",
       variants: [

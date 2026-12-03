@@ -2,9 +2,11 @@
 
 <html lang="en">
 <head>
+<link href="https://sacraadventures.com/Actividades/cabal.html" rel="canonical"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta charset="utf-8"/>
-<title>Horseback Riding in the Countryside | Sacramento Adventures</title>
+<title data-translate="cabal_doc_title">Horseback Riding in Colonia del Sacramento | Sacramento Adventures</title>
+<meta content="Guided horseback rides in Colonia del Sacramento: woodland and lagoon (1 hour) or beach (1 hour 30 minutes). Optional transfer. Book online." data-translate-content="cabal_meta_description" name="description"/>
 <link href="/Assets/images/favicon.png?v=2" rel="icon" type="image/png"/>
 <link href="../Styles/styles.css?v=20261115cab6head" rel="stylesheet"/>
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
@@ -104,20 +106,7 @@
       font-weight: 700;
     }
   </style>
-<!-- Google tag (gtag.js) -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-72TT5VCG5S"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-
-  gtag('config', 'G-72TT5VCG5S');
-</script>
-
-<!-- Meta Pixel Code -->
-<script src="../Home/meta-pixel.js?v=20260715"></script>
-<noscript><img alt="" height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=980635468354179&amp;ev=PageView&amp;noscript=1"/></noscript>
-<!-- End Meta Pixel Code -->
+<script src="/Home/tracking-consent.js?v=20261202consent"></script>
 
 
 </head>
@@ -188,6 +177,7 @@
 </section>
 <!-- ================= CONTENT ================= -->
 <section class="coffee-content">
+<h1 class="experience-page-h1" data-translate="horse_title">Horseback Riding Through Colonia's Countryside</h1>
 <h2 data-translate="cabal_about_heading">About this experience</h2>
 <p data-translate="cabal_about_p">
         Just 10 minutes from downtown Colonia del Sacramento, a unique natural setting awaits you. Ride through a wide open countryside that leads to a beautiful beach and enjoy a horseback ride designed to connect with nature and slow down. Along the way you'll meet our loyal companions: Cacha, Mana, Negrita, Bimbo, Rosi, and Carmelito — they'll make the experience even more special. Book your spot and discover Colonia from a whole new perspective!
@@ -317,14 +307,16 @@
 </div>
 </div>
 </div>
-<script src="../Home/language-init.js?v=20260522perf"></script>
-<script src="../Home/language-prompt.js?v=20260522perf"></script>
-<script src="../Home/index.js?v=20261115cabal2opt"></script>
-<script data-sacramento-footer src="../Home/site-footer.js?v=20260921footerlinkedin"></script>
+<script src="../Home/i18n-catalog.js?v=20261203b4"></script>
+<script src="../Home/language-init.js?v=20261203b4"></script>
+<script src="../Home/language-prompt.js?v=20261202i18n"></script>
+<script src="../Home/index.js?v=20261202i18n"></script>
+<script data-sacramento-footer src="../Home/site-footer.js?v=20261202i18n"></script>
 <script src="../Home/orders.js?v=20260702plexhints"></script>
 <script>
 (function () {
   const STORAGE_KEY = "cabal_booking_config";
+  const UI_DRAFT_KEY = "cabal_booking_ui";
   const TRANSPORT_FLAT_USD = 35;
   const MAX_GUESTS = 4;
   const DEFAULT_RIDE = "monte";
@@ -419,6 +411,72 @@
       guests: guestCount,
       transport: Boolean(transportInput && transportInput.value === "yes")
     };
+  };
+
+  const sanitizeUiDraft = (o) => {
+    if (!o || typeof o !== "object") return null;
+    const ride = RIDES[o.ride] ? o.ride : null;
+    const rawTime = o.time === "13:30" ? "13:00" : o.time;
+    const time = VALID_TIMES.includes(rawTime) ? rawTime : null;
+    const guests = parseInt(o.guests, 10);
+    if (!ride || !time || !Number.isFinite(guests) || guests < 1 || guests > MAX_GUESTS) {
+      return null;
+    }
+    return {
+      ride,
+      time,
+      guests,
+      transport: o.transport === true,
+      popupOpen: o.popupOpen === true
+    };
+  };
+
+  const persistUiDraft = () => {
+    try {
+      const draft = readPopupDraft();
+      sessionStorage.setItem(
+        UI_DRAFT_KEY,
+        JSON.stringify({
+          ride: draft.ride,
+          time: draft.time,
+          guests: draft.guests,
+          transport: draft.transport,
+          popupOpen: popup.classList.contains("active")
+        })
+      );
+    } catch (_) {
+      /* ignore */
+    }
+  };
+
+  const consumeUiDraft = () => {
+    try {
+      const raw = sessionStorage.getItem(UI_DRAFT_KEY);
+      sessionStorage.removeItem(UI_DRAFT_KEY);
+      if (!raw) return null;
+      return sanitizeUiDraft(JSON.parse(raw));
+    } catch (_) {
+      try {
+        sessionStorage.removeItem(UI_DRAFT_KEY);
+      } catch (__) {
+        /* ignore */
+      }
+      return null;
+    }
+  };
+
+  const applyDraftToPopup = (draft) => {
+    guestCount = draft.guests;
+    syncGuestDisplay();
+    const timeRadio = popup.querySelector(`input[name="cabalDeparture"][value="${draft.time}"]`);
+    if (timeRadio) timeRadio.checked = true;
+    const rideRadio = popup.querySelector(`input[name="cabalRide"][value="${draft.ride}"]`);
+    if (rideRadio) rideRadio.checked = true;
+    const transportRadio = popup.querySelector(
+      `input[name="cabalTransport"][value="${draft.transport ? "yes" : "no"}"]`
+    );
+    if (transportRadio) transportRadio.checked = true;
+    updateLiveTotal();
   };
 
   const updateLiveTotal = () => {
@@ -695,6 +753,15 @@
     renderSummary();
   });
 
+  window.sacramentoPersistCabalBookingUi = persistUiDraft;
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (event.target.closest(".lang-btn")) persistUiDraft();
+    },
+    true
+  );
+
   const footerReserve = document.getElementById("cabalFooterReserve");
   if (footerReserve) {
     footerReserve.addEventListener("click", (ev) => {
@@ -704,6 +771,14 @@
   }
 
   renderSummary();
+  const restoredDraft = consumeUiDraft();
+  if (restoredDraft) {
+    applyDraftToPopup(restoredDraft);
+    if (restoredDraft.popupOpen) {
+      popup.classList.add("active");
+      popup.setAttribute("aria-hidden", "false");
+    }
+  }
 })();
 </script>
 <div class="lightbox" id="lightbox">

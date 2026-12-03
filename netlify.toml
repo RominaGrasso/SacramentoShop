@@ -1,18 +1,12 @@
-# Publicar todo el repo para que ../Styles, ../Assets y ../Home/index.js
-# resuelvan bien desde Home/index.html y Actividades/*.html
+# Publicar todo el repo para que /Styles, /Assets y /Home resuelvan
+# desde las páginas prerenderizadas /en /es /pt y el resto del catálogo.
+# Los 301 i18n se generan en `_redirects` desde scripts/i18n-catalog.mjs (npm run prerender).
 [build]
+  command = "npm run prerender"
   publish = "."
 
-# Si alguien entra con /home/ (minúsculas), llevar a la home real
-[[redirects]]
-  from = "/home"
-  to = "/Home/index.html"
-  status = 302
-
-[[redirects]]
-  from = "/home/"
-  to = "/Home/index.html"
-  status = 302
+[build.environment]
+  NODE_VERSION = "20"
 
 [[redirects]]
   from = "/paquetes"

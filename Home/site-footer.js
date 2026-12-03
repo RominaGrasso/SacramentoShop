@@ -15,6 +15,21 @@
 
   function resolveFooterPaths() {
     var pathname = String(window.location.pathname || "").replace(/\\/g, "/");
+    var localeMatch = pathname.match(/^\/(en|es|pt)(?=\/|$)/i);
+    if (localeMatch) {
+      var lang = localeMatch[1].toLowerCase();
+      return {
+        home: "/" + lang + "/",
+        experiences: "/" + lang + "/#experiences",
+        packages: "/paquetes/index.html",
+        services: "/" + lang + "/#info-util",
+        about: "/Actividades/aboutus.html",
+        terms: "/Home/terms.html",
+        privacy: "/Home/privacy.html",
+        cancellation: "/Home/cancellation.html",
+        logo: "/Assets/images/sacramento-logo-new.svg",
+      };
+    }
 
     if (/\/Actividades\//i.test(pathname)) {
       return {
@@ -194,6 +209,9 @@
 
   function resolveCookieConsentScriptPath() {
     var pathname = String(window.location.pathname || "").replace(/\\/g, "/");
+    if (/^\/(en|es|pt)(?=\/|$)/i.test(pathname)) {
+      return "/Home/cookie-consent.js?v=20260828cookies";
+    }
     if (/\/Actividades\//i.test(pathname) || /\/paquetes\//i.test(pathname)) {
       return "../Home/cookie-consent.js?v=20260828cookies";
     }

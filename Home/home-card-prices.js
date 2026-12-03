@@ -65,8 +65,7 @@
     "legado.html": [45, 65, 110],
     "sio.html": [70],
     "romantic.html": [70],
-    "sunset-boat.html": [40],
-    "corporate-boat.html": [150],
+    "sunset-boat.html": [40]
   };
 
   function siteLanguage() {

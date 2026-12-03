@@ -2,9 +2,9 @@
 
 const translations = {
     en: {
-      home_doc_title: "Tours & Experiences in Colonia del Sacramento | Sacramento Adventures",
+      home_doc_title: "Tours and Experiences in Colonia del Sacramento | Sacramento Adventures",
       home_meta_description:
-        "Discover tours and experiences in Colonia del Sacramento, including wineries, gastronomy, nature and authentic local activities. Book online.",
+        "Book tours and experiences in Colonia del Sacramento, Uruguay: wineries, gastronomy, nature, walking tours and local activities. Official tour operator.",
       hero_title: "Discover Colonia Like a Local",
       hero_text: "Selected tours, excursions and experiences in Colonia del Sacramento.",
       hero_book_tagline: "Book online in less than 2 minutes",
@@ -784,6 +784,9 @@ const translations = {
       bike_meta_2_a: "Active experience",
       bike_meta_2_b: "Sunset option available",
       bike_title: "Guided Bike Tour Experience",
+      bike_doc_title: "Guided Bike Tour in Colonia del Sacramento | Sacramento Adventures",
+      bike_meta_description:
+        "Explore Colonia del Sacramento on a guided bike tour through the Historic Quarter, the Rambla and local neighborhoods. Choose 1 or 2 hours; bicycle, safety equipment and torta frita included. USD 60 per person.",
       bike_text:
         "Explore Colonia del Sacramento by bicycle with a relaxed guided tour. Ride through the Historic Quarter, the Rambla waterfront and scenic local neighborhoods while discovering the city's history and culture. Perfect for active travelers.",
       golfcart_home_title: "Private Golf Cart City Tour",
@@ -950,6 +953,9 @@ golden_mile_step_note:
       mate_text:
         "Discover the heart of Uruguayan culture through mate and traditional asado. Learn how locals prepare and share mate and enjoy a relaxed barbecue experience.",
       mateonly_title: "Traditional Mate Experience",
+      mate_doc_title: "Traditional Mate Experience | Sacramento Adventures",
+      mate_meta_description:
+        "Share Uruguay’s mate ritual in Colonia del Sacramento: a guided circle covering etiquette, preparation, and three styles — traditional bitter, sweet, and tea mate. USD 40 per person.",
       mateonly_text:
         "Discover Uruguay's most beloved tradition. Learn how to prepare and share mate like locals.",
       candombe_title: "Candombe Drum Experience",
@@ -961,6 +967,62 @@ golden_mile_step_note:
       romantic_home_meta_menu: "Three-course dinner & premium wine",
       romantic_text:
         "Private candlelight dinner in the Historic Quarter — elegant setting, gourmet menu, perfect for couples.",
+      romantic_intro_h2: "A special night at a partner restaurant",
+      romantic_intro_p1:
+        "Enjoy a romantic dinner for two at a partner restaurant in Colonia's Historic Quarter. The experience includes a reserved table, a complete menu, and an intimate setting for a special night.",
+      romantic_intro_p2:
+        "Each couple chooses a starter, a main course, a dessert, and a drink from the menu. The menu for two is USD 140.",
+      romantic_price_pair: "USD 140 per couple",
+      romantic_price_detail: "Complete menu for two: starter, main, dessert, and drink.",
+      romantic_includes_title: "What's included",
+      romantic_include_table: "✔ Reserved table at the restaurant",
+      romantic_include_menu: "✔ Complete menu for two",
+      romantic_include_starter: "✔ One starter of your choice",
+      romantic_include_main: "✔ One main course of your choice",
+      romantic_include_dessert: "✔ One dessert of your choice",
+      romantic_include_drink: "✔ One drink of your choice",
+      romantic_create_title: "Create your menu",
+      romantic_create_hint: "Choose one option from each section to build the menu for two.",
+      romantic_create_btn: "+ Create menu",
+      romantic_support_notice:
+        "After your booking, a support person will contact you to walk through the experience details and answer questions before your visit.",
+      romantic_support_notice_lead: "After your booking",
+      romantic_popup_title: "Menu for two",
+      romantic_popup_cap: "USD 140 for up to two orders",
+      romantic_step_person_1: "Order person 1",
+      romantic_step_person_2: "Order person 2",
+      romantic_step_1: "Step 1 of 2",
+      romantic_step_2: "Step 2 of 2",
+      romantic_next: "Next",
+      romantic_back: "Back",
+      romantic_save: "Save selection",
+      romantic_your_order: "Your order",
+      romantic_visit_date_label: "Visit date:",
+      romantic_pair_menu: "Couple menu",
+      romantic_edit_menu: "Edit menu",
+      romantic_delete_order: "Delete order",
+      romantic_menus_for_two: "menu(s) for two · USD 140 each",
+      romantic_alert_pick: "Choose an option in {label} for person {n}.",
+      romantic_menu_starter_title: "Starters (1) of your choice",
+      romantic_menu_starter_label: "Starter",
+      romantic_menu_starter_1: "Mix of local gratin cheeses, tomato and chili jam, focaccia",
+      romantic_menu_starter_2: "Falafel, cilantro, mint and lime emulsion",
+      romantic_menu_starter_3: "Garlic shrimp marinated in Dijon mustard, muhammara sauce, mizuna",
+      romantic_menu_main_title: "Main course (1) of your choice",
+      romantic_menu_main_label: "Main course",
+      romantic_menu_main_1: "Bolognese lasagna, béchamel, gratin cheeses, basil and arugula pesto",
+      romantic_menu_main_2: "Catch of the day, beet purée, goat cheese, fresh mango, ginger, tomato and lime criollita sauce",
+      romantic_menu_dessert_title: "Dessert (1) of your choice",
+      romantic_menu_dessert_label: "Dessert",
+      romantic_menu_dessert_1: "Cocoa sable, orange caramel, chocolate ganache, flake salt",
+      romantic_menu_dessert_2: "Tiramisu with coffee-soaked ladyfingers, mascarpone cream, cocoa",
+      romantic_menu_drink_title: "Drinks (1) of your choice",
+      romantic_menu_drink_label: "Drink",
+      romantic_menu_drink_1: "Still water",
+      romantic_menu_drink_2: "Coca-Cola line soft drink",
+      romantic_menu_drink_3: "1 glass of Los Cerros de San Juan wine",
+      romantic_book: "Reserve",
+      romantic_back_home: "Back to Home",
       horse_title: "Horseback Riding Through Colonia's Countryside",
       horse_text:
         "Discover the rural side of Colonia on horseback. Choose a 1-hour ride through woodland and lagoon, or a 1 hour 30 minute beach ride. Come meet our horses: Cacha, Mana, Negrita, Bimbo, Rosi, and Carmelito.",
@@ -1165,7 +1227,7 @@ golden_mile_step_note:
       exp_bodega_experience_name: "Winery Experience",
       exp_bodega_about_title: "About this experience",
       exp_bodega_about_p:
-        "Live an experience among vineyards and Uruguayan wines at a local winery in Colonia. Enjoy guided walks through the vines, tastings, and different pairing proposals with regional products.",
+        "Live an experience among vineyards and Uruguayan wines, just 20 minutes from Colonia del Sacramento. Discover the story of a project that began in 2009, when two friends — one Uruguayan and one Dutch — decided to turn their passion for wine into reality. Walk through the vineyard, learn its history, and enjoy different tasting and pairing proposals with products from the region.",
       exp_bodega_steps_title: "How it works",
       exp_bodega_step_1_title: "Choose your date:",
       exp_bodega_step_1_desc: "Pick the day you want to visit and create your experience.",
@@ -1365,7 +1427,7 @@ golden_mile_step_note:
       s34_popup_transport_yes: "Yes (+USD 30 total · up to 4 guests)",
       s34_popup_transport_hint: "If yes, USD 30 is added for the group (up to 4 people).",
       s34_wa_intro: "Hello! I'd like to book Artisan Gin Distillery Experience:",
-      home_quinton_title: "A family winery and olive estate near Colonia · guided winery visit",
+      home_quinton_title: "Family Winery with Olive Groves: Guided Visit + Tasting",
       home_quinton_meta_1: "Malbec specialist winery",
       home_quinton_meta_2: "15 min from downtown Colonia",
       home_quinton_meta_3: "Extra virgin olive oil factory on site",
@@ -1393,8 +1455,8 @@ golden_mile_step_note:
       home_quinton_gal_alt_17: "Extra virgin olive oil mill at a family winery and olive estate near Colonia",
       home_quinton_gal_alt_18: "Wine cellar at a family winery and olive estate near Colonia",
       quinton_min_pax_badge: "Minimum 2 people",
-      quinton_doc_title: "A family winery and olive estate near Colonia · Guided winery visit | Sacramento Adventures",
-      quinton_experience_name: "A family winery and olive estate near Colonia · guided winery visit",
+      quinton_doc_title: "Family Winery with Olive Groves: Guided Visit + Tasting | Sacramento Adventures",
+      quinton_experience_name: "Family Winery with Olive Groves: Guided Visit + Tasting",
       quinton_about_title: "About this experience",
       quinton_about_p:
         "A family winery and olive estate near Colonia is a winery just fifteen minutes from downtown Colonia del Sacramento, specialized in Malbec. The estate also houses an extra virgin olive oil factory and a gourmet restaurant where you can taste local wines in a charming atmosphere — while learning about the winery's processes and history on a guided visit.",
@@ -1610,7 +1672,7 @@ golden_mile_step_note:
       hist_lieb_pkg_lunch_ceibo_b4: "Coffee or tea",
       hist_lieb_pkg_lunch_ceibo_b5: "Plus your share of group transport",
       hist_lieb_wa_intro: "Hello! I'd like to book Historic Quarter + vineyard visit:",
-      home_cabalgata_title: "Horseback riding & wine tasting · a boutique vineyard restaurant",
+      home_cabalgata_title: "Horseback ride and wine tasting",
       home_cabalgata_meta_1: "Boutique vineyard experience",
       home_cabalgata_meta_2_ride: "Horseback ride with instructor",
       home_cabalgata_meta_2_vine: "Boutique vineyard & garden",
@@ -1816,6 +1878,9 @@ golden_mile_step_note:
         "Departure times: 10:00, 11:00, 12:00, 13:00, 14:00, 15:00, 16:00 and 17:00",
       cabal_availability_whatsapp_notice:
         "Please confirm availability with us on WhatsApp before completing your reservation.",
+      cabal_doc_title: "Horseback Riding in Colonia del Sacramento | Sacramento Adventures",
+      cabal_meta_description:
+        "Guided horseback rides in Colonia del Sacramento: woodland and lagoon (1 hour) or beach (1 hour 30 minutes). Optional transfer. Book online.",
       cabal_about_heading: "About this experience",
       cabal_about_p:
         "Just 10 minutes from downtown Colonia del Sacramento, a unique natural setting awaits you. Choose a 1-hour ride through woodland and lagoon, or a 1 hour 30 minute beach ride. Along the way you'll meet our loyal companions: Cacha, Mana, Negrita, Bimbo, Rosi, and Carmelito — they'll make the experience even more special. Book your spot and discover Colonia from a whole new perspective!",
@@ -1884,7 +1949,7 @@ golden_mile_step_note:
       kayak_home_meta_transport: "From Colonia del Sacramento · Optional round-trip transfer",
       kayak_doc_title: "Kayak Experience in Colonia del Sacramento | Sacramento Adventures",
       kayak_meta_description:
-        "Enjoy a guided kayak experience near the Riachuelo stream and the Río de la Plata, exploring the flora and fauna of Colonia del Sacramento.",
+        "Paddle a guided kayak outing near the Riachuelo stream and the Río de la Plata in Colonia del Sacramento: 1 h 30 min with an instructor guide, local flora and fauna, and optional round-trip transfer.",
       kayak_experience_name: "Kayak Experience",
       kayak_page_price_line: "USD 80 per person",
       kayak_page_departures:
@@ -3950,7 +4015,7 @@ golden_mile_step_note:
       liebres_optional_guide_cb:
         "Include a guide to accompany this guest (+ USD 20)",
       liebres_experience_name:
-        "Wine tasting at a boutique vineyard restaurant (horseback + vineyard)",
+        "Horseback ride and wine tasting",
       liebres_choice_starter: "Horseback",
       liebres_choice_main: "Tasting",
       liebres_choice_drink: "Wine focus",
@@ -4226,6 +4291,9 @@ golden_mile_step_note:
       walking_free_badge: "TODAY ONLY · FREE TOUR",
       walking_price_free: "FREE",
       historic_title: "Guided Historic Quarter Walking Tour",
+      walking_doc_title: "Guided Historic Quarter Walking Tour | Sacramento Adventures",
+      walking_meta_description:
+        "Walk Colonia del Sacramento’s UNESCO historic district with a local guide: cobblestone streets, Portuguese and Spanish stories, meeting at Plaza Mayor. About 1.5 hours; optional mate for USD 20 extra.",
       private_walking_home_title: "Private Historic Quarter Guided Tour",
       private_walking_home_desc:
         "Discover Colonia's Historic Quarter with a guide exclusively dedicated to you and your group. We'll pick you up at the port or your accommodation and adapt the tour to your interests.",
@@ -4349,6 +4417,24 @@ golden_mile_step_note:
       walking_pref_3: "Slow pace / senior friendly",
       walking_pref_4: "Family with kids",
       walking_gallery_title: "Experience Gallery",
+      walking_gal_alt_1: "Family on a walking tour in Colonia",
+      walking_gal_alt_2: "Walking tour in Colonia del Sacramento",
+      walking_gal_alt_3: "Historic Quarter walking tour",
+      walking_gal_alt_4: "Walking tour in Colonia del Sacramento",
+      walking_gal_alt_5: "Historic Quarter, Colonia del Sacramento",
+      walking_gal_alt_6: "Historic Quarter walking tour",
+      walking_gal_alt_7: "Cobblestone streets on the walking tour",
+      walking_gal_alt_8: "Walking tour in Colonia del Sacramento",
+      walking_gal_alt_9: "Historic gate, Colonia",
+      walking_gal_alt_10: "Colonia historic district",
+      walking_gal_alt_11: "Sharing mate on the walking tour",
+      walking_gal_alt_12: "Mate and walking tour",
+      walking_gal_alt_13: "Mate experience",
+      walking_gal_alt_14: "Mate with friends in Colonia",
+      walking_gal_alt_15: "Mate experience in Colonia",
+      walking_gal_alt_16: "Traditional mate experience",
+      walking_gal_alt_17: "Sharing mate with a local guide",
+      walking_gal_alt_18: "Colonia del Sacramento",
       walking_back_home: "Back to Home",
       walking_create_title: "Create your walking tour",
       walking_create_subtitle: "Select language and departure time, then add people to your group (up to 15).",
@@ -4529,6 +4615,11 @@ golden_mile_step_note:
       bike_pref_3: "Include scenic photo stops",
       bike_pref_5: "Need child bike seat",
       bike_gallery_title: "Experience Gallery",
+      bike_gal_alt_1: "Guided bike tour in Colonia del Sacramento",
+      bike_gal_alt_2: "Bicycle tour along the Rambla in Colonia",
+      bike_gal_alt_3: "Guided bike ride through Colonia neighborhoods",
+      bike_gal_alt_4: "Historic Quarter on a guided bike tour",
+      bike_gal_alt_5: "Scenic stop on the Colonia bike tour",
       bike_back_home: "Back to Home",
       wa_intro_walking: "Hello! I'd like to book the Walking Tour experience:",
       wa_intro_bike: "Hello! I'd like to book the Bike Tour experience:",
@@ -4580,9 +4671,9 @@ golden_mile_step_note:
       payment_wa_prefill: "Hello! I have a question about my Sacramento Adventures payment."
     },
     es: {
-      home_doc_title: "Excursiones en Colonia del Sacramento | Sacramento Adventures",
+      home_doc_title: "Excursiones y experiencias en Colonia del Sacramento | Sacramento Adventures",
       home_meta_description:
-        "Descubrí excursiones y experiencias en Colonia del Sacramento: tours, bodegas, gastronomía, naturaleza y actividades locales. Reservá online.",
+        "Reservá tours y experiencias en Colonia del Sacramento, Uruguay: bodegas, gastronomía, naturaleza, walking tours y actividades locales. Operador turístico oficial.",
       hero_title: "Descubrí Colonia como un local",
       hero_text: "Tours, excursiones y experiencias seleccionadas en Colonia del Sacramento.",
       hero_book_tagline: "Reservá online en menos de 2 minutos",
@@ -4989,7 +5080,7 @@ golden_mile_step_note:
       home_uruguay_punta_alt_7: "Costa de Punta del Este, Uruguay",
       home_uruguay_punta_alt_8: "Playas y lugares icónicos de Punta del Este, Uruguay",
       home_uruguay_punta_alt_9: "Vistas de Punta del Este, Uruguay",
-      home_uruguay_mvd_city_title: "Montevideo City Tour",
+      home_uruguay_mvd_city_title: "City tour por Montevideo",
       home_uruguay_mvd_city_duration: "4 horas",
       home_uruguay_mvd_city_min: "Mínimo 5 participantes",
       home_uruguay_mvd_city_desc:
@@ -5006,7 +5097,7 @@ golden_mile_step_note:
       mvd_city_alt_10: "Montevideo City Tour, Uruguay",
       mvd_city_alt_11: "Montevideo City Tour, Uruguay",
       mvd_city_alt_12: "Montevideo City Tour, Uruguay",
-      mvd_city_doc_title: "Montevideo City Tour | Sacramento Adventures",
+      mvd_city_doc_title: "City tour por Montevideo | Sacramento Adventures",
       mvd_city_meta_description:
         "Descubrí Montevideo junto a uno de nuestros guías locales, en un city tour de 4 horas desde Colonia del Sacramento o Montevideo: Ciudad Vieja, Teatro Solís, la Rambla, Pocitos y el Estadio Centenario.",
       mvd_city_about_title: "Montevideo City Tour",
@@ -5127,12 +5218,12 @@ golden_mile_step_note:
       mvd_city_wa_date: "Fecha de la experiencia: {date}",
       mvd_city_wa_thanks: "¡Muchas gracias! Quedo a la espera de su respuesta.",
 
-      home_uruguay_asado_mvd_title: "Asado Experience Montevideo",
+      home_uruguay_asado_mvd_title: "Experiencia de asado en Montevideo",
       home_uruguay_asado_mvd_duration: "3 horas",
       home_uruguay_asado_mvd_min: "Mínimo 4 participantes",
       home_uruguay_asado_mvd_desc:
         "Viví la tradición del auténtico asado uruguayo en la casa de nuestro guía y anfitrión local. Disfrutá de carnes a las brasas, acompañamientos típicos, bebidas ilimitadas y una experiencia llena de historias, sabores y hospitalidad.",
-      asado_mvd_doc_title: "Asado Experience Montevideo | Sacramento Adventures",
+      asado_mvd_doc_title: "Experiencia de asado en Montevideo | Sacramento Adventures",
       asado_mvd_meta_description:
         "Compartí un auténtico asado uruguayo casero en la casa de nuestro guía y anfitrión local en Montevideo. Aproximadamente 3 horas, con traslado incluido.",
       asado_mvd_about_title: "Asado Experience Montevideo",
@@ -5364,6 +5455,9 @@ golden_mile_step_note:
       bike_meta_2_a: "Experiencia activa",
       bike_meta_2_b: "Opción atardecer",
       bike_title: "Experiencia de Bicicleta Guiada",
+      bike_doc_title: "Tour en bicicleta guiado en Colonia del Sacramento | Sacramento Adventures",
+      bike_meta_description:
+        "Recorré Colonia del Sacramento en un tour guiado en bicicleta por el Barrio Histórico, la Rambla y barrios locales. Elegí 1 o 2 horas; bici, equipo de seguridad y torta frita incluidos. USD 60 por persona.",
       bike_text:
         "Recorré Colonia del Sacramento en bici con un tour relajado: Casco Histórico, rambla y barrios, con historia y cultura. Ideal para quienes buscan algo activo.",
       golfcart_home_title: "City Tour Privado en Carrito de Golf",
@@ -5530,6 +5624,9 @@ golden_mile_step_note:
       mate_text:
         "El corazón de la cultura uruguaya: mate y asado. Aprendé cómo se prepara y comparte el mate y disfrutá un asado relajado.",
       mateonly_title: "Experiencia Tradicional de Mate",
+      mate_doc_title: "Experiencia Tradicional de Mate | Sacramento Adventures",
+      mate_meta_description:
+        "Compartí el rito del mate uruguayo en Colonia del Sacramento: una ronda guiada de etiqueta, preparación y tres estilos — amargo tradicional, dulce y mate de té. USD 40 por persona.",
       mateonly_text:
         "La tradición más querida del Uruguay. Aprendé a preparar y compartir mate como los locales.",
       candombe_title: "Experiencia de Tambores Candombe",
@@ -5541,6 +5638,62 @@ golden_mile_step_note:
       romantic_home_meta_menu: "Cena de tres tiempos y vino premium",
       romantic_text:
         "Cena a la luz de velas en un restaurante seleccionado, en el Casco Histórico: ambiente íntimo, menú gourmet, ideal para parejas.",
+      romantic_intro_h2: "Una noche especial en un restaurante seleccionado",
+      romantic_intro_p1:
+        "Disfrutá una cena romántica para dos en un restaurante seleccionado, en el Casco Histórico de Colonia. La experiencia incluye una mesa reservada, un menú completo y una ambientación íntima para compartir una noche especial.",
+      romantic_intro_p2:
+        "Cada pareja elige una entrada, un plato principal, un postre y una bebida del menú. El costo del menú para dos personas es de USD 140.",
+      romantic_price_pair: "USD 140 por pareja",
+      romantic_price_detail: "Menú completo para dos: entrada, principal, postre y bebida.",
+      romantic_includes_title: "Qué incluye",
+      romantic_include_table: "✔ Mesa reservada en el restaurante",
+      romantic_include_menu: "✔ Menú completo para dos personas",
+      romantic_include_starter: "✔ Una entrada a elección",
+      romantic_include_main: "✔ Un plato principal a elección",
+      romantic_include_dessert: "✔ Un postre a elección",
+      romantic_include_drink: "✔ Una bebida a elección",
+      romantic_create_title: "Creá tu menú",
+      romantic_create_hint: "Elegí una opción de cada sección para armar el menú para dos.",
+      romantic_create_btn: "+ Crear menú",
+      romantic_support_notice:
+        "Luego de tu reserva, una persona de soporte se pondrá en contacto para guiarte con los detalles de la experiencia y resolver tus dudas antes de la visita.",
+      romantic_support_notice_lead: "Luego de tu reserva",
+      romantic_popup_title: "Menú para dos",
+      romantic_popup_cap: "USD 140 hasta dos pedidos",
+      romantic_step_person_1: "Pedido persona 1",
+      romantic_step_person_2: "Pedido persona 2",
+      romantic_step_1: "Paso 1 de 2",
+      romantic_step_2: "Paso 2 de 2",
+      romantic_next: "Siguiente",
+      romantic_back: "Volver",
+      romantic_save: "Guardar selección",
+      romantic_your_order: "Tu pedido",
+      romantic_visit_date_label: "Fecha de la visita:",
+      romantic_pair_menu: "Menú pareja",
+      romantic_edit_menu: "Editar menú",
+      romantic_delete_order: "Eliminar pedido",
+      romantic_menus_for_two: "menú(s) para dos · USD 140 cada uno",
+      romantic_alert_pick: "Elegí una opción en {label} para la persona {n}.",
+      romantic_menu_starter_title: "Entradas (1) a elección",
+      romantic_menu_starter_label: "Entrada",
+      romantic_menu_starter_1: "Mix de quesos locales gratinados, mermelada de tomates y ají, focaccia",
+      romantic_menu_starter_2: "Falafel, emulsión de cilantro, menta y lima",
+      romantic_menu_starter_3: "Langostinos al ajillo, marinados en mostaza Dijon, salsa muhammara, mizuna",
+      romantic_menu_main_title: "Principal (1) a elección",
+      romantic_menu_main_label: "Principal",
+      romantic_menu_main_1: "Lasaña bolognesa, bechamel, quesos gratinados, pesto de albahaca y rúcula",
+      romantic_menu_main_2: "Pesca del día, puré de remolachas, queso de cabra, salsa criollita fresca de mango, jengibre, tomate y lima",
+      romantic_menu_dessert_title: "Postre (1) a elección",
+      romantic_menu_dessert_label: "Postre",
+      romantic_menu_dessert_1: "Sable de cacao, caramelo de naranja, ganache de chocolate, sal en escama",
+      romantic_menu_dessert_2: "Tiramisú con vainillas en café, crema de mascarpone, cacao",
+      romantic_menu_drink_title: "Bebidas (1) a elección",
+      romantic_menu_drink_label: "Bebida",
+      romantic_menu_drink_1: "Agua sin gas",
+      romantic_menu_drink_2: "Gaseosa línea Coca",
+      romantic_menu_drink_3: "1 copa de vino Los Cerros de San Juan",
+      romantic_book: "Reservar",
+      romantic_back_home: "Volver al inicio",
       horse_title: "Cabalgata por el Campo de Colonia",
       horse_text:
         "El lado rural de Colonia a caballo. Elegí un recorrido de 1 hora por el monte y la laguna, o una cabalgata de 1 hora y 30 minutos por la playa. Vení a conocer a nuestros caballos: Cacha, Mana, Negrita, Bimbo, Rosi y Carmelito.",
@@ -5587,7 +5740,7 @@ golden_mile_step_note:
       vinos_experience_name: "Cata de vinos con empanadas en el Barrio Histórico",
       vinos_about_title: "Sobre esta experiencia",
       vinos_about_p:
-        "Descubrí una experiencia única en una vinoteca del Barrio Histórico, una vinoteca encantadora en el corazón del Barrio Histórico de Colonia del Sacramento. Rodeado de calles empedradas y arquitectura colonial, probá vinos uruguayos seleccionados en un ambiente acogedor y auténtico — el complemento perfecto después de un tour guiado.",
+        "Descubrí una experiencia única en una vinoteca encantadora en el corazón del Barrio Histórico de Colonia del Sacramento. Rodeado de calles empedradas y arquitectura colonial, probá vinos uruguayos seleccionados en un ambiente acogedor y auténtico — el complemento perfecto después de un tour guiado.",
       vinos_steps_title: "Cómo funciona",
       vinos_step_1_title: "Reservá tu degustación:",
       vinos_step_1_desc: "Elegí la fecha de visita y la opción de degustación — agregá un pedido por visitante.",
@@ -5598,7 +5751,7 @@ golden_mile_step_note:
       vinos_step_3_title: "Disfrutá tu maridaje:",
       vinos_step_3_desc: "Degustá vinos uruguayos, con empanadas en las opciones que las incluyen.",
       vinos_step_4_title: "Comprá con beneficio:",
-      vinos_step_4_desc: "Con esta actividad, contás con un 10% de descuento en compras en el local de una vinoteca del Barrio Histórico.",
+      vinos_step_4_desc: "Con esta actividad, contás con un 10% de descuento en compras en el local de la vinoteca del Barrio Histórico.",
       vinos_price_title: "Desde USD 30 por visitante",
       vinos_hours: "Lun–Vie · 11 AM – 7 PM",
       vinos_price_p:
@@ -5606,7 +5759,7 @@ golden_mile_step_note:
       vinos_included_title: "Qué incluye",
       vinos_include_1: "✔ Opción de degustación a elección (vinos uruguayos)",
       vinos_include_2: "✔ Tres empanadas incluidas en las opciones 1 y 2",
-      vinos_include_3: "✔ Ubicación en el Barrio Histórico en una vinoteca del Barrio Histórico",
+      vinos_include_3: "✔ Ubicación en una vinoteca del Barrio Histórico",
       vinos_include_4: "✔ Coordinación y soporte de Sacramento Adventures",
       vinos_include_5: "✔ 10% de descuento en compras en el local",
       vinos_include_6: "✔ Abierto de lunes a viernes, de 11 AM a 7 PM",
@@ -5945,7 +6098,7 @@ golden_mile_step_note:
       s34_popup_transport_yes: "Sí (+USD 30 en total · hasta 4 personas)",
       s34_popup_transport_hint: "Si elegís sí, se suman USD 30 para el grupo (hasta 4 personas).",
       s34_wa_intro: "¡Hola! Me gustaría reservar Experiencia en destilería artesanal de gin:",
-      home_quinton_title: "Bodega Familiar con Olivares · Visita Guiada + Degustación",
+      home_quinton_title: "Bodega Familiar con Olivares: Visita Guiada + Degustación",
       home_quinton_meta_1: "Bodega especializada en Malbec",
       home_quinton_meta_2: "A 15 min del centro de Colonia",
       home_quinton_meta_3: "Fábrica de aceite de oliva extra virgen en el lugar",
@@ -5954,8 +6107,8 @@ golden_mile_step_note:
       home_quinton_meta_hours: "Abierto hasta las 18 hs",
       home_quinton_desc:
         "Visita guiada a una bodega familiar con olivares cerca de Colonia, una bodega a quince minutos del centro de Colonia, especializada en Malbec. Conocé la fábrica de aceite de oliva extra virgen, degustá vinos del lugar en el restaurante gourmet y descubrí los procesos y la historia del establecimiento en un ambiente encantador.",
-      home_quinton_gal_alt_1: "Bodega Bodega familiar con olivares cerca de Colonia cerca de Colonia",
-      home_quinton_gal_alt_2: "Predio de la bodega una bodega familiar con olivares cerca de Colonia",
+      home_quinton_gal_alt_1: "Bodega familiar con olivares cerca de Colonia",
+      home_quinton_gal_alt_2: "Predio de una bodega familiar con olivares cerca de Colonia",
       home_quinton_gal_alt_3: "Producción de Malbec en una bodega familiar con olivares cerca de Colonia",
       home_quinton_gal_alt_4: "Viñedos de Malbec en una bodega familiar con olivares cerca de Colonia",
       home_quinton_gal_alt_5: "Fábrica de aceite de oliva extra virgen en una bodega familiar con olivares cerca de Colonia",
@@ -5963,18 +6116,18 @@ golden_mile_step_note:
       home_quinton_gal_alt_7: "Experiencia gastronómica en una bodega familiar con olivares cerca de Colonia",
       home_quinton_gal_alt_8: "Vinos y aceite de oliva extra virgen en una bodega familiar con olivares cerca de Colonia",
       home_quinton_gal_alt_9: "Visita guiada en una bodega familiar con olivares cerca de Colonia",
-      home_quinton_gal_alt_10: "Ambiente del establecimiento una bodega familiar con olivares cerca de Colonia",
+      home_quinton_gal_alt_10: "Ambiente de una bodega familiar con olivares cerca de Colonia",
       home_quinton_gal_alt_11: "Restaurante gourmet en una bodega familiar con olivares cerca de Colonia",
-      home_quinton_gal_alt_12: "Visita guiada a la bodega una bodega familiar con olivares cerca de Colonia",
-      home_quinton_gal_alt_13: "Vistas del establecimiento una bodega familiar con olivares cerca de Colonia",
+      home_quinton_gal_alt_12: "Visita guiada a una bodega familiar con olivares cerca de Colonia",
+      home_quinton_gal_alt_13: "Vistas de una bodega familiar con olivares cerca de Colonia",
       home_quinton_gal_alt_14: "Visita guiada en una bodega familiar con olivares cerca de Colonia",
-      home_quinton_gal_alt_15: "Experiencia en la bodega una bodega familiar con olivares cerca de Colonia",
+      home_quinton_gal_alt_15: "Experiencia en una bodega familiar con olivares cerca de Colonia",
       home_quinton_gal_alt_16: "Establecimiento y viñedos de una bodega familiar con olivares cerca de Colonia",
       home_quinton_gal_alt_17: "Molino de aceite de oliva extra virgen en una bodega familiar con olivares cerca de Colonia",
       home_quinton_gal_alt_18: "Bodega de vinos en una bodega familiar con olivares cerca de Colonia",
       quinton_min_pax_badge: "Mínimo 2 personas",
-      quinton_doc_title: "Bodega familiar con olivares cerca de Colonia · Visita guiada a la bodega | Sacramento Adventures",
-      quinton_experience_name: "Bodega familiar con olivares cerca de Colonia · visita guiada a la bodega",
+      quinton_doc_title: "Bodega Familiar con Olivares: Visita Guiada + Degustación | Sacramento Adventures",
+      quinton_experience_name: "Bodega Familiar con Olivares: Visita Guiada + Degustación",
       quinton_about_title: "Sobre esta experiencia",
       quinton_about_p:
         "Bodega familiar con olivares cerca de Colonia es una bodega a quince minutos del centro de Colonia del Sacramento, especializada en Malbec. El establecimiento también cuenta con una fábrica de aceite de oliva extra virgen y un restaurante gourmet donde podés degustar vinos del lugar en un ambiente encantador, mientras conocés los procesos y la historia de la bodega en una visita guiada.",
@@ -6190,7 +6343,7 @@ golden_mile_step_note:
       hist_lieb_pkg_lunch_ceibo_b4: "Café o té",
       hist_lieb_pkg_lunch_ceibo_b5: "Más tu parte del transporte grupal",
       hist_lieb_wa_intro: "¡Hola! Me gustaría reservar Casco Histórico + visita a bodega:",
-      home_cabalgata_title: "Cabalgata y Degustación de Vinos",
+      home_cabalgata_title: "Cabalgata y degustación de vinos",
       home_cabalgata_meta_1: "Experiencia en viñedo boutique",
       home_cabalgata_meta_2_ride: "Cabalgata con instructor",
       home_cabalgata_meta_2_vine: "Viñedo y huerta de la bodega",
@@ -6395,6 +6548,9 @@ golden_mile_step_note:
         "Horarios de salida: 10:00, 11:00, 12:00, 13:00, 14:00, 15:00, 16:00 y 17:00 hs",
       cabal_availability_whatsapp_notice:
         "Por favor, confirmá disponibilidad con nosotros por WhatsApp antes de completar tu reserva.",
+      cabal_doc_title: "Cabalgata en Colonia del Sacramento | Sacramento Adventures",
+      cabal_meta_description:
+        "Cabalgatas guiadas en Colonia del Sacramento: monte y laguna (1 hora) o playa (1 hora 30 minutos). Traslado opcional. Reservá online.",
       cabal_about_heading: "Sobre esta experiencia",
       cabal_about_p:
         "A solo 10 minutos del centro de Colonia del Sacramento te espera un entorno natural único. Elegí una cabalgata de 1 hora por el monte y la laguna, o un paseo de 1 hora y 30 minutos por la playa. En el camino conocerás a nuestros fieles compañeros: Cacha, Mana, Negrita, Bimbo, Rosi y Carmelito, quienes harán que la experiencia sea aún más especial. ¡Reservá tu lugar y vení a descubrir Colonia desde otra perspectiva!",
@@ -6463,7 +6619,7 @@ golden_mile_step_note:
       kayak_home_meta_transport: "Desde Colonia del Sacramento · Traslado ida y vuelta opcional",
       kayak_doc_title: "Paseo en Kayak en Colonia del Sacramento | Sacramento Adventures",
       kayak_meta_description:
-        "Disfrutá de un paseo guiado en kayak cerca del arroyo Riachuelo y el Río de la Plata, explorando la flora y fauna de Colonia del Sacramento.",
+        "Remá en un paseo guiado en kayak cerca del arroyo Riachuelo y el Río de la Plata en Colonia del Sacramento: 1 h 30 min con guía instructor, flora y fauna local, y traslado ida y vuelta opcional.",
       kayak_experience_name: "Paseo en Kayak",
       kayak_page_price_line: "USD 80 por persona",
       kayak_page_departures:
@@ -8530,7 +8686,7 @@ golden_mile_step_note:
       liebres_optional_guide_cb:
         "Incluir guía que acompañe a este visitante (+ USD 20)",
       liebres_experience_name:
-        "Degustación en un restaurante boutique en una bodega (cabalgata + viñedo)",
+        "Cabalgata y degustación de vinos",
       liebres_choice_starter: "Cabalgata",
       liebres_choice_main: "Degustación",
       liebres_choice_drink: "Enfoque del vino",
@@ -8806,6 +8962,9 @@ golden_mile_step_note:
       walking_free_badge: "SOLO POR HOY · FREE TOUR",
       walking_price_free: "FREE",
       historic_title: "Tour Guiado por el Barrio Histórico",
+      walking_doc_title: "Tour Guiado por el Barrio Histórico | Sacramento Adventures",
+      walking_meta_description:
+        "Recorré el barrio histórico UNESCO de Colonia del Sacramento con guía local: calles de piedra, historias portuguesas y españolas, punto de encuentro en Plaza Mayor. Unas 1,5 horas; mate opcional por USD 20 extra.",
       private_walking_home_title: "Tour Guiado Privado por el Barrio Histórico",
       private_walking_home_desc:
         "Descubrí el Barrio Histórico de Colonia con un guía exclusivo para vos y tu grupo. Te buscamos en el puerto o en tu alojamiento y adaptamos el recorrido a tus intereses.",
@@ -8929,6 +9088,24 @@ golden_mile_step_note:
       walking_pref_3: "Ritmo tranquilo / apto seniors",
       walking_pref_4: "Familia con niños",
       walking_gallery_title: "Galería de la experiencia",
+      walking_gal_alt_1: "Familia en un walking tour en Colonia",
+      walking_gal_alt_2: "Walking tour en Colonia del Sacramento",
+      walking_gal_alt_3: "Walking tour por el Barrio Histórico",
+      walking_gal_alt_4: "Walking tour en Colonia del Sacramento",
+      walking_gal_alt_5: "Barrio Histórico, Colonia del Sacramento",
+      walking_gal_alt_6: "Walking tour por el Barrio Histórico",
+      walking_gal_alt_7: "Calles de piedra en el walking tour",
+      walking_gal_alt_8: "Walking tour en Colonia del Sacramento",
+      walking_gal_alt_9: "Portón histórico de Colonia",
+      walking_gal_alt_10: "Barrio histórico de Colonia",
+      walking_gal_alt_11: "Compartiendo mate en el walking tour",
+      walking_gal_alt_12: "Mate y walking tour",
+      walking_gal_alt_13: "Experiencia de mate",
+      walking_gal_alt_14: "Mate con amigos en Colonia",
+      walking_gal_alt_15: "Experiencia de mate en Colonia",
+      walking_gal_alt_16: "Experiencia tradicional de mate",
+      walking_gal_alt_17: "Compartiendo mate con un guía local",
+      walking_gal_alt_18: "Colonia del Sacramento",
       walking_back_home: "Volver al inicio",
       walking_create_title: "Creá tu recorrido a pie",
       walking_create_subtitle: "Elegí idioma y horario del tour, luego sumá personas al grupo (hasta 15).",
@@ -9109,6 +9286,11 @@ golden_mile_step_note:
       bike_pref_3: "Incluir paradas panorámicas para fotos",
       bike_pref_5: "Necesito sillita para niño",
       bike_gallery_title: "Galería de la experiencia",
+      bike_gal_alt_1: "Tour guiado en bicicleta en Colonia del Sacramento",
+      bike_gal_alt_2: "Paseo en bicicleta por la Rambla de Colonia",
+      bike_gal_alt_3: "Recorrido guiado en bici por barrios de Colonia",
+      bike_gal_alt_4: "Barrio Histórico en un tour en bicicleta",
+      bike_gal_alt_5: "Parada con vistas en el tour en bici de Colonia",
       bike_back_home: "Volver al inicio",
       wa_intro_walking: "¡Hola! Quiero reservar la experiencia Tour a pie guiado:",
       wa_intro_bike: "¡Hola! Quiero reservar la experiencia Tour guiado en bici:",
@@ -9160,9 +9342,9 @@ golden_mile_step_note:
       payment_wa_prefill: "¡Hola! Tengo una consulta sobre mi pago en Sacramento Adventures."
     },
     pt: {
-      home_doc_title: "Passeios em Colonia del Sacramento | Sacramento Adventures",
+      home_doc_title: "Passeios e experiências em Colonia del Sacramento | Sacramento Adventures",
       home_meta_description:
-        "Descubra passeios e experiências em Colonia del Sacramento, incluindo vinícolas, gastronomia, natureza e atividades locais. Reserve online.",
+        "Reserve passeios e experiências em Colonia del Sacramento, Uruguai: vinícolas, gastronomia, natureza, walking tours e atividades locais. Operador turístico oficial.",
       hero_title: "Descubra Colonia",
       hero_text: "Passeios, excursões e experiências selecionadas em Colonia del Sacramento.",
       hero_book_tagline: "Reserve online em menos de 2 minutos",
@@ -9568,7 +9750,7 @@ golden_mile_step_note:
       home_uruguay_punta_alt_7: "Costa de Punta del Este, Uruguai",
       home_uruguay_punta_alt_8: "Praias e pontos icônicos de Punta del Este, Uruguai",
       home_uruguay_punta_alt_9: "Vistas de Punta del Este, Uruguai",
-      home_uruguay_mvd_city_title: "Montevideo City Tour",
+      home_uruguay_mvd_city_title: "City tour em Montevidéu",
       home_uruguay_mvd_city_duration: "4 horas",
       home_uruguay_mvd_city_min: "Mínimo de 5 participantes",
       home_uruguay_mvd_city_desc:
@@ -9585,7 +9767,7 @@ golden_mile_step_note:
       mvd_city_alt_10: "Montevideo City Tour, Uruguai",
       mvd_city_alt_11: "Montevideo City Tour, Uruguai",
       mvd_city_alt_12: "Montevideo City Tour, Uruguai",
-      mvd_city_doc_title: "Montevideo City Tour | Sacramento Adventures",
+      mvd_city_doc_title: "City tour em Montevidéu | Sacramento Adventures",
       mvd_city_meta_description:
         "Descubra Montevidéu com um dos nossos guias locais, em um city tour de 4 horas saindo de Colonia del Sacramento ou Montevidéu: Cidade Velha, Teatro Solís, Rambla, Pocitos e Estádio Centenário.",
       mvd_city_about_title: "Montevideo City Tour",
@@ -9706,12 +9888,12 @@ golden_mile_step_note:
       mvd_city_wa_date: "Data da experiência: {date}",
       mvd_city_wa_thanks: "Muito obrigado! Fico no aguardo da resposta.",
 
-      home_uruguay_asado_mvd_title: "Asado Experience Montevideo",
+      home_uruguay_asado_mvd_title: "Experiência de asado em Montevidéu",
       home_uruguay_asado_mvd_duration: "3 horas",
       home_uruguay_asado_mvd_min: "Mínimo de 4 participantes",
       home_uruguay_asado_mvd_desc:
         "Viva a tradição do autêntico asado uruguaio na casa do nosso guia e anfitrião local. Desfrute de carnes na brasa, acompanhamentos típicos, bebidas ilimitadas e uma experiência cheia de histórias, sabores e hospitalidade.",
-      asado_mvd_doc_title: "Asado Experience Montevideo | Sacramento Adventures",
+      asado_mvd_doc_title: "Experiência de asado em Montevidéu | Sacramento Adventures",
       asado_mvd_meta_description:
         "Compartilhe um autêntico asado uruguaio caseiro na casa do nosso guia e anfitrião local em Montevidéu. Cerca de 3 horas, com traslado incluso.",
       asado_mvd_about_title: "Asado Experience Montevideo",
@@ -9943,6 +10125,9 @@ golden_mile_step_note:
       bike_meta_2_a: "Experiência ativa",
       bike_meta_2_b: "Opção pôr do sol",
       bike_title: "Passeio de bicicleta guiado",
+      bike_doc_title: "Passeio de bicicleta guiado em Colonia del Sacramento | Sacramento Adventures",
+      bike_meta_description:
+        "Explore Colonia del Sacramento em um passeio guiado de bicicleta pelo Bairro Histórico, a Rambla e bairros locais. Escolha 1 ou 2 horas; bicicleta, equipamento de segurança e torta frita incluídos. USD 60 por pessoa.",
       bike_text:
         "Explore Colonia del Sacramento de bicicleta com um tour relaxado: Centro Histórico, rambla e bairros, com história e cultura. Perfeito para quem gosta de atividade.",
       golfcart_home_title: "City Tour Privado em Carrinho de Golf",
@@ -10109,17 +10294,76 @@ golden_mile_step_note:
       mate_text:
         "A cultura uruguaia em mate e churrasco tradicional. Aprenda a preparar e compartilhar mate e curta um churrasco descontraído.",
       mateonly_title: "Experiência tradicional de mate",
+      mate_doc_title: "Experiência tradicional de mate | Sacramento Adventures",
+      mate_meta_description:
+        "Compartilhe o rito do mate uruguaio em Colonia del Sacramento: uma roda guiada de etiqueta, preparo e três estilos — amargo tradicional, doce e mate de chá. USD 40 por pessoa.",
       mateonly_text:
         "A tradição mais querida do Uruguai. Aprenda a preparar e compartilhar mate como os locais.",
       candombe_title: "Experiência de tambores candombe",
       candombe_text:
         "O ritmo do Uruguai no candombe. Noções de tambores com músicos locais.",
-      romantic_title: "um restaurante selecionado · Jantar romântico",
+      romantic_title: "Jantar romântico em restaurante boutique",
       romantic_home_meta_place: "um restaurante selecionado",
       romantic_home_meta_evening: "Noite",
       romantic_home_meta_menu: "Jantar de três pratos e vinho premium",
       romantic_text:
         "Jantar à luz de velas em um restaurante selecionado, no Centro Histórico — ambiente elegante, menu gourmet, perfeito para casais.",
+      romantic_intro_h2: "Uma noite especial em um restaurante selecionado",
+      romantic_intro_p1:
+        "Desfrute de um jantar romântico para dois em um restaurante selecionado, no Centro Histórico de Colonia. A experiência inclui mesa reservada, menu completo e um ambiente íntimo para uma noite especial.",
+      romantic_intro_p2:
+        "Cada casal escolhe uma entrada, um prato principal, uma sobremesa e uma bebida do menu. O menu para duas pessoas custa USD 140.",
+      romantic_price_pair: "USD 140 por casal",
+      romantic_price_detail: "Menu completo para dois: entrada, principal, sobremesa e bebida.",
+      romantic_includes_title: "O que está incluído",
+      romantic_include_table: "✔ Mesa reservada no restaurante",
+      romantic_include_menu: "✔ Menu completo para duas pessoas",
+      romantic_include_starter: "✔ Uma entrada à escolha",
+      romantic_include_main: "✔ Um prato principal à escolha",
+      romantic_include_dessert: "✔ Uma sobremesa à escolha",
+      romantic_include_drink: "✔ Uma bebida à escolha",
+      romantic_create_title: "Monte seu menu",
+      romantic_create_hint: "Escolha uma opção de cada seção para montar o menu para dois.",
+      romantic_create_btn: "+ Criar menu",
+      romantic_support_notice:
+        "Depois da sua reserva, uma pessoa de suporte entra em contato para orientar os detalhes da experiência e tirar dúvidas antes da visita.",
+      romantic_support_notice_lead: "Depois da sua reserva",
+      romantic_popup_title: "Menu para dois",
+      romantic_popup_cap: "USD 140 até dois pedidos",
+      romantic_step_person_1: "Pedido pessoa 1",
+      romantic_step_person_2: "Pedido pessoa 2",
+      romantic_step_1: "Passo 1 de 2",
+      romantic_step_2: "Passo 2 de 2",
+      romantic_next: "Seguinte",
+      romantic_back: "Voltar",
+      romantic_save: "Salvar seleção",
+      romantic_your_order: "Seu pedido",
+      romantic_visit_date_label: "Data da visita:",
+      romantic_pair_menu: "Menu casal",
+      romantic_edit_menu: "Editar menu",
+      romantic_delete_order: "Excluir pedido",
+      romantic_menus_for_two: "menu(s) para dois · USD 140 cada",
+      romantic_alert_pick: "Escolha uma opção em {label} para a pessoa {n}.",
+      romantic_menu_starter_title: "Entradas (1) à escolha",
+      romantic_menu_starter_label: "Entrada",
+      romantic_menu_starter_1: "Mix de queijos locais gratinados, geleia de tomate e pimenta, focaccia",
+      romantic_menu_starter_2: "Falafel, emulsão de coentro, hortelã e limão",
+      romantic_menu_starter_3: "Camarões ao alho, marinados em mostarda Dijon, molho muhammara, mizuna",
+      romantic_menu_main_title: "Prato principal (1) à escolha",
+      romantic_menu_main_label: "Principal",
+      romantic_menu_main_1: "Lasanha à bolonhesa, bechamel, queijos gratinados, pesto de manjericão e rúcula",
+      romantic_menu_main_2: "Peixe do dia, purê de beterraba, queijo de cabra, molho criollita fresco de manga, gengibre, tomate e limão",
+      romantic_menu_dessert_title: "Sobremesa (1) à escolha",
+      romantic_menu_dessert_label: "Sobremesa",
+      romantic_menu_dessert_1: "Sable de cacau, caramelo de laranja, ganache de chocolate, sal em flocos",
+      romantic_menu_dessert_2: "Tiramisù com biscoitos em café, creme de mascarpone, cacau",
+      romantic_menu_drink_title: "Bebidas (1) à escolha",
+      romantic_menu_drink_label: "Bebida",
+      romantic_menu_drink_1: "Água sem gás",
+      romantic_menu_drink_2: "Refrigerante linha Coca",
+      romantic_menu_drink_3: "1 taça de vinho Los Cerros de San Juan",
+      romantic_book: "Reservar",
+      romantic_back_home: "Voltar ao início",
       horse_title: "Cavalgada pelo campo de Colonia",
       horse_text:
         "O lado rural de Colonia a cavalo. Escolha um passeio de 1 hora pelo bosque e a lagoa, ou uma cavalgada de 1 hora e 30 minutos pela praia. Venha conhecer nossos cavalos: Cacha, Mana, Negrita, Bimbo, Rosi e Carmelito.",
@@ -10177,7 +10421,7 @@ golden_mile_step_note:
       vinos_step_3_title: "Aproveite sua harmonização:",
       vinos_step_3_desc: "Deguste vinhos uruguaios, com empanadas nas opções que as incluem.",
       vinos_step_4_title: "Compre com benefício:",
-      vinos_step_4_desc: "Com esta experiência, você tem 10% de desconto em compras na loja do uma vinícola do Bairro Histórico.",
+      vinos_step_4_desc: "Com esta experiência, você tem 10% de desconto em compras na loja da vinícola do Bairro Histórico.",
       vinos_price_title: "A partir de USD 30 por visitante",
       vinos_hours: "Seg–Sex · 11h – 19h",
       vinos_price_p:
@@ -10324,7 +10568,7 @@ golden_mile_step_note:
       exp_bodega_experience_name: "Experiência na Vinícola",
       exp_bodega_about_title: "Sobre a experiência",
       exp_bodega_about_p:
-        "Viva uma experiência entre vinhedos e vinhos uruguaios em uma vinícola local de Colonia. Aproveite passeios pela vinha, degustações e diferentes propostas de harmonização com produtos da região.",
+        "Viva uma experiência entre vinhedos e vinhos uruguaios, a apenas 20 minutos de Colonia del Sacramento. Descubra a história de um projeto que começou em 2009, quando dois amigos — um uruguaio e outro holandês — decidiram transformar sua paixão pelo vinho em realidade. Percorra a vinha, conheça sua história e aproveite diferentes propostas de degustação e harmonização com produtos da região.",
       exp_bodega_steps_title: "Como funciona",
       exp_bodega_step_1_title: "Escolha a data:",
       exp_bodega_step_1_desc: "Selecione o dia da visita e monte sua experiência.",
@@ -10524,7 +10768,7 @@ golden_mile_step_note:
       s34_popup_transport_yes: "Sim (+USD 30 no total · até 4 pessoas)",
       s34_popup_transport_hint: "Se sim, somam-se USD 30 para o grupo (até 4 pessoas).",
       s34_wa_intro: "Olá! Gostaria de reservar Experiência em destilaria artesanal de gin:",
-      home_quinton_title: "Vinícola familiar com olivais · Visita guiada",
+      home_quinton_title: "Vinícola Familiar com Olivais: Visita Guiada + Degustação",
       home_quinton_meta_1: "Vinícola especializada em Malbec",
       home_quinton_meta_2: "A 15 min do centro de Colonia",
       home_quinton_meta_3: "Fábrica de azeite de oliva extra virgem no local",
@@ -10533,8 +10777,8 @@ golden_mile_step_note:
       home_quinton_meta_hours: "Aberto até as 18h",
       home_quinton_desc:
         "Visita guiada a uma vinícola familiar com olivais perto de Colonia, uma vinícola a quinze minutos do centro de Colonia, especializada em Malbec. Conheça a fábrica de azeite de oliva extra virgem, deguste vinhos locais no restaurante gourmet e descubra os processos e a história do estabelecimento em um ambiente encantador.",
-      home_quinton_gal_alt_1: "Vinícola Vinícola familiar com olivais perto de Colonia perto de Colonia",
-      home_quinton_gal_alt_2: "Propriedade da vinícola uma vinícola familiar com olivais perto de Colonia",
+      home_quinton_gal_alt_1: "Vinícola familiar com olivais perto de Colonia",
+      home_quinton_gal_alt_2: "Propriedade de uma vinícola familiar com olivais perto de Colonia",
       home_quinton_gal_alt_3: "Produção de Malbec em uma vinícola familiar com olivais perto de Colonia",
       home_quinton_gal_alt_4: "Vinhedos de Malbec em uma vinícola familiar com olivais perto de Colonia",
       home_quinton_gal_alt_5: "Fábrica de azeite de oliva extra virgem em uma vinícola familiar com olivais perto de Colonia",
@@ -10542,18 +10786,18 @@ golden_mile_step_note:
       home_quinton_gal_alt_7: "Experiência gastronômica em uma vinícola familiar com olivais perto de Colonia",
       home_quinton_gal_alt_8: "Vinhos e azeite de oliva extra virgem em uma vinícola familiar com olivais perto de Colonia",
       home_quinton_gal_alt_9: "Visita guiada em uma vinícola familiar com olivais perto de Colonia",
-      home_quinton_gal_alt_10: "Ambiente do estabelecimento uma vinícola familiar com olivais perto de Colonia",
+      home_quinton_gal_alt_10: "Ambiente de uma vinícola familiar com olivais perto de Colonia",
       home_quinton_gal_alt_11: "Restaurante gourmet em uma vinícola familiar com olivais perto de Colonia",
-      home_quinton_gal_alt_12: "Visita guiada à vinícola uma vinícola familiar com olivais perto de Colonia",
-      home_quinton_gal_alt_13: "Vistas do estabelecimento uma vinícola familiar com olivais perto de Colonia",
+      home_quinton_gal_alt_12: "Visita guiada a uma vinícola familiar com olivais perto de Colonia",
+      home_quinton_gal_alt_13: "Vistas de uma vinícola familiar com olivais perto de Colonia",
       home_quinton_gal_alt_14: "Visita guiada em uma vinícola familiar com olivais perto de Colonia",
-      home_quinton_gal_alt_15: "Experiência na vinícola uma vinícola familiar com olivais perto de Colonia",
+      home_quinton_gal_alt_15: "Experiência em uma vinícola familiar com olivais perto de Colonia",
       home_quinton_gal_alt_16: "Estabelecimento e vinhedos de uma vinícola familiar com olivais perto de Colonia",
       home_quinton_gal_alt_17: "Moinho de azeite de oliva extra virgem em uma vinícola familiar com olivais perto de Colonia",
       home_quinton_gal_alt_18: "Adega de vinhos em uma vinícola familiar com olivais perto de Colonia",
       quinton_min_pax_badge: "Mínimo 2 pessoas",
-      quinton_doc_title: "Vinícola familiar com olivais perto de Colonia · Visita guiada à vinícola | Sacramento Adventures",
-      quinton_experience_name: "Vinícola familiar com olivais perto de Colonia · visita guiada à vinícola",
+      quinton_doc_title: "Vinícola Familiar com Olivais: Visita Guiada + Degustação | Sacramento Adventures",
+      quinton_experience_name: "Vinícola Familiar com Olivais: Visita Guiada + Degustação",
       quinton_about_title: "Sobre esta experiência",
       quinton_about_p:
         "Vinícola familiar com olivais perto de Colonia é uma vinícola a quinze minutos do centro de Colonia del Sacramento, especializada em Malbec. O estabelecimento também abriga uma fábrica de azeite de oliva extra virgem e um restaurante gourmet onde você pode degustar vinhos locais em um ambiente encantador — enquanto conhece os processos e a história da vinícola em uma visita guiada.",
@@ -10769,7 +11013,7 @@ golden_mile_step_note:
       hist_lieb_pkg_lunch_ceibo_b4: "Café ou chá",
       hist_lieb_pkg_lunch_ceibo_b5: "Mais sua parte do transporte do grupo",
       hist_lieb_wa_intro: "Olá! Gostaria de reservar Centro Histórico + visita à vinícola:",
-      home_cabalgata_title: "Cavalgada e degustação · um restaurante boutique em uma vinícola",
+      home_cabalgata_title: "Cavalgada e degustação de vinhos",
       home_cabalgata_meta_1: "Experiência em vinhedo boutique",
       home_cabalgata_meta_2_ride: "Cavalgada com instrutor",
       home_cabalgata_meta_2_vine: "Vinhedo e horta da vinícola",
@@ -10788,11 +11032,11 @@ golden_mile_step_note:
       home_legado_desc:
         "A vinícola boutique está localizada a poucos passos da cidade de Carmelo, em um ambiente natural e confortável. Você poderá degustar vinhos exclusivos, descobrir os segredos da elaboração e viver momentos relaxantes. O carinho dos proprietários e a atenção da equipe darão um toque especial à sua visita.",
       home_legado_gal_alt_1: "Vinícola boutique uma vinícola boutique perto de Carmelo",
-      home_legado_gal_alt_2: "Vinhedo uma vinícola boutique e natureza ao redor",
+      home_legado_gal_alt_2: "Vinhedo de uma vinícola boutique e natureza ao redor",
       home_legado_gal_alt_3: "Degustação de vinhos na vinícola boutique",
       home_legado_gal_alt_4: "Visita à vinícola uma vinícola boutique na região de Carmelo",
       home_legado_gal_alt_5: "Interior da vinícola boutique uma vinícola boutique",
-      home_legado_gal_alt_6: "A casa e o entorno do uma vinícola boutique",
+      home_legado_gal_alt_6: "A casa e o entorno de uma vinícola boutique",
       home_legado_gal_alt_7: "Tábua de frios na vinícola boutique",
       home_legado_gal_alt_8: "Picada e sabores locais na vinícola boutique",
       home_legado_gal_alt_9: "Experiência gourmet com picada na vinícola boutique",
@@ -10973,6 +11217,9 @@ golden_mile_step_note:
         "Horários de partida: 10:00, 11:00, 12:00, 13:00, 14:00, 15:00, 16:00 e 17:00 h",
       cabal_availability_whatsapp_notice:
         "Por favor, confirme a disponibilidade conosco pelo WhatsApp antes de concluir sua reserva.",
+      cabal_doc_title: "Cavalgada em Colonia del Sacramento | Sacramento Adventures",
+      cabal_meta_description:
+        "Cavalgadas guiadas em Colonia del Sacramento: bosque e lagoa (1 hora) ou praia (1 hora 30 minutos). Traslado opcional. Reserve online.",
       cabal_about_heading: "Sobre a experiência",
       cabal_about_p:
         "A apenas 10 minutos do centro de Colonia del Sacramento, um cenário natural único te espera. Escolha uma cavalgada de 1 hora pelo bosque e a lagoa, ou um passeio de 1 hora e 30 minutos pela praia. No caminho, você conhecerá nossos fiéis companheiros: Cacha, Mana, Negrita, Bimbo, Rosi e Carmelito, que tornarão a experiência ainda mais especial. Reserve seu lugar e venha descobrir Colonia por outro ângulo!",
@@ -11041,7 +11288,7 @@ golden_mile_step_note:
       kayak_home_meta_transport: "Desde Colonia del Sacramento · Traslado de ida e volta opcional",
       kayak_doc_title: "Passeio de Caiaque em Colonia del Sacramento | Sacramento Adventures",
       kayak_meta_description:
-        "Desfrute de um passeio guiado de caiaque perto do arroio Riachuelo e do Río de la Plata, explorando a flora e a fauna de Colonia del Sacramento.",
+        "Reme em um passeio guiado de caiaque perto do arroio Riachuelo e do Río de la Plata em Colonia del Sacramento: 1 h 30 min com guia instrutor, flora e fauna local, e traslado de ida e volta opcional.",
       kayak_experience_name: "Passeio de Caiaque",
       kayak_page_price_line: "USD 80 por pessoa",
       kayak_page_departures:
@@ -12247,22 +12494,22 @@ golden_mile_step_note:
       walking_charco_alert_starter: "Escolha uma entrada.",
       walking_charco_alert_main: "Escolha um prato principal.",
       walking_charco_alert_dessert: "Escolha uma sobremesa.",
-      barbot_tour_home_title: "Tour guiado pela cervejaria uma cervejaria artesanal local",
+      barbot_tour_home_title: "Tour guiado por uma cervejaria artesanal local",
       barbot_tour_home_meta_1: "Tour guiado pela cervejaria",
       barbot_tour_home_meta_2: "4 meias pintas incluídas",
       barbot_tour_home_meta_3: "Tábua de charcutaria artesanal",
-      barbot_tour_home_meta_4: "Conheça a história de como a uma cervejaria artesanal local começou",
+      barbot_tour_home_meta_4: "Conheça a história de como uma cervejaria artesanal local começou",
       barbot_tour_home_meta_5: "2 horas",
       barbot_tour_home_desc:
-        "Descubra a história por trás da uma cervejaria artesanal local com um tour guiado pela fábrica, 4 meias pintas, uma tábua de charcutaria artesanal e uma experiência local focada em cerveja artesanal e na cultura de Colônia.",
-      barbot_tour_home_img_1_alt: "Tour guiado pela cervejaria uma cervejaria artesanal local em Colônia do Sacramento",
-      barbot_tour_home_img_2_alt: "Torneiras e cerveja artesanal na cervejaria uma cervejaria artesanal local",
-      barbot_tour_home_img_3_alt: "Degustação de cerveja artesanal no tour uma cervejaria artesanal local",
-      barbot_tour_home_img_4_alt: "Experiência na cervejaria uma cervejaria artesanal local em Colônia",
-      barbot_tour_home_img_5_alt: "Planta de produção da cervejaria uma cervejaria artesanal local",
-      barbot_tour_home_img_6_alt: "Instalações da cervejaria uma cervejaria artesanal local",
-      barbot_tour_doc_title: "Experiência uma cervejaria artesanal local | Sacramento Adventures",
-      barbot_tour_page_title: "Experiência uma cervejaria artesanal local",
+        "Descubra a história por trás de uma cervejaria artesanal local com um tour guiado pela fábrica, 4 meias pintas, uma tábua de charcutaria artesanal e uma experiência local focada em cerveja artesanal e na cultura de Colônia.",
+      barbot_tour_home_img_1_alt: "Tour guiado por uma cervejaria artesanal local em Colônia do Sacramento",
+      barbot_tour_home_img_2_alt: "Torneiras e cerveja artesanal na cervejaria artesanal local",
+      barbot_tour_home_img_3_alt: "Degustação de cerveja artesanal no tour da cervejaria artesanal local",
+      barbot_tour_home_img_4_alt: "Experiência na cervejaria artesanal local em Colônia",
+      barbot_tour_home_img_5_alt: "Planta de produção da cervejaria artesanal local",
+      barbot_tour_home_img_6_alt: "Instalações da cervejaria artesanal local",
+      barbot_tour_doc_title: "Experiência em cervejaria artesanal local | Sacramento Adventures",
+      barbot_tour_page_title: "Experiência em cervejaria artesanal local",
       barbot_tour_page_subtitle:
         "Tour guiado pela cervejaria, degustação de cervejas e cultura cervejeira artesanal em Colônia do Sacramento.",
       barbot_tour_highlight_1: "Experiência de cerveja artesanal",
@@ -12284,13 +12531,13 @@ golden_mile_step_note:
       barbot_tour_experience_2_eyebrow: "Experiência 2",
       barbot_tour_tasting_title: "Experiência de degustação de cerveja",
       barbot_tour_tasting_subtitle:
-        "Degustação descontraída com introdução à cultura cervejeira artesanal da uma cervejaria artesanal local.",
+        "Degustação descontraída com introdução à cultura cervejeira artesanal de uma cervejaria artesanal local.",
       barbot_tour_tasting_p:
-        "Conheça a uma cervejaria artesanal local com uma breve introdução à história da cerveja artesanal, à origem da uma cervejaria artesanal local e às características dos seus estilos mais clássicos.",
+        "Conheça uma cervejaria artesanal local com uma breve introdução à história da cerveja artesanal, à origem de uma cervejaria artesanal local e às características dos seus estilos mais clássicos.",
       barbot_tour_includes_label: "Inclui",
       barbot_tour_topics_label: "Temas",
       barbot_tour_tasting_include_1: "Breve palestra introdutória",
-      barbot_tour_tasting_include_2: "História da uma cervejaria artesanal local",
+      barbot_tour_tasting_include_2: "História de uma cervejaria artesanal local",
       barbot_tour_tasting_include_3: "Visão geral dos estilos",
       barbot_tour_tasting_include_4: "Degustação guiada",
       barbot_tour_tasting_option_label_1: "Opção 1",
@@ -12310,7 +12557,7 @@ golden_mile_step_note:
       barbot_tour_brewmaster_popup_this_month: "Este mês:",
       barbot_tour_brewmaster_popup_ok: "Entendi",
       barbot_tour_brewmaster_p:
-        "A partir de junho, você também poderá reservar uma experiência exclusiva com o mestre cervejeiro da uma cervejaria artesanal local, que compartilha mais de 20 anos de experiência, experimentação e cultura cervejeira artesanal.",
+        "A partir de junho, você também poderá reservar uma experiência exclusiva com o mestre cervejeiro de uma cervejaria artesanal local, que compartilha mais de 20 anos de experiência, experimentação e cultura cervejeira artesanal.",
       barbot_tour_brewmaster_topic_1: "Matérias-primas (maltes, lúpulos e leveduras)",
       barbot_tour_brewmaster_topic_2: "Receitas e estilos",
       barbot_tour_brewmaster_topic_3: "Infraestrutura técnica",
@@ -12333,10 +12580,10 @@ golden_mile_step_note:
       barbot_tour_alert_brewmaster_date:
         "O Palestra do mestre cervejeiro é apenas no segundo sábado de cada mês (sábado, 20 de junho no mês de lançamento). Atualizamos sua data.",
       barbot_tour_summary_date_label: "Data",
-      barbot_tour_create_title: "Crie sua experiência uma cervejaria artesanal local",
+      barbot_tour_create_title: "Crie sua experiência na cervejaria artesanal local",
       barbot_tour_create_subtitle: "Escolha experiência, pacote e número de convidados",
       barbot_tour_create_btn: "+ Criar sua experiência",
-      barbot_tour_popup_title: "uma cervejaria artesanal local — sua experiência",
+      barbot_tour_popup_title: "Cervejaria artesanal local — sua experiência",
       barbot_tour_tier_heading: "Escolha sua experiência",
       barbot_tour_popup_tasting_group: "Experiência de degustação de cerveja",
       barbot_tour_popup_brewmaster_group: "Palestra do mestre cervejeiro",
@@ -12348,7 +12595,7 @@ golden_mile_step_note:
       barbot_tour_tier_brewmaster_price: "USD 65 por pessoa · 4 meias pintas + tábua artesanal",
       barbot_tour_guests_heading: "Número de convidados",
       barbot_tour_guests_hint: "Mínimo 1 convidado · máximo 12 por reserva.",
-      barbot_tour_summary_heading: "Sua experiência uma cervejaria artesanal local",
+      barbot_tour_summary_heading: "Sua experiência na cervejaria artesanal local",
       barbot_tour_summary_empty: "Toque em + Criar sua experiência para escolher pacote e número de convidados.",
       barbot_tour_summary_package_label: "Pacote",
       barbot_tour_summary_guests_label: "Convidados",
@@ -12358,8 +12605,8 @@ golden_mile_step_note:
       barbot_tour_book_now: "Reservar",
       barbot_tour_back_home: "Voltar ao início",
       barbot_tour_gallery_title: "Galeria da experiência",
-      barbot_tour_alert_reserve_first: "Configure primeiro sua experiência uma cervejaria artesanal local com + Criar sua experiência.",
-      barbot_tour_wa_intro: "Olá! Quero reservar a Experiência uma cervejaria artesanal local:",
+      barbot_tour_alert_reserve_first: "Configure primeiro sua experiência na cervejaria artesanal local com + Criar sua experiência.",
+      barbot_tour_wa_intro: "Olá! Quero reservar a experiência em cervejaria artesanal local:",
       barbot_tour_wa_package_label: "Pacote",
       barbot_tour_order_tier_classic: "Degustação de cerveja — Opção 1: clássicos x4 (USD 35)",
       barbot_tour_order_tier_premium: "Degustação de cerveja — Opção 2: clássicos mais premiados x7 (100 ml) (USD 45)",
@@ -12367,20 +12614,20 @@ golden_mile_step_note:
       barbot_tour_june_popup_body:
         "O Palestra do mestre cervejeiro estará disponível a partir de junho — sábado, 20 de junho, depois o segundo sábado de cada mês. As opções 1 e 2 já podem ser reservadas.",
       barbot_tour_june_popup_ok: "Entendi",
-      barbot_tour_gal_1_alt: "Tour guiado pela cervejaria uma cervejaria artesanal local",
-      barbot_tour_gal_2_alt: "Experiência tour cervejaria uma cervejaria artesanal local",
+      barbot_tour_gal_1_alt: "Tour guiado por uma cervejaria artesanal local",
+      barbot_tour_gal_2_alt: "Experiência de tour na cervejaria artesanal local",
       barbot_tour_gal_3_alt: "Degustação de cerveja artesanal na cervejaria artesanal local",
       barbot_tour_gal_4_alt: "uma cervejaria artesanal local em Colônia",
-      barbot_tour_gal_5_alt: "Torneiras de cerveja artesanal uma cervejaria artesanal local",
-      barbot_tour_gal_6_alt: "Degustação de cerveja uma cervejaria artesanal local",
-      barbot_tour_gal_7_alt: "Tour pela cervejaria uma cervejaria artesanal local em Colônia do Sacramento",
+      barbot_tour_gal_5_alt: "Torneiras de cerveja artesanal de uma cervejaria artesanal local",
+      barbot_tour_gal_6_alt: "Degustação de cerveja em uma cervejaria artesanal local",
+      barbot_tour_gal_7_alt: "Tour pela cervejaria artesanal local em Colônia do Sacramento",
       barbot_tour_gal_8_alt: "Experiência de cerveja artesanal na cervejaria artesanal local",
       barbot_tour_gal_9_alt: "Experiência de cerveja artesanal na cervejaria artesanal local",
-      barbot_tour_gal_10_alt: "Tour pela cervejaria uma cervejaria artesanal local em Colônia",
+      barbot_tour_gal_10_alt: "Tour pela cervejaria artesanal local em Colônia",
       barbot_tour_gal_11_alt: "Experiência de cerveja artesanal na cervejaria artesanal local",
       barbot_tour_gal_12_alt: "Tour e degustação na cervejaria artesanal local",
-      barbot_tour_gal_13_alt: "Planta de produção da cervejaria uma cervejaria artesanal local",
-      barbot_tour_gal_14_alt: "Instalações da cervejaria uma cervejaria artesanal local",
+      barbot_tour_gal_13_alt: "Planta de produção da cervejaria artesanal local",
+      barbot_tour_gal_14_alt: "Instalações da cervejaria artesanal local",
       barbot_home_badge: "Medalha de ouro · Strong Ale",
       barbot_home_title: "Cervejaria Artesanal Local · Cerveja Premiada",
       barbot_home_meta_1: "Mais de 20 prêmios ganhos entre 2025 e 2026",
@@ -12453,9 +12700,9 @@ golden_mile_step_note:
       barbot_std_entrada_1:
         "1 empanada de carne ou provolone e cebola - massa dourada, recheio cozido lentamente, clássico do brewpub.",
       barbot_std_main_1:
-        "Linguiças à Malta uma cervejaria artesanal local - linguiças da casa braseadas em malta uma cervejaria artesanal local com cebola e guarnição rústica.",
+        "Linguiças à Malta da cervejaria artesanal local - linguiças da casa braseadas em malta da cervejaria artesanal local com cebola e guarnição rústica.",
       barbot_std_main_2:
-        "Chivito Uruguayo uma cervejaria artesanal local - carne, presunto, mozzarella, ovo frito, alface e tomate no pão da casa com batatas fritas.",
+        "Chivito Uruguayo da cervejaria artesanal local - carne, presunto, mozzarella, ovo frito, alface e tomate no pão da casa com batatas fritas.",
       barbot_std_dessert_1: "Panqueca (2) com doce de leite - crepes mornos e generoso doce de leite.",
       barbot_std_dessert_2:
         "Panqueca (1) com doce de leite + bola de sorvete - crepe, caramelo e uma bola de sorvete.",
@@ -12463,19 +12710,19 @@ golden_mile_step_note:
       barbot_std_drink_2: "1 refrigerante linha Coca-Cola - gelado (família Coca-Cola).",
       barbot_std_drink_3: "1 água mineral - com ou sem gás, bem gelada.",
       barbot_std_drink_4:
-        "1 pinta uma cervejaria artesanal local clássica ou premiada (20 torneiras à disposição)",
+        "1 pinta da cervejaria artesanal local clássica ou premiada (20 torneiras à disposição)",
       barbot_prm_entrada_1:
         "2 empanadas de carne e/ou provolone e cebola - par de empanadas douradas, combine recheios.",
       barbot_prm_entrada_2:
         "Tábua de frios caseiros - charcutaria artesanal, pickles e pão para compartilhar.",
       barbot_prm_main_1:
-        "Bondiola braseada uma cervejaria artesanal local - porco cozido lentamente até ficar macio, finalizado com glaze de cerveja da casa.",
+        "Bondiola braseada da cervejaria artesanal local - porco cozido lentamente até ficar macio, finalizado com glaze de cerveja da casa.",
       barbot_prm_main_2:
-        "Chivito Uruguayo uma cervejaria artesanal local - carne, presunto, mozzarella, ovo frito, alface e tomate no pão da casa com batatas fritas.",
+        "Chivito Uruguayo da cervejaria artesanal local - carne, presunto, mozzarella, ovo frito, alface e tomate no pão da casa com batatas fritas.",
       barbot_prm_main_3:
         "Risoto de cogumelos - arroz arbóreo cremoso, cogumelos da estação, parmesão e ervas.",
       barbot_prm_drink_1:
-        "1 pinta uma cervejaria artesanal local clássica ou premiada (20 torneiras à disposição)",
+        "1 pinta da cervejaria artesanal local clássica ou premiada (20 torneiras à disposição)",
       barbot_table_reserved_web_note: "Inclui mesa reservada com a compra pelo site.",
       barbot_page_map_title: "Onde fica o Brewpub do Bairro Histórico",
       barbot_page_map_text:
@@ -12536,7 +12783,7 @@ golden_mile_step_note:
       food_gal_walking_3: "Ruas coloniais em Colonia del Sacramento",
       food_gal_walking_4: "Portão histórico do Bairro Histórico de Colonia",
       food_map_title: "Onde fica uma churrascaria local do Bairro Histórico",
-      food_map_text: "Use este mapa como referência da localização do uma churrascaria local do Bairro Histórico em Colonia del Sacramento.",
+      food_map_text: "Use este mapa como referência da localização de uma churrascaria local do Bairro Histórico em Colonia del Sacramento.",
       food_map_link: "Abrir no Google Maps",
       food_map_iframe_title: "Mapa: uma churrascaria local do Bairro Histórico, Colonia del Sacramento",
       food_back_home: "Voltar para o início",
@@ -13109,7 +13356,7 @@ golden_mile_step_note:
       liebres_optional_guide_cb:
         "Incluir guia para acompanhar este visitante (+ USD 20)",
       liebres_experience_name:
-        "Degustação em um restaurante boutique em uma vinícola (cavalgada + vinhedo)",
+        "Cavalgada e degustação de vinhos",
       liebres_choice_starter: "Cavalgada",
       liebres_choice_main: "Degustação",
       liebres_choice_drink: "Foco do vinho",
@@ -13385,6 +13632,9 @@ golden_mile_step_note:
       walking_free_badge: "SÓ POR HOJE · TOUR GRÁTIS",
       walking_price_free: "GRÁTIS",
       historic_title: "Tour guiado pelo Centro Histórico",
+      walking_doc_title: "Tour guiado pelo Centro Histórico | Sacramento Adventures",
+      walking_meta_description:
+        "Caminhe pelo centro histórico UNESCO de Colonia del Sacramento com guia local: ruas de pedra, histórias portuguesas e espanholas, encontro na Plaza Mayor. Cerca de 1,5 hora; mate opcional por USD 20 extra.",
       private_walking_home_title: "Tour Guiado Privado pelo Bairro Histórico",
       private_walking_home_desc:
         "Descubra o Bairro Histórico de Colonia com um guia exclusivo para você e seu grupo. Buscamos vocês no porto ou na hospedagem e adaptamos o passeio aos seus interesses.",
@@ -13508,6 +13758,24 @@ golden_mile_step_note:
       walking_pref_3: "Ritmo tranquilo / adequado para idosos",
       walking_pref_4: "Família com crianças",
       walking_gallery_title: "Galeria da experiência",
+      walking_gal_alt_1: "Família em um walking tour em Colonia",
+      walking_gal_alt_2: "Walking tour em Colonia del Sacramento",
+      walking_gal_alt_3: "Walking tour pelo Bairro Histórico",
+      walking_gal_alt_4: "Walking tour em Colonia del Sacramento",
+      walking_gal_alt_5: "Bairro Histórico, Colonia del Sacramento",
+      walking_gal_alt_6: "Walking tour pelo Bairro Histórico",
+      walking_gal_alt_7: "Ruas de pedra no walking tour",
+      walking_gal_alt_8: "Walking tour em Colonia del Sacramento",
+      walking_gal_alt_9: "Portão histórico de Colonia",
+      walking_gal_alt_10: "Centro histórico de Colonia",
+      walking_gal_alt_11: "Compartilhando mate no walking tour",
+      walking_gal_alt_12: "Mate e walking tour",
+      walking_gal_alt_13: "Experiência de mate",
+      walking_gal_alt_14: "Mate com amigos em Colonia",
+      walking_gal_alt_15: "Experiência de mate em Colonia",
+      walking_gal_alt_16: "Experiência tradicional de mate",
+      walking_gal_alt_17: "Compartilhando mate com um guia local",
+      walking_gal_alt_18: "Colonia del Sacramento",
       walking_back_home: "Voltar ao início",
       walking_create_title: "Crie seu passeio a pé",
       walking_create_subtitle: "Escolha o idioma e o horário do tour, depois adicione pessoas ao grupo (até 15).",
@@ -13688,6 +13956,11 @@ golden_mile_step_note:
       bike_pref_3: "Incluir paradas panorâmicas para fotos",
       bike_pref_5: "Preciso de cadeirinha infantil",
       bike_gallery_title: "Galeria da experiência",
+      bike_gal_alt_1: "Passeio guiado de bicicleta em Colonia del Sacramento",
+      bike_gal_alt_2: "Passeio de bicicleta na Rambla de Colonia",
+      bike_gal_alt_3: "Percurso guiado de bike pelos bairros de Colonia",
+      bike_gal_alt_4: "Bairro Histórico em um passeio de bicicleta",
+      bike_gal_alt_5: "Parada com vista no passeio de bike de Colonia",
       bike_back_home: "Voltar ao início",
       wa_intro_walking: "Olá! Quero reservar a experiência Passeio guiado a pé:",
       wa_intro_bike: "Olá! Quero reservar a experiência Passeio guiado de bicicleta:",
@@ -13745,6 +14018,16 @@ golden_mile_step_note:
       Object.assign(translations[lang], window.__SACRAMENTO_PACKAGES_I18N__[lang] || {});
     }
   }
+  if (window.__SACRAMENTO_STAGE2_SEO_I18N__) {
+    for (const lang of ["en", "es", "pt"]) {
+      const extra = window.__SACRAMENTO_STAGE2_SEO_I18N__[lang] || {};
+      for (const key of Object.keys(extra)) {
+        if (!String(translations[lang][key] || "").trim()) {
+          translations[lang][key] = extra[key];
+        }
+      }
+    }
+  }
   if (
     typeof window.sacramentoHasUserChosenLanguage === "function" &&
     window.sacramentoHasUserChosenLanguage()
@@ -13764,7 +14047,8 @@ function injectRentBadgeInActivityHero() {
   if (typeof window === "undefined" || typeof document === "undefined") return;
 
   const path = window.location.pathname || "";
-  const isActivityPage = path.includes("/Actividades/");
+  const isActivityPage =
+    path.includes("/Actividades/") || /\/(en|es|pt)\/actividades\//i.test(path);
   const isCorporatePage = path.includes("corporate-boat.html");
   const isAboutPage = path.includes("about.html") || path.includes("aboutus.html");
 
@@ -14277,8 +14561,17 @@ function initRentPopupBehavior() {
 }
   
   // ===== CHANGE LANGUAGE =====
+  function isLocalizedSitePath() {
+    return /^\/(en|es|pt)(?=\/|$)/i.test(window.location.pathname || "");
+  }
+
   function getSacramentoAssetsBase() {
     if (window.__SACRAMENTO_ASSETS_BASE__) return window.__SACRAMENTO_ASSETS_BASE__;
+
+    if (isLocalizedSitePath()) {
+      window.__SACRAMENTO_ASSETS_BASE__ = "/Assets/";
+      return window.__SACRAMENTO_ASSETS_BASE__;
+    }
 
     try {
       window.__SACRAMENTO_ASSETS_BASE__ = new URL("../Assets/", window.location.href).href;
@@ -14302,6 +14595,7 @@ function initRentPopupBehavior() {
   }
 
   function getCardMetaSpriteUrl() {
+    if (isLocalizedSitePath()) return "/Assets/icons/card-meta.svg";
     try {
       return new URL("../Assets/icons/card-meta.svg", window.location.href).href;
     } catch (_) {
@@ -14313,6 +14607,7 @@ function initRentPopupBehavior() {
     if (document.getElementById("sacramento-card-meta-sprite")) {
       return `#${iconId}`;
     }
+    if (isLocalizedSitePath()) return `/Assets/icons/card-meta.svg#${iconId}`;
     return `../Assets/icons/card-meta.svg#${iconId}`;
   }
 
@@ -14729,9 +15024,10 @@ function initRentPopupBehavior() {
   window.sacramentoRefreshCardSeeMoreLabels = refreshCardSeeMoreLabels;
   window.sacramentoInitCardSeeMore = initCardSeeMoreToggles;
 
-  function setLanguage(language) {
+  function setLanguage(language, options) {
   
     if (!translations[language]) language = "en";
+    const persist = Boolean(options && options.persist);
   
     document.querySelectorAll("[data-translate-html]").forEach((el) => {
       if (el.hasAttribute("data-i18n-skip") || el.closest("[data-i18n-skip]")) return;
@@ -14783,6 +15079,14 @@ function initRentPopupBehavior() {
       }
     });
 
+    document.querySelectorAll("[data-translate-content]").forEach((el) => {
+      const key = el.dataset.translateContent;
+      const dict = translations[language];
+      if (dict && Object.prototype.hasOwnProperty.call(dict, key)) {
+        el.setAttribute("content", dict[key]);
+      }
+    });
+
     const guidedHelpText = document.getElementById("rentGuidedHelpText");
     if (guidedHelpText) {
       const selectedType =
@@ -14792,7 +15096,19 @@ function initRentPopupBehavior() {
         translations[language][guidedKey] || translations.en[guidedKey] || guidedHelpText.textContent;
     }
 
-    localStorage.setItem("selectedLanguage", language);
+    if (persist) {
+      if (typeof window.sacramentoPersistLanguageChoice === "function") {
+        window.sacramentoPersistLanguageChoice(language);
+      } else {
+        localStorage.setItem("selectedLanguage", language);
+      }
+    } else if (
+      typeof window.sacramentoSetViewLanguage === "function" &&
+      typeof window.sacramentoGetLocaleFromPath === "function" &&
+      window.sacramentoGetLocaleFromPath()
+    ) {
+      window.sacramentoSetViewLanguage(language);
+    }
     window.__SACRAMENTO_ACTIVE_LANG__ = language;
     document.documentElement.lang = language;
 
@@ -14826,7 +15142,6 @@ function initRentPopupBehavior() {
 
   const CARD_SOON_EXPLORE_SELECTOR =
     "#homeLupajackExploreBtn, #homeMateAsadoExploreBtn";
-  const CARD_WHATSAPP_INQUIRY_SELECTOR = "#homeCorporateBoatExploreBtn";
 
   function getCardExperiencePageUrl(card) {
     const buttons = card.querySelector(".card-buttons");
@@ -14862,11 +15177,6 @@ function initRentPopupBehavior() {
           return;
         }
 
-        if (card.querySelector(CARD_WHATSAPP_INQUIRY_SELECTOR)) {
-          openHomeCorporateBoatWhatsApp();
-          return;
-        }
-
         const pageHref = getCardExperiencePageUrl(card);
         if (!pageHref) return;
 
@@ -14879,36 +15189,6 @@ function initRentPopupBehavior() {
 
   window.sacramentoInitCardReserveButtons = sacramentoInitCardReserveButtons;
 
-  function openHomeCorporateBoatWhatsApp() {
-    const lang = typeof getSiteLanguage === "function" ? getSiteLanguage() : "en";
-    const dict =
-      window.__SACRAMENTO_TRANSLATIONS?.[lang] || window.__SACRAMENTO_TRANSLATIONS?.en || {};
-    const message =
-      dict.home_corp_boat_whatsapp_message ||
-      "Hello! I'd like to inquire about the Corporate Sunset Boat Experience & included dinner.";
-    const pendingTab =
-      typeof window.sacramentoOpenWhatsAppBlankTabForGesture === "function"
-        ? window.sacramentoOpenWhatsAppBlankTabForGesture()
-        : null;
-    if (typeof window.sacramentoOpenWhatsApp === "function") {
-      window.sacramentoOpenWhatsApp(null, message, pendingTab);
-    } else if (typeof window.sacramentoBuildWhatsAppUrl === "function") {
-      window.location.assign(window.sacramentoBuildWhatsAppUrl(null, message));
-    }
-  }
-
-  window.openHomeCorporateBoatWhatsApp = openHomeCorporateBoatWhatsApp;
-
-  function initHomeCorporateBoatWhatsAppCard() {
-    const exploreBtn = document.getElementById("homeCorporateBoatExploreBtn");
-    if (exploreBtn && exploreBtn.dataset.corpBoatWaBound !== "1") {
-      exploreBtn.dataset.corpBoatWaBound = "1";
-      exploreBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        openHomeCorporateBoatWhatsApp();
-      });
-    }
-  }
 
   function openHomeLupajackSoonPopup() {
     const overlay = document.getElementById("popupLupajackSoon");
@@ -14968,12 +15248,32 @@ function initRentPopupBehavior() {
       const lang = button.dataset.lang;
       if (lang !== "en" && lang !== "es" && lang !== "pt") return;
       event.preventDefault();
-      if (typeof window.sacramentoMarkLanguageChosen === "function") {
-        window.sacramentoMarkLanguageChosen();
-      }
       document.documentElement.classList.remove("sacramento-awaiting-lang");
       document.documentElement.classList.add("sacramento-lang-ready");
-      setLanguage(lang);
+      if (typeof window.sacramentoPersistLanguageChoice === "function") {
+        window.sacramentoPersistLanguageChoice(lang);
+      }
+      if (typeof window.sacramentoPersistCabalBookingUi === "function") {
+        window.sacramentoPersistCabalBookingUi();
+      }
+      const pathLocale =
+        typeof window.sacramentoGetLocaleFromPath === "function"
+          ? window.sacramentoGetLocaleFromPath()
+          : null;
+      if (pathLocale) {
+        const nextPath =
+          typeof window.sacramentoLocalizedPathForLang === "function"
+            ? window.sacramentoLocalizedPathForLang(lang)
+            : "/" + lang + "/";
+        const dest = nextPath + window.location.search + window.location.hash;
+        const current =
+          window.location.pathname + window.location.search + window.location.hash;
+        if (dest !== current) {
+          window.location.assign(dest);
+          return;
+        }
+      }
+      setLanguage(lang, { persist: true });
     });
   }
 
@@ -15162,7 +15462,7 @@ function initRentPopupBehavior() {
 
   if (window.SACRAMENTO_I18N_ONLY) {
     const savedLanguage = getInitialLanguage();
-    setLanguage(savedLanguage);
+    setLanguage(savedLanguage, { persist: false });
     return;
   }
 
@@ -15171,11 +15471,10 @@ function initRentPopupBehavior() {
 
     /* ===== LANGUAGE ===== */
     const savedLanguage = getInitialLanguage();
-    setLanguage(savedLanguage);
+    setLanguage(savedLanguage, { persist: false });
     startActivityEmojiIconObserver();
 
     initHomeLupajackSoonPopup();
-    initHomeCorporateBoatWhatsAppCard();
     sacramentoInitCardReserveButtons(
       document.getElementById("experiences") || document
     );
@@ -15190,7 +15489,6 @@ function initRentPopupBehavior() {
         const exploreSoonBtn = card.querySelector(
           "#homeLupajackExploreBtn, #homeMateAsadoExploreBtn"
         );
-        const whatsappInquiryBtn = card.querySelector(CARD_WHATSAPP_INQUIRY_SELECTOR);
         const link = Array.from(card.querySelectorAll(".card-buttons a.btn")).find((a) => {
           const h = a.getAttribute("href");
           return h && h !== "#" && h !== "";
@@ -15207,12 +15505,6 @@ function initRentPopupBehavior() {
           if (exploreSoonBtn) {
             e.preventDefault();
             openHomeLupajackSoonPopup();
-            return;
-          }
-
-          if (whatsappInquiryBtn) {
-            e.preventDefault();
-            openHomeCorporateBoatWhatsApp();
             return;
           }
 
@@ -15386,7 +15678,7 @@ function initRentPopupBehavior() {
     scheduleCardSeeMoreRefresh(experiencesRoot);
 
     if (window.__SACRAMENTO_PENDING_LANG__) {
-      setLanguage(window.__SACRAMENTO_PENDING_LANG__);
+      setLanguage(window.__SACRAMENTO_PENDING_LANG__, { persist: true });
       delete window.__SACRAMENTO_PENDING_LANG__;
       if (!isHome) {
         initGalleryLightbox();
@@ -15401,12 +15693,14 @@ function initRentPopupBehavior() {
         bootHomePage();
         return;
       }
-      setLanguage(getInitialLanguage());
+      setLanguage(getInitialLanguage(), { persist: false });
       initGalleryLightbox();
     };
 
     if (
       window.__SACRAMENTO_NEEDS_BOOT_HOME__ ||
+      (typeof window.sacramentoGetLocaleFromPath === "function" &&
+        window.sacramentoGetLocaleFromPath()) ||
       (typeof window.sacramentoHasUserChosenLanguage === "function" &&
         window.sacramentoHasUserChosenLanguage())
     ) {

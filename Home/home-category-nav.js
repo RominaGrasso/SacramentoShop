@@ -256,7 +256,6 @@
         "yate",
         "cruise",
         "crucero",
-        "corporate boat",
         "kayak",
         "caiaque",
         "paseo en kayak",
@@ -371,15 +370,10 @@
     "sio.html": ["dining", "gastronomy"],
     "romantic.html": ["dining", "gastronomy"],
     "mision-night.html": ["lodging", "night"],
-    "sio-night.html": ["gastronomy"],
     "candombe.html": ["culture"],
     "mate.html": ["gastronomy"],
     "barbot.html": ["craft-beer"],
     "barbot-brewpub.html": ["craft-beer", "dining", "gastronomy"],
-    "fullday1.html": ["fullday"],
-    "fullday2.html": ["fullday", "bodega"],
-    "fullday3.html": ["fullday"],
-    "fullday4.html": ["fullday", "horseback", "bodega"],
     "sunset-boat.html": ["boat"],
     "cabal.html": ["horseback"],
     "colonia-wellness.html": ["nature", "day"],
@@ -454,7 +448,7 @@
     "homeMateAsadoExploreBtn",
   ]);
 
-  const WHATSAPP_INQUIRY_EXPLORE_IDS = new Set(["homeCorporateBoatExploreBtn"]);
+  const WHATSAPP_INQUIRY_EXPLORE_IDS = new Set();
 
   let activeNav = null;
   let modalCarouselSeq = 0;
@@ -557,8 +551,7 @@
   }
 
   const TOURS_EXCLUDED_SLUGS = new Set([
-    "barbot-brewpub.html",
-    "corporate-boat.html",
+    "barbot-brewpub.html"
   ]);
 
   /** Guided-tour search: brewery tour in, bullring + café out. */
@@ -913,13 +906,7 @@
     overlay.setAttribute("aria-hidden", "false");
   }
 
-  function openWhatsAppInquiryFromCard(card) {
-    if (card?.querySelector("#homeCorporateBoatExploreBtn")) {
-      if (typeof window.openHomeCorporateBoatWhatsApp === "function") {
-        window.openHomeCorporateBoatWhatsApp();
-      }
-      return true;
-    }
+  function openWhatsAppInquiryFromCard() {
     return false;
   }
 

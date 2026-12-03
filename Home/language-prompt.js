@@ -1,5 +1,7 @@
 /**
  * First-visit language picker. Requires language-init.js first.
+ * On "/" shows the overlay for new visitors and redirects returning users to /{lang}/.
+ * Localized routes skip the overlay; URL locale wins for display.
  */
 (function () {
   "use strict";
@@ -48,42 +50,43 @@
     }
   }
 
+  function pathLocale() {
+    if (typeof window.sacramentoGetLocaleFromPath === "function") {
+      return window.sacramentoGetLocaleFromPath();
+    }
+    return null;
+  }
+
+  function isGateway() {
+    if (typeof window.sacramentoIsLanguageGatewayPath === "function") {
+      return window.sacramentoIsLanguageGatewayPath();
+    }
+    const p = (window.location.pathname || "/").replace(/\/+$/, "") || "/";
+    return p === "/" || p === "/index.html";
+  }
+
   function copyForUi() {
     const ui = detectUiLanguage();
     return PROMPT_COPY[ui] || PROMPT_COPY.en;
   }
 
-  function chooseLanguage(lang) {
-    const safe = VALID.has(lang) ? lang : "en";
-    try {
-      localStorage.setItem("selectedLanguage", safe);
-      localStorage.setItem("sacramentoLanguageChosen", "1");
-    } catch (_) {
-      /* ignore */
-    }
-    if (typeof window.sacramentoMarkLanguageChosen === "function") {
-      window.sacramentoMarkLanguageChosen();
-    }
+  function suffix() {
+    return (window.location.search || "") + (window.location.hash || "");
+  }
 
+  function applyLanguage(safe, persist) {
     document.documentElement.lang = safe;
-    if (typeof window !== "undefined") {
-      window.__SACRAMENTO_ACTIVE_LANG__ = safe;
-    }
+    window.__SACRAMENTO_ACTIVE_LANG__ = safe;
     document.documentElement.classList.remove("sacramento-awaiting-lang");
     document.documentElement.classList.add("sacramento-lang-ready");
 
-    const overlay = document.getElementById("sacramentoLanguagePrompt");
-    if (overlay) {
-      overlay.classList.remove("active");
-      overlay.setAttribute("aria-hidden", "true");
-      window.setTimeout(() => overlay.remove(), 280);
+    if (typeof window.sacramentoSetViewLanguage === "function") {
+      window.sacramentoSetViewLanguage(safe);
     }
 
-    document.body.classList.remove("sacramento-language-prompt-open");
-
     if (typeof window.sacramentoSetLanguage === "function") {
-      window.sacramentoSetLanguage(safe);
-    } else {
+      window.sacramentoSetLanguage(safe, { persist: Boolean(persist) });
+    } else if (persist) {
       window.__SACRAMENTO_PENDING_LANG__ = safe;
     }
 
@@ -94,6 +97,43 @@
     } else if (typeof window.sacramentoRunPageI18nBoot === "function") {
       window.sacramentoRunPageI18nBoot();
     }
+  }
+
+  function chooseLanguage(lang) {
+    const safe = VALID.has(lang) ? lang : "en";
+    if (typeof window.sacramentoPersistLanguageChoice === "function") {
+      window.sacramentoPersistLanguageChoice(safe);
+    } else {
+      try {
+        localStorage.setItem("selectedLanguage", safe);
+        localStorage.setItem("sacramentoLanguageChosen", "1");
+      } catch (_) {
+        /* ignore */
+      }
+      if (typeof window.sacramentoMarkLanguageChosen === "function") {
+        window.sacramentoMarkLanguageChosen();
+      }
+    }
+
+    const overlay = document.getElementById("sacramentoLanguagePrompt");
+    if (overlay) {
+      overlay.classList.remove("active");
+      overlay.setAttribute("aria-hidden", "true");
+      window.setTimeout(() => overlay.remove(), 280);
+    }
+    document.body.classList.remove("sacramento-language-prompt-open");
+
+    if (isGateway() || pathLocale()) {
+      const destPath = isGateway()
+        ? "/" + safe + "/"
+        : typeof window.sacramentoLocalizedPathForLang === "function"
+          ? window.sacramentoLocalizedPathForLang(safe)
+          : "/" + safe + "/";
+      window.location.assign(destPath + suffix());
+      return;
+    }
+
+    applyLanguage(safe, true);
 
     document.dispatchEvent(
       new CustomEvent("sacramento:languageChosen", { detail: { language: safe } })
@@ -113,7 +153,7 @@
   }
 
   function mountPrompt() {
-    if (hasChosen() || document.getElementById("sacramentoLanguagePrompt")) return;
+    if (hasChosen() || pathLocale() || document.getElementById("sacramentoLanguagePrompt")) return;
 
     const c = copyForUi();
     const overlay = document.createElement("div");
@@ -154,46 +194,44 @@
     document.body.classList.add("sacramento-language-prompt-open");
   }
 
-  function applyStoredLanguage() {
-    if (!hasChosen()) return;
+  function applyDisplayLanguage() {
+    const lang = typeof window.sacramentoGetDisplayLanguage === "function"
+      ? window.sacramentoGetDisplayLanguage()
+      : "en";
+    if (!VALID.has(lang)) return;
+    applyLanguage(lang, false);
+  }
+
+  function redirectGatewayIfChosen() {
+    if (!isGateway() || !hasChosen()) return false;
     const stored =
       typeof window.getStoredLanguage === "function"
         ? window.getStoredLanguage()
-        : (() => {
-            try {
-              return localStorage.getItem("selectedLanguage");
-            } catch (_) {
-              return null;
-            }
-          })();
-    if (!VALID.has(stored)) return;
-
-    document.documentElement.lang = stored;
-    if (typeof window !== "undefined") {
-      window.__SACRAMENTO_ACTIVE_LANG__ = stored;
-    }
-    if (typeof window.sacramentoSetLanguage === "function") {
-      window.sacramentoSetLanguage(stored);
-    } else {
-      window.__SACRAMENTO_PENDING_LANG__ = stored;
-    }
-
-    if (typeof window.sacramentoApplyPageIcons === "function") {
-      window.sacramentoApplyPageIcons();
-    } else if (typeof window.sacramentoInitHomeCardMetaIcons === "function") {
-      window.sacramentoInitHomeCardMetaIcons();
-    } else if (typeof window.sacramentoRunPageI18nBoot === "function") {
-      window.sacramentoRunPageI18nBoot();
-    }
+        : null;
+    if (!VALID.has(stored)) return false;
+    window.location.replace("/" + stored + "/" + suffix());
+    return true;
   }
 
   function init() {
+    if (pathLocale()) {
+      document.documentElement.classList.add("sacramento-lang-ready");
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", applyDisplayLanguage, { once: true });
+      } else {
+        applyDisplayLanguage();
+      }
+      return;
+    }
+
+    if (redirectGatewayIfChosen()) return;
+
     if (hasChosen()) {
       document.documentElement.classList.add("sacramento-lang-ready");
       if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", applyStoredLanguage, { once: true });
+        document.addEventListener("DOMContentLoaded", applyDisplayLanguage, { once: true });
       } else {
-        applyStoredLanguage();
+        applyDisplayLanguage();
       }
       return;
     }
@@ -210,7 +248,7 @@
   init();
 
   const promptScript = document.currentScript;
-  if (promptScript?.src) {
+  if (promptScript?.src && !isGateway()) {
     const welcomeSrc = promptScript.src.replace(/language-prompt\.js(\?.*)?$/i, "welcome-modal.js$1");
     if (welcomeSrc !== promptScript.src && !document.querySelector('script[src*="welcome-modal.js"]')) {
       const welcomeScript = document.createElement("script");

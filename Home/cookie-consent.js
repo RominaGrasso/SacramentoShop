@@ -65,6 +65,10 @@
   }
 
   function applyTrackingConsent(preference) {
+    if (typeof window.sacramentoApplyStoredTrackingConsent === "function") {
+      window.sacramentoApplyStoredTrackingConsent(preference);
+      return;
+    }
     if (typeof window.gtag !== "function") return;
     if (preference === "accepted") {
       window.gtag("consent", "update", {
