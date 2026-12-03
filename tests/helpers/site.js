@@ -197,16 +197,34 @@ async function installTrackingProbe(page) {
       window.__SACRAMENTO_TRACKING_LOG__.push(entry);
     };
 
-    window.dataLayer = window.dataLayer || [];
-    const origPush = window.dataLayer.push.bind(window.dataLayer);
-    window.dataLayer.push = function () {
-      const args = Array.from(arguments);
-      const first = args[0];
-      const command =
-        first && typeof first === "object" && "0" in first ? first[0] : first;
-      log({ source: "dataLayer", command, args });
-      return origPush.apply(window.dataLayer, args);
+    const wrapPush = (layer) => {
+      if (!layer || typeof layer.push !== "function" || layer.push.__sacramentoWrapped) {
+        return layer;
+      }
+      const origPush = layer.push.bind(layer);
+      layer.push = function () {
+        const args = Array.from(arguments);
+        const first = args[0];
+        const command =
+          first && typeof first === "object" && "0" in first ? first[0] : first;
+        log({ source: "dataLayer", command, args });
+        return origPush.apply(layer, args);
+      };
+      layer.push.__sacramentoWrapped = true;
+      return layer;
     };
+
+    let dataLayerRef = wrapPush(window.dataLayer || []);
+    Object.defineProperty(window, "dataLayer", {
+      configurable: true,
+      get() {
+        return dataLayerRef;
+      },
+      set(value) {
+        dataLayerRef = wrapPush(value || []);
+      }
+    });
+    window.dataLayer = dataLayerRef;
 
     let rawFbq = null;
     const wrapFbq = (fn) => {

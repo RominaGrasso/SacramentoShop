@@ -1,9 +1,11 @@
 const { defineConfig, devices } = require("@playwright/test");
 
 const PORT = process.env.PLAYWRIGHT_PORT || "4173";
+const portNum = Number(PORT);
 const defaultBaseURL = `http://127.0.0.1:${PORT}`;
 const baseURL = process.env.PLAYWRIGHT_BASE_URL || defaultBaseURL;
 const startLocalServer = !process.env.PLAYWRIGHT_BASE_URL;
+const threadedStaticServer = `python3 -c "from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler; ThreadingHTTPServer(('127.0.0.1', ${portNum}), SimpleHTTPRequestHandler).serve_forever()"`;
 
 module.exports = defineConfig({
   testDir: "./tests",
@@ -15,7 +17,7 @@ module.exports = defineConfig({
   use: {
     baseURL,
     locale: "en-US",
-    trace: "on-first-retry",
+    trace: "retain-on-failure",
     screenshot: "only-on-failure",
     video: "off"
   },
@@ -27,7 +29,7 @@ module.exports = defineConfig({
   ],
   webServer: startLocalServer
     ? {
-        command: `npm run prerender && python3 -m http.server ${PORT} --bind 127.0.0.1`,
+        command: `npm run prerender && ${threadedStaticServer}`,
         url: `${defaultBaseURL}/en/`,
         reuseExistingServer: !process.env.CI,
         timeout: 60_000

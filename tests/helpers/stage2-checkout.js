@@ -48,7 +48,7 @@ async function setVisitDate(page, slug) {
 
 async function checkFirst(page, selector) {
   const loc = page.locator(selector).first();
-  if (await loc.count()) await loc.check({ force: true }).catch(() => {});
+  if (await loc.count()) await loc.check({ force: true });
 }
 
 async function fillCheapestRadios(page) {
@@ -104,10 +104,11 @@ async function fillCheapestRadios(page) {
 
 async function completeStepper(page, nextSelector) {
   const select = page.locator(".exp-bodega-step-select").first();
-  if (await select.count()) await select.click({ force: true }).catch(() => {});
+  if (await select.count()) await select.click({ force: true });
   const next = page.locator(nextSelector);
   for (let i = 0; i < 4; i += 1) {
-    if (await next.isVisible().catch(() => false)) await next.click().catch(() => {});
+    if (!(await next.isVisible())) break;
+    await next.click({ force: true });
   }
 }
 
@@ -117,7 +118,7 @@ async function fillOpenPopup(page, slug) {
   if (slug === "quinton") {
     await checkFirst(page, 'input[name="quinton_package"][value="opt1"]');
     const next = page.locator("#quintonPackageNext");
-    if (await next.isVisible().catch(() => false)) await next.click().catch(() => {});
+    if (await next.isVisible()) await next.click({ force: true });
   }
   if (slug === "vinos") await checkFirst(page, 'input[name="packageId"][value="copas_5"]');
   if (slug === "golfcart") await checkFirst(page, 'input[name="packageId"][value="up_to_3"]');
@@ -128,17 +129,20 @@ async function fillOpenPopup(page, slug) {
     await checkFirst(page, 'input[name="asadoBoatOrderTime"]');
   }
   if (slug === "plaza1") {
-    await page.locator("#plazaAnitaTimeNext").click().catch(() => {});
+    const plazaNext = page.locator("#plazaAnitaTimeNext");
+    if (await plazaNext.count()) await plazaNext.click({ force: true });
     await checkFirst(page, 'input[name="plazaAnitaPackage"][value="anita_1"]');
   }
   if (slug === "golfcart") {
     await checkFirst(page, 'input[name="packageId"][value="up_to_3"]');
-    await page.locator("#golfcartNextBtn").click().catch(() => {});
+    const golfcartNext = page.locator("#golfcartNextBtn");
+    if (await golfcartNext.count()) await golfcartNext.click({ force: true });
     await checkFirst(page, 'input[name="golfcartStartTime"]');
   }
   if (slug === "lasliebres-dining") {
     await checkFirst(page, 'input[name="packageId"][value="lunch_vinedo"]');
-    await page.locator("[data-dining-continue]").click().catch(() => {});
+    const diningContinue = page.locator("[data-dining-continue]");
+    if (await diningContinue.count()) await diningContinue.click({ force: true });
   }
   if (slug === "walking-charco") {
     await checkFirst(page, 'input[name="walkingCharcoLang"]');
@@ -163,7 +167,7 @@ async function savePopup(page, slug) {
   const save = page.locator(
     "#saveMenuWalkingCharco, #saveMenuGolfcart, #savePlazaAnita, [id='saveMenurestaurante boutiqueDining'], #saveMenuAsado, #saveMenuGoldenMile, #saveMenuVinos, #saveMenuExpBodega, #saveMenuBodegaBoutique, #saveMenu, [id^='save']:visible"
   ).first();
-  await save.click({ force: true }).catch(() => {});
+  if (await save.count()) await save.click({ force: true });
   const confirm = page.locator("[id$='GuestsConfirm']");
   if (await confirm.first().isVisible({ timeout: 4000 }).catch(() => false)) {
     await confirm.first().click();
@@ -184,11 +188,12 @@ async function clickBook(page, bookSelector) {
 async function completeLowestCheckout(page, { slug, create, book }) {
   await setVisitDate(page, slug);
   await page.locator(create).first().click();
-  await page.locator(".popup-overlay.active").first().waitFor({ state: "visible", timeout: 10_000 }).catch(() => {});
+  await page.locator(".popup-overlay.active").first().waitFor({ state: "visible", timeout: 10_000 });
   await fillOpenPopup(page, slug);
   await savePopup(page, slug);
   if (slug === "quinton") {
-    await page.locator("#addGuestBtn, #createMenuBtnQuinton").first().click().catch(() => {});
+    const addGuest = page.locator("#addGuestBtn, #createMenuBtnQuinton").first();
+    if (await addGuest.count()) await addGuest.click({ force: true });
     await fillOpenPopup(page, slug);
     await savePopup(page, slug);
   }

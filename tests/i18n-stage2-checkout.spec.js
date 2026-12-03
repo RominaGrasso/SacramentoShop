@@ -62,8 +62,10 @@ test.describe("Stage 2 mocked checkout for remaining payment experiences", () =>
         slug !== "walking-charco" &&
         capture.resolvePosts.length === 0
       ) {
-        await page.locator("#bookWithOrder, a.total-btn").first().click({ force: true }).catch(() => {});
-        await page.locator(spec.book).first().click({ force: true }).catch(() => {});
+        const fallback = page.locator("#bookWithOrder, a.total-btn").first();
+        if (await fallback.count()) await fallback.click({ force: true });
+        const bookBtn = page.locator(spec.book).first();
+        if (await bookBtn.count()) await bookBtn.click({ force: true });
       }
       if (slug === "walking-charco") {
         // 1d19e2a Actividades/walking-charco.html has no dynamicPayment block;

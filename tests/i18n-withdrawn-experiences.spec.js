@@ -116,8 +116,15 @@ test.describe("Withdrawn experiences are unpublished", () => {
     await page.locator("#homeMateAsadoExploreBtn").click();
     await expect(page.locator("#popupLupajackSoon")).toHaveClass(/active/);
 
+    const mision = page.locator("#home-featured-mision");
+    await expect(mision).toHaveCount(1);
+    await expect(mision).toContainText(/Posada La Misi[oó]n/i);
+    await expect(mision.locator('a[href*="mision-night"]')).toHaveCount(1);
+
     for (const slug of KEPT) {
-      expect(html, slug).toMatch(new RegExp(`/actividades/${slug}(?:/|\\.html)`, "i"));
+      expect(html, slug).toMatch(
+        new RegExp(`/actividades/${slug}(?=[/?#."'\\s>]|$)`, "i")
+      );
     }
   });
 });
