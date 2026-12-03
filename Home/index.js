@@ -784,6 +784,9 @@ const translations = {
       bike_meta_2_a: "Active experience",
       bike_meta_2_b: "Sunset option available",
       bike_title: "Guided Bike Tour Experience",
+      bike_doc_title: "Guided Bike Tour in Colonia del Sacramento | Sacramento Adventures",
+      bike_meta_description:
+        "Explore Colonia del Sacramento on a guided bike tour through the Historic Quarter, the Rambla and local neighborhoods. Choose 1 or 2 hours; bicycle, safety equipment and torta frita included. USD 60 per person.",
       bike_text:
         "Explore Colonia del Sacramento by bicycle with a relaxed guided tour. Ride through the Historic Quarter, the Rambla waterfront and scenic local neighborhoods while discovering the city's history and culture. Perfect for active travelers.",
       golfcart_home_title: "Private Golf Cart City Tour",
@@ -950,6 +953,9 @@ golden_mile_step_note:
       mate_text:
         "Discover the heart of Uruguayan culture through mate and traditional asado. Learn how locals prepare and share mate and enjoy a relaxed barbecue experience.",
       mateonly_title: "Traditional Mate Experience",
+      mate_doc_title: "Traditional Mate Experience | Sacramento Adventures",
+      mate_meta_description:
+        "Share Uruguay’s mate ritual in Colonia del Sacramento: a guided circle covering etiquette, preparation, and three styles — traditional bitter, sweet, and tea mate. USD 40 per person.",
       mateonly_text:
         "Discover Uruguay's most beloved tradition. Learn how to prepare and share mate like locals.",
       candombe_title: "Candombe Drum Experience",
@@ -1887,7 +1893,7 @@ golden_mile_step_note:
       kayak_home_meta_transport: "From Colonia del Sacramento · Optional round-trip transfer",
       kayak_doc_title: "Kayak Experience in Colonia del Sacramento | Sacramento Adventures",
       kayak_meta_description:
-        "Enjoy a guided kayak experience near the Riachuelo stream and the Río de la Plata, exploring the flora and fauna of Colonia del Sacramento.",
+        "Paddle a guided kayak outing near the Riachuelo stream and the Río de la Plata in Colonia del Sacramento: 1 h 30 min with an instructor guide, local flora and fauna, and optional round-trip transfer.",
       kayak_experience_name: "Kayak Experience",
       kayak_page_price_line: "USD 80 per person",
       kayak_page_departures:
@@ -4229,6 +4235,9 @@ golden_mile_step_note:
       walking_free_badge: "TODAY ONLY · FREE TOUR",
       walking_price_free: "FREE",
       historic_title: "Guided Historic Quarter Walking Tour",
+      walking_doc_title: "Guided Historic Quarter Walking Tour | Sacramento Adventures",
+      walking_meta_description:
+        "Walk Colonia del Sacramento’s UNESCO historic district with a local guide: cobblestone streets, Portuguese and Spanish stories, meeting at Plaza Mayor. About 1.5 hours; optional mate for USD 20 extra.",
       private_walking_home_title: "Private Historic Quarter Guided Tour",
       private_walking_home_desc:
         "Discover Colonia's Historic Quarter with a guide exclusively dedicated to you and your group. We'll pick you up at the port or your accommodation and adapt the tour to your interests.",
@@ -4352,6 +4361,24 @@ golden_mile_step_note:
       walking_pref_3: "Slow pace / senior friendly",
       walking_pref_4: "Family with kids",
       walking_gallery_title: "Experience Gallery",
+      walking_gal_alt_1: "Family on a walking tour in Colonia",
+      walking_gal_alt_2: "Walking tour in Colonia del Sacramento",
+      walking_gal_alt_3: "Historic Quarter walking tour",
+      walking_gal_alt_4: "Walking tour in Colonia del Sacramento",
+      walking_gal_alt_5: "Historic Quarter, Colonia del Sacramento",
+      walking_gal_alt_6: "Historic Quarter walking tour",
+      walking_gal_alt_7: "Cobblestone streets on the walking tour",
+      walking_gal_alt_8: "Walking tour in Colonia del Sacramento",
+      walking_gal_alt_9: "Historic gate, Colonia",
+      walking_gal_alt_10: "Colonia historic district",
+      walking_gal_alt_11: "Sharing mate on the walking tour",
+      walking_gal_alt_12: "Mate and walking tour",
+      walking_gal_alt_13: "Mate experience",
+      walking_gal_alt_14: "Mate with friends in Colonia",
+      walking_gal_alt_15: "Mate experience in Colonia",
+      walking_gal_alt_16: "Traditional mate experience",
+      walking_gal_alt_17: "Sharing mate with a local guide",
+      walking_gal_alt_18: "Colonia del Sacramento",
       walking_back_home: "Back to Home",
       walking_create_title: "Create your walking tour",
       walking_create_subtitle: "Select language and departure time, then add people to your group (up to 15).",
@@ -4532,6 +4559,11 @@ golden_mile_step_note:
       bike_pref_3: "Include scenic photo stops",
       bike_pref_5: "Need child bike seat",
       bike_gallery_title: "Experience Gallery",
+      bike_gal_alt_1: "Guided bike tour in Colonia del Sacramento",
+      bike_gal_alt_2: "Bicycle tour along the Rambla in Colonia",
+      bike_gal_alt_3: "Guided bike ride through Colonia neighborhoods",
+      bike_gal_alt_4: "Historic Quarter on a guided bike tour",
+      bike_gal_alt_5: "Scenic stop on the Colonia bike tour",
       bike_back_home: "Back to Home",
       wa_intro_walking: "Hello! I'd like to book the Walking Tour experience:",
       wa_intro_bike: "Hello! I'd like to book the Bike Tour experience:",
@@ -5367,6 +5399,9 @@ golden_mile_step_note:
       bike_meta_2_a: "Experiencia activa",
       bike_meta_2_b: "Opción atardecer",
       bike_title: "Experiencia de Bicicleta Guiada",
+      bike_doc_title: "Tour en bicicleta guiado en Colonia del Sacramento | Sacramento Adventures",
+      bike_meta_description:
+        "Recorré Colonia del Sacramento en un tour guiado en bicicleta por el Barrio Histórico, la Rambla y barrios locales. Elegí 1 o 2 horas; bici, equipo de seguridad y torta frita incluidos. USD 60 por persona.",
       bike_text:
         "Recorré Colonia del Sacramento en bici con un tour relajado: Casco Histórico, rambla y barrios, con historia y cultura. Ideal para quienes buscan algo activo.",
       golfcart_home_title: "City Tour Privado en Carrito de Golf",
@@ -5533,6 +5568,9 @@ golden_mile_step_note:
       mate_text:
         "El corazón de la cultura uruguaya: mate y asado. Aprendé cómo se prepara y comparte el mate y disfrutá un asado relajado.",
       mateonly_title: "Experiencia Tradicional de Mate",
+      mate_doc_title: "Experiencia Tradicional de Mate | Sacramento Adventures",
+      mate_meta_description:
+        "Compartí el rito del mate uruguayo en Colonia del Sacramento: una ronda guiada de etiqueta, preparación y tres estilos — amargo tradicional, dulce y mate de té. USD 40 por persona.",
       mateonly_text:
         "La tradición más querida del Uruguay. Aprendé a preparar y compartir mate como los locales.",
       candombe_title: "Experiencia de Tambores Candombe",
@@ -6469,7 +6507,7 @@ golden_mile_step_note:
       kayak_home_meta_transport: "Desde Colonia del Sacramento · Traslado ida y vuelta opcional",
       kayak_doc_title: "Paseo en Kayak en Colonia del Sacramento | Sacramento Adventures",
       kayak_meta_description:
-        "Disfrutá de un paseo guiado en kayak cerca del arroyo Riachuelo y el Río de la Plata, explorando la flora y fauna de Colonia del Sacramento.",
+        "Remá en un paseo guiado en kayak cerca del arroyo Riachuelo y el Río de la Plata en Colonia del Sacramento: 1 h 30 min con guía instructor, flora y fauna local, y traslado ida y vuelta opcional.",
       kayak_experience_name: "Paseo en Kayak",
       kayak_page_price_line: "USD 80 por persona",
       kayak_page_departures:
@@ -8812,6 +8850,9 @@ golden_mile_step_note:
       walking_free_badge: "SOLO POR HOY · FREE TOUR",
       walking_price_free: "FREE",
       historic_title: "Tour Guiado por el Barrio Histórico",
+      walking_doc_title: "Tour Guiado por el Barrio Histórico | Sacramento Adventures",
+      walking_meta_description:
+        "Recorré el barrio histórico UNESCO de Colonia del Sacramento con guía local: calles de piedra, historias portuguesas y españolas, punto de encuentro en Plaza Mayor. Unas 1,5 horas; mate opcional por USD 20 extra.",
       private_walking_home_title: "Tour Guiado Privado por el Barrio Histórico",
       private_walking_home_desc:
         "Descubrí el Barrio Histórico de Colonia con un guía exclusivo para vos y tu grupo. Te buscamos en el puerto o en tu alojamiento y adaptamos el recorrido a tus intereses.",
@@ -8935,6 +8976,24 @@ golden_mile_step_note:
       walking_pref_3: "Ritmo tranquilo / apto seniors",
       walking_pref_4: "Familia con niños",
       walking_gallery_title: "Galería de la experiencia",
+      walking_gal_alt_1: "Familia en un walking tour en Colonia",
+      walking_gal_alt_2: "Walking tour en Colonia del Sacramento",
+      walking_gal_alt_3: "Walking tour por el Barrio Histórico",
+      walking_gal_alt_4: "Walking tour en Colonia del Sacramento",
+      walking_gal_alt_5: "Barrio Histórico, Colonia del Sacramento",
+      walking_gal_alt_6: "Walking tour por el Barrio Histórico",
+      walking_gal_alt_7: "Calles de piedra en el walking tour",
+      walking_gal_alt_8: "Walking tour en Colonia del Sacramento",
+      walking_gal_alt_9: "Portón histórico de Colonia",
+      walking_gal_alt_10: "Barrio histórico de Colonia",
+      walking_gal_alt_11: "Compartiendo mate en el walking tour",
+      walking_gal_alt_12: "Mate y walking tour",
+      walking_gal_alt_13: "Experiencia de mate",
+      walking_gal_alt_14: "Mate con amigos en Colonia",
+      walking_gal_alt_15: "Experiencia de mate en Colonia",
+      walking_gal_alt_16: "Experiencia tradicional de mate",
+      walking_gal_alt_17: "Compartiendo mate con un guía local",
+      walking_gal_alt_18: "Colonia del Sacramento",
       walking_back_home: "Volver al inicio",
       walking_create_title: "Creá tu recorrido a pie",
       walking_create_subtitle: "Elegí idioma y horario del tour, luego sumá personas al grupo (hasta 15).",
@@ -9115,6 +9174,11 @@ golden_mile_step_note:
       bike_pref_3: "Incluir paradas panorámicas para fotos",
       bike_pref_5: "Necesito sillita para niño",
       bike_gallery_title: "Galería de la experiencia",
+      bike_gal_alt_1: "Tour guiado en bicicleta en Colonia del Sacramento",
+      bike_gal_alt_2: "Paseo en bicicleta por la Rambla de Colonia",
+      bike_gal_alt_3: "Recorrido guiado en bici por barrios de Colonia",
+      bike_gal_alt_4: "Barrio Histórico en un tour en bicicleta",
+      bike_gal_alt_5: "Parada con vistas en el tour en bici de Colonia",
       bike_back_home: "Volver al inicio",
       wa_intro_walking: "¡Hola! Quiero reservar la experiencia Tour a pie guiado:",
       wa_intro_bike: "¡Hola! Quiero reservar la experiencia Tour guiado en bici:",
@@ -9949,6 +10013,9 @@ golden_mile_step_note:
       bike_meta_2_a: "Experiência ativa",
       bike_meta_2_b: "Opção pôr do sol",
       bike_title: "Passeio de bicicleta guiado",
+      bike_doc_title: "Passeio de bicicleta guiado em Colonia del Sacramento | Sacramento Adventures",
+      bike_meta_description:
+        "Explore Colonia del Sacramento em um passeio guiado de bicicleta pelo Bairro Histórico, a Rambla e bairros locais. Escolha 1 ou 2 horas; bicicleta, equipamento de segurança e torta frita incluídos. USD 60 por pessoa.",
       bike_text:
         "Explore Colonia del Sacramento de bicicleta com um tour relaxado: Centro Histórico, rambla e bairros, com história e cultura. Perfeito para quem gosta de atividade.",
       golfcart_home_title: "City Tour Privado em Carrinho de Golf",
@@ -10115,6 +10182,9 @@ golden_mile_step_note:
       mate_text:
         "A cultura uruguaia em mate e churrasco tradicional. Aprenda a preparar e compartilhar mate e curta um churrasco descontraído.",
       mateonly_title: "Experiência tradicional de mate",
+      mate_doc_title: "Experiência tradicional de mate | Sacramento Adventures",
+      mate_meta_description:
+        "Compartilhe o rito do mate uruguaio em Colonia del Sacramento: uma roda guiada de etiqueta, preparo e três estilos — amargo tradicional, doce e mate de chá. USD 40 por pessoa.",
       mateonly_text:
         "A tradição mais querida do Uruguai. Aprenda a preparar e compartilhar mate como os locais.",
       candombe_title: "Experiência de tambores candombe",
@@ -11050,7 +11120,7 @@ golden_mile_step_note:
       kayak_home_meta_transport: "Desde Colonia del Sacramento · Traslado de ida e volta opcional",
       kayak_doc_title: "Passeio de Caiaque em Colonia del Sacramento | Sacramento Adventures",
       kayak_meta_description:
-        "Desfrute de um passeio guiado de caiaque perto do arroio Riachuelo e do Río de la Plata, explorando a flora e a fauna de Colonia del Sacramento.",
+        "Reme em um passeio guiado de caiaque perto do arroio Riachuelo e do Río de la Plata em Colonia del Sacramento: 1 h 30 min com guia instrutor, flora e fauna local, e traslado de ida e volta opcional.",
       kayak_experience_name: "Passeio de Caiaque",
       kayak_page_price_line: "USD 80 por pessoa",
       kayak_page_departures:
@@ -13394,6 +13464,9 @@ golden_mile_step_note:
       walking_free_badge: "SÓ POR HOJE · TOUR GRÁTIS",
       walking_price_free: "GRÁTIS",
       historic_title: "Tour guiado pelo Centro Histórico",
+      walking_doc_title: "Tour guiado pelo Centro Histórico | Sacramento Adventures",
+      walking_meta_description:
+        "Caminhe pelo centro histórico UNESCO de Colonia del Sacramento com guia local: ruas de pedra, histórias portuguesas e espanholas, encontro na Plaza Mayor. Cerca de 1,5 hora; mate opcional por USD 20 extra.",
       private_walking_home_title: "Tour Guiado Privado pelo Bairro Histórico",
       private_walking_home_desc:
         "Descubra o Bairro Histórico de Colonia com um guia exclusivo para você e seu grupo. Buscamos vocês no porto ou na hospedagem e adaptamos o passeio aos seus interesses.",
@@ -13517,6 +13590,24 @@ golden_mile_step_note:
       walking_pref_3: "Ritmo tranquilo / adequado para idosos",
       walking_pref_4: "Família com crianças",
       walking_gallery_title: "Galeria da experiência",
+      walking_gal_alt_1: "Família em um walking tour em Colonia",
+      walking_gal_alt_2: "Walking tour em Colonia del Sacramento",
+      walking_gal_alt_3: "Walking tour pelo Bairro Histórico",
+      walking_gal_alt_4: "Walking tour em Colonia del Sacramento",
+      walking_gal_alt_5: "Bairro Histórico, Colonia del Sacramento",
+      walking_gal_alt_6: "Walking tour pelo Bairro Histórico",
+      walking_gal_alt_7: "Ruas de pedra no walking tour",
+      walking_gal_alt_8: "Walking tour em Colonia del Sacramento",
+      walking_gal_alt_9: "Portão histórico de Colonia",
+      walking_gal_alt_10: "Centro histórico de Colonia",
+      walking_gal_alt_11: "Compartilhando mate no walking tour",
+      walking_gal_alt_12: "Mate e walking tour",
+      walking_gal_alt_13: "Experiência de mate",
+      walking_gal_alt_14: "Mate com amigos em Colonia",
+      walking_gal_alt_15: "Experiência de mate em Colonia",
+      walking_gal_alt_16: "Experiência tradicional de mate",
+      walking_gal_alt_17: "Compartilhando mate com um guia local",
+      walking_gal_alt_18: "Colonia del Sacramento",
       walking_back_home: "Voltar ao início",
       walking_create_title: "Crie seu passeio a pé",
       walking_create_subtitle: "Escolha o idioma e o horário do tour, depois adicione pessoas ao grupo (até 15).",
@@ -13697,6 +13788,11 @@ golden_mile_step_note:
       bike_pref_3: "Incluir paradas panorâmicas para fotos",
       bike_pref_5: "Preciso de cadeirinha infantil",
       bike_gallery_title: "Galeria da experiência",
+      bike_gal_alt_1: "Passeio guiado de bicicleta em Colonia del Sacramento",
+      bike_gal_alt_2: "Passeio de bicicleta na Rambla de Colonia",
+      bike_gal_alt_3: "Percurso guiado de bike pelos bairros de Colonia",
+      bike_gal_alt_4: "Bairro Histórico em um passeio de bicicleta",
+      bike_gal_alt_5: "Parada com vista no passeio de bike de Colonia",
       bike_back_home: "Voltar ao início",
       wa_intro_walking: "Olá! Quero reservar a experiência Passeio guiado a pé:",
       wa_intro_bike: "Olá! Quero reservar a experiência Passeio guiado de bicicleta:",

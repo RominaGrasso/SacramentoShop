@@ -78,8 +78,8 @@ test.describe("i18n PoC behavior with JavaScript", () => {
     const card = await revealHomeKayakCard(page);
     const kayak = card.locator("a.btn").first();
     const href = await kayak.getAttribute("href");
-    expect(href).toMatch(/kayak(?:\.html)?(?:$|[?#])/i);
-    expect(href).toContain("sacramento_lang=es");
+    expect(href).toMatch(/\/es\/actividades\/kayak\/?$/);
+    expect(href).not.toContain("sacramento_lang");
     expect(await kayak.getAttribute("rel")).toMatch(/noopener/);
     expect(await kayak.getAttribute("target")).toBe("_blank");
 

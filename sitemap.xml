@@ -22,6 +22,42 @@
     <loc>https://sacraadventures.com/pt/actividades/cabal/</loc>
   </url>
   <url>
+    <loc>https://sacraadventures.com/en/actividades/kayak/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/es/actividades/kayak/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/pt/actividades/kayak/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/en/actividades/mate/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/es/actividades/mate/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/pt/actividades/mate/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/en/actividades/bike/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/es/actividades/bike/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/pt/actividades/bike/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/en/actividades/walkingtour/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/es/actividades/walkingtour/</loc>
+  </url>
+  <url>
+    <loc>https://sacraadventures.com/pt/actividades/walkingtour/</loc>
+  </url>
+  <url>
     <loc>https://sacraadventures.com/Home/agencies.html</loc>
   </url>
   <url>
@@ -56,9 +92,6 @@
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/barbot.html</loc>
-  </url>
-  <url>
-    <loc>https://sacraadventures.com/Actividades/bike.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/bodega-boutique.html</loc>
@@ -112,9 +145,6 @@
     <loc>https://sacraadventures.com/Actividades/hotel-sheraton.html</loc>
   </url>
   <url>
-    <loc>https://sacraadventures.com/Actividades/kayak.html</loc>
-  </url>
-  <url>
     <loc>https://sacraadventures.com/Actividades/la-josefina.html</loc>
   </url>
   <url>
@@ -125,9 +155,6 @@
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/legado.html</loc>
-  </url>
-  <url>
-    <loc>https://sacraadventures.com/Actividades/mate.html</loc>
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/mision-night.html</loc>
@@ -182,8 +209,5 @@
   </url>
   <url>
     <loc>https://sacraadventures.com/Actividades/walking-charco.html</loc>
-  </url>
-  <url>
-    <loc>https://sacraadventures.com/Actividades/walkingtour.html</loc>
   </url>
 </urlset>

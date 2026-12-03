@@ -440,6 +440,27 @@ async function expectActivityViewLang(page, lang, titleKey, titleText) {
  * If a click still targets /home or legacy cabal, the browser lands on /en/
  * and language-preserving tests fail — reproducing the DP defect locally.
  */
+const NETLIFY_I18N_ALIASES = {
+  "/home": "/en/",
+  "/home/index": "/en/",
+  "/home/index.html": "/en/",
+  "/actividades/cabal": "/en/actividades/cabal/",
+  "/actividades/cabal.html": "/en/actividades/cabal/",
+  "/actividades/kayak": "/en/actividades/kayak/",
+  "/actividades/kayak.html": "/en/actividades/kayak/",
+  "/actividades/mate": "/en/actividades/mate/",
+  "/actividades/mate.html": "/en/actividades/mate/",
+  "/actividades/bike": "/en/actividades/bike/",
+  "/actividades/bike.html": "/en/actividades/bike/",
+  "/actividades/walkingtour": "/en/actividades/walkingtour/",
+  "/actividades/walkingtour.html": "/en/actividades/walkingtour/"
+};
+
+async function openExperience(page, slug, lang = "en") {
+  await page.goto(`/${lang}/actividades/${slug}/`);
+  await expect(page.locator("html")).toHaveAttribute("lang", lang);
+}
+
 async function simulateNetlifyI18nRedirects(page) {
   await page.route(
     (url) => {
@@ -450,18 +471,12 @@ async function simulateNetlifyI18nRedirects(page) {
         return false;
       }
       const key = path.replace(/\/+$/, "").toLowerCase() || "/";
-      return (
-        key === "/home" ||
-        key === "/home/index" ||
-        key === "/home/index.html" ||
-        key === "/actividades/cabal" ||
-        key === "/actividades/cabal.html"
-      );
+      return Object.prototype.hasOwnProperty.call(NETLIFY_I18N_ALIASES, key);
     },
     async (route) => {
       const current = new URL(route.request().url());
-      const key = current.pathname.replace(/\/+$/, "").toLowerCase();
-      const destPath = key.includes("cabal") ? "/en/actividades/cabal/" : "/en/";
+      const key = current.pathname.replace(/\/+$/, "").toLowerCase() || "/";
+      const destPath = NETLIFY_I18N_ALIASES[key] || "/en/";
       await route.fulfill({
         status: 301,
         headers: {
@@ -517,6 +532,7 @@ module.exports = {
   capturedWhatsApp,
   openHome,
   openCabal,
+  openExperience,
   openGateway,
   revealHomeCard,
   revealHomeKayakCard,

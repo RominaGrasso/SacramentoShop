@@ -23,14 +23,32 @@ function cookieSource() {
   return fs.readFileSync(path.join(__dirname, "..", "Home", "cookie-consent.js"), "utf8");
 }
 
+/**
+ * Cookie consent is injected by site-footer.js after the footer mounts
+ * (`script[data-sacramento-cookie-consent]`, defer). The global
+ * `sacramentoOpenCookiePreferences` is assigned at parse time, not after DELAY_MS.
+ *
+ * Flake (PT + mobile, --workers=4): wait mixed a 15s wall-clock deadline with
+ * 50ms `clock.fastForward` steps. Playwright's fake clock can defer script
+ * onload; each 50ms step is an IPC round-trip. Under 4 workers those trips
+ * starve the 15s budget after a language-switch navigation (full document
+ * reload + footer remount). PT is not special-cased in product code; it is
+ * the last locale in the matrix and collides with other Home parses.
+ *
+ * Fix: same 15s budget, 250ms clock steps (fewer IPC calls), wait for the
+ * injected script tag, then the global. No skip, no timeout bump.
+ */
 async function waitForCookieConsentScript(page) {
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
-    if (await page.evaluate(() => typeof window.sacramentoOpenCookiePreferences === "function")) {
-      return;
-    }
+    const ready = await page.evaluate(
+      () =>
+        typeof window.sacramentoOpenCookiePreferences === "function" &&
+        Boolean(document.querySelector("script[data-sacramento-cookie-consent]"))
+    );
+    if (ready) return;
     try {
-      await page.clock.fastForward(50);
+      await page.clock.fastForward(250);
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }
@@ -114,6 +132,11 @@ for (const viewport of VIEWPORTS) {
         await page.locator(`header .lang-btn[data-lang="${next}"]`).click();
         await page.waitForURL(new RegExp(`/${next}/`));
         await expect(page.locator("h1[data-translate='hero_title']")).toHaveText(COPY[next].hero);
+        test.info().annotations.push({
+          type: "note",
+          description:
+            "Language switch remounts the footer and re-injects cookie-consent.js under a fake clock. Historical flake: PT mobile with 4 workers."
+        });
         await waitForCookieConsentScript(page);
         await page.clock.fastForward(COOKIE_DELAY_MS + 250);
         await expect(page.locator("#cookie-consent")).toHaveCount(0);

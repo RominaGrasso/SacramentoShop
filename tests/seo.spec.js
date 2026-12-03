@@ -37,6 +37,12 @@ test.describe("SEO technical", () => {
     expect(locs).toContain(`${ORIGIN}/es/actividades/cabal/`);
     expect(locs).toContain(`${ORIGIN}/pt/actividades/cabal/`);
     expect(locs).not.toContain(`${ORIGIN}/Actividades/cabal.html`);
+    for (const slug of ["kayak", "mate", "bike", "walkingtour"]) {
+      expect(locs).toContain(`${ORIGIN}/en/actividades/${slug}/`);
+      expect(locs).toContain(`${ORIGIN}/es/actividades/${slug}/`);
+      expect(locs).toContain(`${ORIGIN}/pt/actividades/${slug}/`);
+      expect(locs).not.toContain(`${ORIGIN}/Actividades/${slug}.html`);
+    }
     expect(locs).toContain(`${ORIGIN}/paquetes/index.html`);
     expect(locs).not.toContain(`${ORIGIN}/Home/admin.html`);
     expect(locs.some((u) => /payment/i.test(u))).toBe(false);
@@ -51,6 +57,10 @@ test.describe("SEO technical", () => {
       "/",
       "/en/",
       "/en/actividades/cabal/",
+      "/en/actividades/kayak/",
+      "/es/actividades/mate/",
+      "/pt/actividades/bike/",
+      "/en/actividades/walkingtour/",
       "/Home/agencies.html",
       "/paquetes/index.html"
     ];

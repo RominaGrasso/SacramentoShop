@@ -185,8 +185,8 @@ test.describe("Language tab isolation and navigation", () => {
     await expect(card).toBeVisible();
     const kayak = card.locator("a.btn").first();
     const href = await kayak.getAttribute("href");
-    expect(href).toMatch(/kayak(?:\.html)?(?:$|[?#])/i);
-    expect(href).toContain("sacramento_lang=es");
+    expect(href).toMatch(/\/es\/actividades\/kayak\/?$/);
+    expect(href).not.toContain("sacramento_lang");
     expect(await kayak.getAttribute("rel")).toMatch(/noopener/);
     expect(await kayak.getAttribute("target")).toBe("_blank");
 
@@ -194,7 +194,7 @@ test.describe("Language tab isolation and navigation", () => {
     await kayak.click();
     const activity = await popupPromise;
     await simulateNetlifyI18nRedirects(activity);
-    await activity.waitForURL(/\/(Actividades|actividades)\//i, NAV_READY);
+    await activity.waitForURL(/\/es\/actividades\/kayak\/?$/i, NAV_READY);
     await expect(activity.locator("html")).toHaveAttribute("lang", "es");
 
     const logo = activity.locator("a.logo");

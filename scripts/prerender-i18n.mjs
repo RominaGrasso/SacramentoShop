@@ -3,11 +3,20 @@ import path from "path";
 import vm from "vm";
 import { load } from "cheerio";
 import { fileURLToPath } from "url";
+import {
+  LANGS,
+  ORIGIN,
+  prerenderPages,
+  canonicalUrl,
+  hreflangAlternates,
+  xDefaultUrl,
+  sitemapXml,
+  netlifyRedirectsFile,
+  browserPayload
+} from "./i18n-catalog.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
-const ORIGIN = "https://sacraadventures.com";
-const LANGS = ["en", "es", "pt"];
 const OUT_DIRS = LANGS.map((lang) => path.join(ROOT, lang));
 
 const ATTR_MAP = [
@@ -69,7 +78,7 @@ function applyTranslations($, dict, missing, lang) {
     $(`[${attr}]`).each((_, el) => {
       const key = $(el).attr(attr);
       if (!key) return;
-      if (!Object.prototype.hasOwnProperty.call(dict, key)) {
+      if (!Object.prototype.hasOwnProperty.call(dict, key) || !String(dict[key] || "").trim()) {
         missing.push({ lang, attr, key });
         return;
       }
@@ -124,7 +133,7 @@ function absolutize(url, from) {
 
   if (!pathname.includes("/")) {
     if (from === "home") return "/Home/" + pathname + query + hash;
-    if (from === "cabal") return "/Actividades/" + pathname + query + hash;
+    return "/Actividades/" + pathname + query + hash;
   }
   return "/" + pathname + query + hash;
 }
@@ -137,7 +146,30 @@ function rewriteCssUrls(css, from) {
   });
 }
 
-function rewriteUrls($, lang, from) {
+function rewriteInternalNav($, lang, localizedPages) {
+  $("a[href]").each((_, el) => {
+    const href = $(el).attr("href") || "";
+    let parsed;
+    try {
+      parsed = new URL(href, ORIGIN);
+    } catch {
+      return;
+    }
+    const path = parsed.pathname;
+    for (const page of localizedPages) {
+      const aliases = page.aliases || [];
+      const key = path.replace(/\/+$/, "") || "/";
+      const hit = aliases.some((alias) => (alias.replace(/\/+$/, "") || "/") === key);
+      if (!hit) continue;
+      const nextPath =
+        page.kind === "home" ? `/${lang}/` : `/${lang}${page.localePath}`;
+      $(el).attr("href", nextPath + parsed.search + parsed.hash);
+      return;
+    }
+  });
+}
+
+function rewriteUrls($, lang, from, localizedPages) {
   $("style").each((_, el) => {
     const css = $(el).html();
     if (css) $(el).html(rewriteCssUrls(css, from));
@@ -169,15 +201,14 @@ function rewriteUrls($, lang, from) {
     }
   });
 
-  $("a[href]").each((_, el) => {
-    const href = $(el).attr("href") || "";
-    if (/\/Actividades\/cabal\.html(?:$|[?#])/i.test(href) || /\/cabal\.html(?:$|[?#])/i.test(href)) {
-      $(el).attr("href", `/${lang}/actividades/cabal/`);
-    } else if (/\/Home\/index\.html(?:$|[?#])/i.test(href)) {
-      $(el).attr("href", `/${lang}/`);
-    }
-  });
+  rewriteInternalNav($, lang, localizedPages);
 
+  if (!$('script[src*="i18n-catalog.js"]').length) {
+    const langInit = $('script[src*="language-init.js"]').first();
+    const tag = '<script src="/Home/i18n-catalog.js?v=20261203b4"></script>';
+    if (langInit.length) langInit.before(tag);
+    else $("body").append(tag);
+  }
   if (!$('script[src*="whatsapp-float-ui.js"]').length) {
     $("body").append('<script src="/Home/whatsapp-float-ui.js?v=20260720wa1"></script>');
   }
@@ -209,60 +240,45 @@ function writeHtml(filePath, html) {
   fs.writeFileSync(filePath, html, "utf8");
 }
 
-function prerenderPage({ source, from, lang, dict, missing, pageKind }) {
+function outFile(page, lang) {
+  if (page.kind === "home") return path.join(ROOT, lang, "index.html");
+  const parts = page.localePath.split("/").filter(Boolean);
+  return path.join(ROOT, lang, ...parts, "index.html");
+}
+
+function prerenderPage({ page, lang, dict, missing, localizedPages }) {
+  const source = path.join(ROOT, page.source);
   const html = fs.readFileSync(source, "utf8");
   const $ = load(html, { decodeEntities: false });
   applyTranslations($, dict, missing, lang);
-  rewriteUrls($, lang, from);
+  rewriteUrls($, lang, page.from, localizedPages);
   stripSeoLinks($);
   setLang($, lang);
-
-  const canonical =
-    pageKind === "home"
-      ? `${ORIGIN}/${lang}/`
-      : `${ORIGIN}/${lang}/actividades/cabal/`;
-  const alternates =
-    pageKind === "home"
-      ? LANGS.map((l) => [l, `${ORIGIN}/${l}/`])
-      : LANGS.map((l) => [l, `${ORIGIN}/${l}/actividades/cabal/`]);
-  const xDefault =
-    pageKind === "home" ? `${ORIGIN}/` : `${ORIGIN}/en/actividades/cabal/`;
-  injectSeo($, canonical, alternates, xDefault);
-
-  const out =
-    pageKind === "home"
-      ? path.join(ROOT, lang, "index.html")
-      : path.join(ROOT, lang, "actividades", "cabal", "index.html");
-  writeHtml(out, $.html());
+  injectSeo($, canonicalUrl(page, lang), hreflangAlternates(page), xDefaultUrl(page));
+  writeHtml(outFile(page, lang), $.html());
   return collectKeys($).length;
+}
+
+function writeBrowserCatalog() {
+  const json = JSON.stringify(browserPayload());
+  const body = `(function (root) {\n  "use strict";\n  root.__SACRAMENTO_I18N_CATALOG__ = ${json};\n})(typeof window !== "undefined" ? window : globalThis);\n`;
+  fs.writeFileSync(path.join(ROOT, "Home/i18n-catalog.js"), body, "utf8");
 }
 
 function main() {
   const translations = loadTranslations();
   const missing = [];
+  const localizedPages = prerenderPages();
   rmGenerated();
-
-  const homeSrc = path.join(ROOT, "Home/index.html");
-  const cabalSrc = path.join(ROOT, "Actividades/cabal.html");
+  writeBrowserCatalog();
+  fs.writeFileSync(path.join(ROOT, "sitemap.xml"), sitemapXml(), "utf8");
+  fs.writeFileSync(path.join(ROOT, "_redirects"), netlifyRedirectsFile() + "\n", "utf8");
 
   for (const lang of LANGS) {
     const dict = translations[lang] || {};
-    prerenderPage({
-      source: homeSrc,
-      from: "home",
-      lang,
-      dict,
-      missing,
-      pageKind: "home"
-    });
-    prerenderPage({
-      source: cabalSrc,
-      from: "cabal",
-      lang,
-      dict,
-      missing,
-      pageKind: "cabal"
-    });
+    for (const page of localizedPages) {
+      prerenderPage({ page, lang, dict, missing, localizedPages });
+    }
   }
 
   const uniqueMissing = [];
@@ -275,14 +291,15 @@ function main() {
   }
 
   if (uniqueMissing.length) {
-    console.warn(`prerender-i18n: ${uniqueMissing.length} missing translation keys`);
-    for (const row of uniqueMissing.slice(0, 50)) {
-      console.warn(`  [${row.lang}] ${row.attr} ${row.key}`);
+    console.error(`prerender-i18n: ${uniqueMissing.length} missing translation keys`);
+    for (const row of uniqueMissing.slice(0, 80)) {
+      console.error(`  [${row.lang}] ${row.attr} ${row.key}`);
     }
-  } else {
-    console.log("prerender-i18n: no missing keys in Home + cabalgata templates");
+    process.exit(1);
   }
-  console.log("prerender-i18n: wrote en/, es/, pt/ for Home and cabalgata");
+  console.log(
+    `prerender-i18n: wrote en/, es/, pt/ for ${localizedPages.map((p) => p.id).join(", ")}`
+  );
 }
 
 main();

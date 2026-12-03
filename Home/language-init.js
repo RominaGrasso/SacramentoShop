@@ -117,11 +117,40 @@
     return match ? match[1].toLowerCase() : null;
   }
 
+  function i18nCatalog() {
+    return global.__SACRAMENTO_I18N_CATALOG__ || null;
+  }
+
+  function catalogPageByAlias(pathname) {
+    if (getLocaleFromPath(pathname)) return null;
+    const catalog = i18nCatalog();
+    if (!catalog || !Array.isArray(catalog.pages)) return null;
+    const key = pathnameKey(pathname).toLowerCase();
+    for (const page of catalog.pages) {
+      if (!page.prerender) continue;
+      for (const alias of page.aliases || []) {
+        const aliasKey = pathnameKey(alias).toLowerCase();
+        if (aliasKey === key) return page;
+      }
+    }
+    return null;
+  }
+
+  function localizedPathForCatalogPage(page, lang) {
+    const safe = VALID.has(lang) ? lang : "en";
+    if (!page) return "/" + safe + "/";
+    if (page.kind === "home") return "/" + safe + "/";
+    const localePath = page.localePath || "/";
+    return "/" + safe + (localePath.endsWith("/") ? localePath : localePath + "/");
+  }
+
   /**
    * Home aliases after Pretty URLs or relative links (not /home/payment-*).
    * Localized /en|/es|/pt paths are never aliases.
    */
   function isHomeAlias(pathname) {
+    const page = catalogPageByAlias(pathname);
+    if (page) return page.id === "home";
     if (getLocaleFromPath(pathname)) return false;
     const key = pathnameKey(pathname).toLowerCase();
     return key === "/home" || key === "/home/index" || key === "/home/index.html";
@@ -131,6 +160,8 @@
    * Cabalgata aliases (legacy file + Pretty URL). Localized /{lang}/actividades/cabal/ is not an alias.
    */
   function isCabalAlias(pathname) {
+    const page = catalogPageByAlias(pathname);
+    if (page) return page.id === "cabal";
     if (getLocaleFromPath(pathname)) return false;
     const key = pathnameKey(pathname).toLowerCase();
     return key === "/actividades/cabal" || key === "/actividades/cabal.html";
@@ -289,13 +320,15 @@
         return;
       }
 
-      if (isHomeAlias(url.pathname) || isCabalAlias(url.pathname)) {
+      const aliasPage = catalogPageByAlias(url.pathname);
+      if (aliasPage || isHomeAlias(url.pathname) || isCabalAlias(url.pathname)) {
         const lang =
           queryLang || getViewLanguage() || getStoredLanguage() || detectLanguageFromNavigator();
         setViewLanguage(lang);
-        url.pathname = isHomeAlias(url.pathname)
-          ? "/" + lang + "/"
-          : "/" + lang + "/actividades/cabal/";
+        const page = aliasPage || (isHomeAlias(url.pathname)
+          ? { kind: "home" }
+          : { kind: "experience", localePath: "/actividades/cabal/" });
+        url.pathname = localizedPathForCatalogPage(page, lang);
         const next = hrefOf(url);
         const current = hrefOf(new URL(window.location.href));
         if (next !== current && !global.__SACRAMENTO_LEGACY_LANG_REDIRECT__) {
@@ -317,7 +350,9 @@
   function decorateUrlWithViewLang(url, lang) {
     if (!url || !lang || !VALID.has(lang)) return url;
     if (getLocaleFromPath(url.pathname) || isLanguageGatewayPath(url.pathname)) return url;
-    if (isHomeAlias(url.pathname) || isCabalAlias(url.pathname)) return url;
+    if (catalogPageByAlias(url.pathname) || isHomeAlias(url.pathname) || isCabalAlias(url.pathname)) {
+      return url;
+    }
     const path = normalizePathname(url.pathname);
     if (!path || path === "/") return url;
     url.searchParams.set(VIEW_QUERY, lang);
@@ -326,6 +361,12 @@
 
   function applyLangToInternalUrl(url, lang) {
     if (!url || !validLang(lang)) return url;
+    const page = catalogPageByAlias(url.pathname);
+    if (page) {
+      url.pathname = localizedPathForCatalogPage(page, lang);
+      url.searchParams.delete(VIEW_QUERY);
+      return url;
+    }
     if (isHomeAlias(url.pathname)) {
       url.pathname = "/" + lang + "/";
       url.searchParams.delete(VIEW_QUERY);

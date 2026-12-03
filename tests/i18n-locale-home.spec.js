@@ -201,8 +201,19 @@ test.describe("Legacy recovery vs explicit localized URLs", () => {
     await seedChosenLanguage(page, "en");
     await openHome(page, "es");
     await page.goto("/Actividades/kayak.html?sacramento_lang=not-a-lang");
-    expect(new URL(page.url()).searchParams.has("sacramento_lang")).toBe(false);
-    expect(await page.evaluate(() => sessionStorage.getItem("sacramentoViewLang"))).toBe("es");
+    if (isRemotePreview()) {
+      await page.waitForURL((url) => {
+        const parsed = new URL(url);
+        return (
+          /\/en\/actividades\/kayak\/?$/.test(parsed.pathname) &&
+          !parsed.searchParams.has("sacramento_lang")
+        );
+      }, NAV_READY);
+    } else {
+      await page.waitForURL(/\/es\/actividades\/kayak\/?$/, NAV_READY);
+      expect(new URL(page.url()).searchParams.has("sacramento_lang")).toBe(false);
+      await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    }
     expect(await page.evaluate(() => localStorage.getItem("selectedLanguage"))).toBe("en");
   });
 
