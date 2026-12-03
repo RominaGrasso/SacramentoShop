@@ -211,7 +211,7 @@ Optional:
 
 - Never commit the `.pfx` file or credentials.
 - `POST /api/payments/resolve` will use Plexo `Auth + Uri` flow in this mode.
-- `POST /api/payments/webhook` accepts both generic webhooks and signed Plexo callbacks.
+- `POST /api/payments/webhook` in `PAYMENT_MODE=plexo` accepts only the Plexo callback envelope (`Object.Object` + `Signature`). Generic `sessionId`+`status` bodies return HTTP 404 and do not update the store. Plexo callback signatures are still not verified in this phase. Mock and Handy still use the generic path; authentication of that path is pending.
 
 ### 3DS / “No fue posible validar el medio de pago con 3DSecure”
 

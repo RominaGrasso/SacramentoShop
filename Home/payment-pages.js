@@ -4,7 +4,7 @@
   const POLL_INTERVAL_MS = 1500;
   const POLL_MAX_MS = 45000;
   const WATCHDOG_MS = 45000;
-  const FETCH_TIMEOUT_MS = 8000;
+  const FETCH_TIMEOUT_MS = 15000;
 
   function sacramentoI18nTable() {
     if (typeof translations !== "undefined" && translations) return translations;
@@ -213,21 +213,52 @@
     return [...new Set(list)];
   }
 
+  function isAbortLikeError(err) {
+    const name = err && err.name ? String(err.name) : "";
+    return name === "TimeoutError" || name === "AbortError";
+  }
+
+  function parseRetryAfterSec(res) {
+    const raw = Number(res.headers.get("Retry-After"));
+    if (Number.isFinite(raw) && raw > 0) return Math.min(Math.ceil(raw), 120);
+    return 8;
+  }
+
+  function isReachablePaymentsApiUrl(url) {
+    const value = String(url || "");
+    const base = paymentsApiBase();
+    if (base && value.startsWith(base)) return true;
+    return /localhost:8787|127\.0\.0\.1:8787|onrender\.com/i.test(value);
+  }
+
+  function showPaymentRetryNotice(text) {
+    const notice = document.getElementById("paymentRetryNotice");
+    if (!notice) return;
+    notice.hidden = false;
+    notice.textContent = String(text || "");
+  }
+
+  function hideRetryIncentive() {
+    const retry = document.getElementById("paymentRetryBtn") || document.getElementById("paymentPendingRetryBtn");
+    if (retry) {
+      retry.hidden = true;
+      retry.disabled = true;
+    }
+    const hint = document.getElementById("paymentPendingRetryHint");
+    if (hint) hint.hidden = true;
+  }
+
   async function requestNewPaymentCheckout(ref, options = {}) {
     const retryReason =
       String(options.retryReason || "user_retry").trim() === "user_retry_pending"
         ? "user_retry_pending"
         : "user_retry";
-    const data = await fetchPaymentResult(ref);
-    if (!data?.found || !data.experience || !Number.isFinite(Number(data.amount)) || Number(data.amount) <= 0) {
-      throw new Error("retry_context_missing");
+    const refValue = String(ref || "").trim();
+    if (!/^[a-f0-9]{64}$/i.test(refValue)) {
+      throw new Error("invalid_ref");
     }
     const body = {
-      experience: data.experience,
-      amount: Number(data.amount),
-      currency: data.currency || "USD",
-      people: Number.isFinite(Number(data.people)) ? Number(data.people) : null,
-      orderPayload: data.orderPayload ?? null,
+      ref: refValue,
       forceNewAttempt: true,
       retryReason
     };
@@ -241,25 +272,46 @@
           signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
           body: JSON.stringify(body)
         });
-        if (!res.ok) {
-          lastError = new Error(`HTTP ${res.status}`);
-          continue;
+        let created = null;
+        try {
+          created = await res.json();
+        } catch {
+          created = null;
         }
-        const created = await res.json();
-        if (created.alreadyApproved === true) {
+        if (res.status === 429) {
+          return { stay: true, kind: "rate_limited", retryAfterSec: parseRetryAfterSec(res) };
+        }
+        if (res.status === 504 || created?.code === "CHECKOUT_AMBIGUOUS") {
+          return { stay: true, kind: "ambiguous" };
+        }
+        if (created?.alreadyApproved === true) {
           return { alreadyApproved: true };
         }
-        const paymentUrl = String(created.paymentUrl || created.url || "").trim();
+        if (!res.ok) {
+          if (!isReachablePaymentsApiUrl(url) && (res.status === 404 || res.status === 405)) {
+            lastError = new Error(`HTTP ${res.status}`);
+            continue;
+          }
+          return {
+            stay: true,
+            kind: created?.code === "CHECKOUT_REJECTED" ? "confirmed_error" : "confirmed_error",
+            code: created?.code || ""
+          };
+        }
+        const paymentUrl = String(created?.paymentUrl || created?.url || "").trim();
         if (!paymentUrl) {
           lastError = new Error("missing_payment_url");
           continue;
         }
         return { paymentUrl };
       } catch (err) {
+        if (isAbortLikeError(err)) {
+          return { stay: true, kind: "ambiguous" };
+        }
         lastError = err;
       }
     }
-    throw lastError || new Error("resolve_failed");
+    return { stay: true, kind: "confirmed_error", cause: lastError };
   }
 
   function bindPaymentRetryButton(buttonId, retryReason) {
@@ -269,7 +321,9 @@
       e.preventDefault();
       const ref = readRefFromLocation();
       if (!ref) {
-        window.location.href = "index.html";
+        showPaymentRetryNotice(
+          getI18nText("payment_retry_error", "The payment request was not accepted. You can try again in a moment.")
+        );
         return;
       }
       retry.disabled = true;
@@ -279,12 +333,51 @@
             window.location.replace("payment-success.html");
             return;
           }
+          if (result?.stay) {
+            if (result.kind === "rate_limited") {
+              const waitSec = result.retryAfterSec || 8;
+              showPaymentRetryNotice(
+                getI18nText("payment_retry_wait", "Please wait {n} seconds before trying again.").replace(
+                  "{n}",
+                  String(waitSec)
+                )
+              );
+              window.setTimeout(() => {
+                retry.disabled = false;
+              }, waitSec * 1000);
+              return;
+            }
+            if (result.kind === "ambiguous") {
+              hideRetryIncentive();
+              showPaymentRetryNotice(
+                getI18nText(
+                  "payment_retry_ambiguous",
+                  "We could not confirm the result of that request. Please do not start another payment yet. If you need help, contact us on WhatsApp."
+                )
+              );
+              applyWhatsAppLink();
+              const waBtn = document.getElementById("paymentWaBtn");
+              if (waBtn) waBtn.hidden = false;
+              return;
+            }
+            showPaymentRetryNotice(
+              getI18nText(
+                "payment_retry_error",
+                "The payment request was not accepted. You can try again in a moment."
+              )
+            );
+            retry.disabled = false;
+            return;
+          }
           window.location.replace(result.paymentUrl);
         })
         .catch(() => {
-          window.location.href = "index.html";
-        })
-        .finally(() => {
+          showPaymentRetryNotice(
+            getI18nText(
+              "payment_retry_error",
+              "The payment request was not accepted. You can try again in a moment."
+            )
+          );
           retry.disabled = false;
         });
     });

@@ -4577,7 +4577,11 @@ golden_mile_step_note:
         "If the payment screen kept loading or you could not complete it, you can start a new payment attempt. You will not be charged again if your previous payment was already approved.",
       payment_pending_retry_btn: "Try again",
       payment_pending_home_btn: "Back to experiences",
-      payment_wa_prefill: "Hello! I have a question about my Sacramento Adventures payment."
+      payment_wa_prefill: "Hello! I have a question about my Sacramento Adventures payment.",
+      payment_retry_wait: "Please wait {n} seconds before trying again.",
+      payment_retry_error: "The payment request was not accepted. You can try again in a moment.",
+      payment_retry_ambiguous:
+        "We could not confirm the result of that request. Please do not start another payment yet. If you need help, contact us on WhatsApp."
     },
     es: {
       home_doc_title: "Excursiones en Colonia del Sacramento | Sacramento Adventures",
@@ -9157,7 +9161,11 @@ golden_mile_step_note:
         "Si el pago quedó cargando o no pudiste completarlo, podés generar un nuevo intento de pago. No se realizará un nuevo cobro si el pago anterior ya fue aprobado.",
       payment_pending_retry_btn: "Intentar de nuevo",
       payment_pending_home_btn: "Volver a experiencias",
-      payment_wa_prefill: "¡Hola! Tengo una consulta sobre mi pago en Sacramento Adventures."
+      payment_wa_prefill: "¡Hola! Tengo una consulta sobre mi pago en Sacramento Adventures.",
+      payment_retry_wait: "Esperá {n} segundos antes de volver a intentar.",
+      payment_retry_error: "La solicitud de pago no fue aceptada. Podés intentar de nuevo en un momento.",
+      payment_retry_ambiguous:
+        "No pudimos confirmar el resultado de esa solicitud. No inicies otro pago todavía. Si necesitás ayuda, escribinos por WhatsApp."
     },
     pt: {
       home_doc_title: "Passeios em Colonia del Sacramento | Sacramento Adventures",
@@ -13736,7 +13744,11 @@ golden_mile_step_note:
         "Se a tela de pagamento ficou carregando ou você não conseguiu concluir, pode gerar uma nova tentativa de pagamento. Não haverá nova cobrança se o pagamento anterior já foi aprovado.",
       payment_pending_retry_btn: "Tentar novamente",
       payment_pending_home_btn: "Voltar às experiências",
-      payment_wa_prefill: "Olá! Tenho uma dúvida sobre meu pagamento na Sacramento Adventures."
+      payment_wa_prefill: "Olá! Tenho uma dúvida sobre meu pagamento na Sacramento Adventures.",
+      payment_retry_wait: "Aguarde {n} segundos antes de tentar novamente.",
+      payment_retry_error: "A solicitação de pagamento não foi aceita. Você pode tentar novamente em instantes.",
+      payment_retry_ambiguous:
+        "Não foi possível confirmar o resultado dessa solicitação. Não inicie outro pagamento ainda. Se precisar de ajuda, fale conosco no WhatsApp."
     }
   };
   window.__SACRAMENTO_TRANSLATIONS = translations;

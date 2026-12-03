@@ -5,7 +5,7 @@ import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
 import forge from "node-forge";
-import { findReusableLink, upsertLink, updateStatusBySessionId, updatePaymentByFingerprint, updatePaymentBySessionId, findPaymentByFingerprint, listPayments, getPaymentBySessionId, canApplyPaymentStatusTransition, listActiveFingerprints } from "./store.js";
+import { findReusableLink, upsertLink, updateStatusBySessionId, updatePaymentByFingerprint, updatePaymentBySessionId, findPaymentByFingerprint, fingerprintHasApprovedPayment, listPayments, getPaymentBySessionId, canApplyPaymentStatusTransition } from "./store.js";
 import { createAgenciesInquiryHandler } from "./agenciesInquiryRoute.js";
 
 dotenv.config({ path: "backend/.env" });
@@ -208,11 +208,107 @@ app.use((req, res, next) => {
   if (req.path === "/health") return next();
   const start = Date.now();
   res.on("finish", () => {
+    const pathOnly = String(req.originalUrl || req.url || "").split("?")[0];
     // eslint-disable-next-line no-console
-    console.log(`${req.method} ${req.originalUrl} ${res.statusCode} ${Date.now() - start}ms`);
+    console.log(`${req.method} ${pathOnly} ${res.statusCode} ${Date.now() - start}ms`);
   });
   next();
 });
+
+const ORDER_FINGERPRINT_RE = /^[a-f0-9]{64}$/i;
+const REF_RETRY_MIN_INTERVAL_MS = 8000;
+const REF_RETRY_MAX_PER_WINDOW = 6;
+const REF_RETRY_WINDOW_MS = 15 * 60 * 1000;
+const refRetryState = new Map();
+
+function setPaymentPrivateCache(res) {
+  res.set("Cache-Control", "no-store, no-cache, must-revalidate, private");
+  res.set("Pragma", "no-cache");
+}
+
+function logRef(value) {
+  const s = String(value || "");
+  if (!s) return null;
+  return s.length <= 8 ? s : `${s.slice(0, 8)}…`;
+}
+
+/** Provisional gateway wait for ExpressCheckout / Handy create. Node 22 AbortSignal.timeout. */
+const CHECKOUT_GATEWAY_TIMEOUT_MS = 12_000;
+
+function checkoutGatewayAbortSignal() {
+  if (typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function") {
+    return AbortSignal.timeout(CHECKOUT_GATEWAY_TIMEOUT_MS);
+  }
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), CHECKOUT_GATEWAY_TIMEOUT_MS);
+  return controller.signal;
+}
+
+function isAmbiguousCheckoutFailure(detail, err) {
+  const name = err && typeof err === "object" ? String(err.name || "") : "";
+  const text = `${detail || ""} ${err && err.message ? err.message : ""}`;
+  if (name === "TimeoutError" || name === "AbortError") return true;
+  if (
+    /BLOCKED_FETCH|The operation was aborted|aborted due to timeout|ETIMEDOUT|ESOCKETTIMEDOUT|ECONNRESET|ECONNREFUSED|ENOTFOUND|ENETUNREACH|EAI_AGAIN|fetch failed|network error|UND_ERR/i.test(
+      text
+    )
+  ) {
+    return true;
+  }
+  if (/PLEXO_EXPRESS_CHECKOUT_FAILED 5\d\d/.test(text) || /HANDY_CREATE_FAILED 5\d\d/.test(text)) {
+    return true;
+  }
+  return false;
+}
+
+function publicCheckoutFailure(detail, err) {
+  const text = String(detail || "");
+  if (isAmbiguousCheckoutFailure(text, err)) {
+    return {
+      status: 504,
+      body: {
+        error: "Payment checkout could not be confirmed.",
+        code: "CHECKOUT_AMBIGUOUS"
+      }
+    };
+  }
+  const plexoClientError = /^PLEXO_CHECKOUT_ERROR_\d+/.test(text) || /^PLEXO_RESULT_\d+/.test(text);
+  return {
+    status: plexoClientError ? 400 : 502,
+    body: {
+      error: "Failed to create payment link",
+      code: plexoClientError ? "CHECKOUT_REJECTED" : "CHECKOUT_UNAVAILABLE"
+    }
+  };
+}
+
+function beginPaymentRetry(fingerprint) {
+  const fp = String(fingerprint || "");
+  const now = Date.now();
+  const state = refRetryState.get(fp) || { timestamps: [], inFlight: false, finished: false };
+  state.timestamps = state.timestamps.filter((t) => now - t < REF_RETRY_WINDOW_MS);
+  if (state.inFlight) return { ok: false, retryAfterSec: 8 };
+  const last = state.timestamps[state.timestamps.length - 1];
+  if (last && now - last < REF_RETRY_MIN_INTERVAL_MS) {
+    return { ok: false, retryAfterSec: Math.ceil((REF_RETRY_MIN_INTERVAL_MS - (now - last)) / 1000) };
+  }
+  if (state.timestamps.length >= REF_RETRY_MAX_PER_WINDOW) {
+    return { ok: false, retryAfterSec: Math.ceil(REF_RETRY_WINDOW_MS / 1000) };
+  }
+  state.inFlight = true;
+  state.finished = false;
+  refRetryState.set(fp, state);
+  return {
+    ok: true,
+    finish(recorded) {
+      if (state.finished) return;
+      state.finished = true;
+      state.inFlight = false;
+      if (recorded) state.timestamps.push(Date.now());
+      refRetryState.set(fp, state);
+    }
+  };
+}
 
 function stableStringify(value) {
   if (value === null || typeof value !== "object") return JSON.stringify(value);
@@ -793,14 +889,8 @@ function pickPlexoResponse(rawData) {
       throw new Error(`PLEXO_CHECKOUT_ERROR_${resultCodeNumber} ${errDetail}`);
     }
     if (PAYMENT_DEBUG_LOG) {
-      let snippet = "";
-      try {
-        snippet = JSON.stringify(rawData).slice(0, 3500);
-      } catch {
-        snippet = "[unserializable]";
-      }
       // eslint-disable-next-line no-console
-      console.log("[plexo-auth] missing-response raw snapshot (truncated)", snippet);
+      console.log("[plexo-auth] missing-response", { resultCode: resultCodeNumber, hasResponse: false });
     }
     throw new Error(`PLEXO_RESPONSE_MISSING_RESPONSE_RESULT_${resultCodeNumber}`);
   }
@@ -829,14 +919,8 @@ function pickPlexoResponse(rawData) {
       throw new Error(`PLEXO_CHECKOUT_ERROR_${resultCodeNumber} ${errDetail}`);
     }
     if (PAYMENT_DEBUG_LOG) {
-      let snippet = "";
-      try {
-        snippet = JSON.stringify(rawData).slice(0, 3500);
-      } catch {
-        snippet = "[unserializable]";
-      }
       // eslint-disable-next-line no-console
-      console.log("[plexo-auth] missing-uri raw snapshot (truncated)", snippet);
+      console.log("[plexo-auth] missing-uri", { resultCode: resultCodeNumber, hasResponse: true });
     }
     throw new Error(`PLEXO_RESPONSE_MISSING_URI_RESULT_${resultCode}`);
   }
@@ -860,7 +944,6 @@ function logPlexoAuthResponseShape(label, rawData) {
     const innerKeys = inner && typeof inner === "object" ? Object.keys(inner) : [];
     const responseKeys =
       responseNode && typeof responseNode === "object" ? Object.keys(responseNode) : [];
-    const errPreview = collectPlexoErrorDetail(rawData).slice(0, 800);
     // eslint-disable-next-line no-console
     console.log(
       `[plexo-auth] ${label}`,
@@ -875,8 +958,7 @@ function logPlexoAuthResponseShape(label, rawData) {
             responseNode?.URL ||
             responseNode?.url ||
             responseNode?.checkoutUrl
-        ),
-        errorPreview: errPreview || undefined
+        )
       })
     );
   } catch (e) {
@@ -926,7 +1008,8 @@ async function createPlexoPaymentLink(payload) {
     headers: {
       "Content-Type": "application/json"
     },
-    body: JSON.stringify(requestBody)
+    body: JSON.stringify(requestBody),
+    signal: checkoutGatewayAbortSignal()
   });
   if (!response.ok) {
     const errorBody = await response.text();
@@ -980,6 +1063,15 @@ function ensurePlexoAdminAccess(req, res) {
 
 async function createPaymentLink(payload) {
   if (PAYMENT_MODE === "mock") {
+    const force = String(process.env.PAYMENT_TEST_FORCE_CHECKOUT_ERROR || "").trim();
+    if (force === "timeout") {
+      const err = new Error("The operation was aborted due to timeout");
+      err.name = "TimeoutError";
+      throw err;
+    }
+    if (force === "rejected") {
+      throw new Error("PLEXO_RESULT_2");
+    }
     return buildMockPaymentLink(payload);
   }
 
@@ -997,6 +1089,7 @@ async function createPaymentLink(payload) {
       Authorization: `Bearer ${HANDY_TOKEN}`,
       "Content-Type": "application/json"
     },
+    signal: checkoutGatewayAbortSignal(),
     body: JSON.stringify({
       amount: payload.amount,
       currency: payload.currency,
@@ -1477,8 +1570,9 @@ app.get("/api/payments/health/detail", requireAdminAuth, (_req, res) => {
 
 /** Public read: post-checkout outcome by order fingerprint (`ref` in RedirectUri). */
 app.get("/api/payments/result", (req, res) => {
+  setPaymentPrivateCache(res);
   const ref = String(req.query.ref || "").trim();
-  if (!ref) {
+  if (!ref || !ORDER_FINGERPRINT_RE.test(ref)) {
     return res.status(400).json({ error: "ref is required" });
   }
   const payment = findPaymentByFingerprint(ref);
@@ -1488,8 +1582,7 @@ app.get("/api/payments/result", (req, res) => {
       found: false,
       paymentStatus: null,
       outcome: "pending",
-      updatedAt: null,
-      plexoResultCode: null
+      updatedAt: null
     });
   }
   const paymentStatus = String(payment.paymentStatus || "awaiting_payment");
@@ -1498,18 +1591,13 @@ app.get("/api/payments/result", (req, res) => {
     found: true,
     paymentStatus,
     outcome: mapPaymentStatusToOutcome(paymentStatus),
-    updatedAt: payment.updatedAt || payment.createdAt || null,
-    plexoResultCode: payment.plexoResultCode ?? null,
-    experience: payment.experience || null,
-    amount: payment.amount ?? null,
-    currency: payment.currency || null,
-    people: payment.people ?? null,
-    orderPayload: payment.orderPayload ?? null
+    updatedAt: payment.updatedAt || payment.createdAt || null
   });
 });
 
 /** Browser return after Plexo Express Checkout (optional RedirectUri target on the API host). */
 app.get("/payment/return", (req, res) => {
+  setPaymentPrivateCache(res);
   const ref = String(req.query.ref || "").trim();
   if (ref) {
     const payment = findPaymentByFingerprint(ref);
@@ -1631,6 +1719,7 @@ app.post("/api/payments/plexo/commerces/:commerceId/issuers", async (req, res) =
 });
 
 app.post("/api/payments/resolve", async (req, res) => {
+  setPaymentPrivateCache(res);
   const {
     experience,
     amount,
@@ -1638,60 +1727,96 @@ app.post("/api/payments/resolve", async (req, res) => {
     people,
     orderPayload,
     cybersourceDeviceFingerprint,
-    forceNewAttempt
+    forceNewAttempt,
+    ref: refRaw
   } = req.body || {};
-  if (!experience || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
-    return res.status(400).json({ error: "Invalid payload: experience/amount required." });
+  const forceNewAttemptRequested = forceNewAttempt === true;
+  const retryRef = String(refRaw || "").trim();
+  const isRefRetry = forceNewAttemptRequested && Boolean(retryRef);
+
+  let normalizedPayload;
+  let fingerprint;
+  let existingPayment;
+  let storedForRetry = null;
+
+  if (isRefRetry) {
+    if (!ORDER_FINGERPRINT_RE.test(retryRef)) {
+      return res.status(400).json({ error: "Invalid payment reference." });
+    }
+    storedForRetry = findPaymentByFingerprint(retryRef);
+    if (!storedForRetry) {
+      return res.status(404).json({ error: "Payment not found." });
+    }
+    // Stored amount/currency/experience/people/orderPayload are used as-is. Commercial
+    // catalog validation of historical prices is still pending; this path only prevents
+    // the client from substituting a different basket.
+    fingerprint = String(storedForRetry.fingerprint);
+    normalizedPayload = {
+      experience: String(storedForRetry.experience || ""),
+      amount: Number(storedForRetry.amount),
+      currency: String(storedForRetry.currency || "USD"),
+      people: Number.isFinite(Number(storedForRetry.people)) ? Number(storedForRetry.people) : null,
+      orderPayload: storedForRetry.orderPayload || null,
+      paymentMode: PAYMENT_MODE
+    };
+    if (!normalizedPayload.experience || !Number.isFinite(normalizedPayload.amount) || normalizedPayload.amount <= 0) {
+      return res.status(409).json({ error: "Payment cannot be retried." });
+    }
+    existingPayment = storedForRetry;
+  } else {
+    if (!experience || !Number.isFinite(Number(amount)) || Number(amount) <= 0) {
+      return res.status(400).json({ error: "Invalid payload: experience/amount required." });
+    }
+    const dfIn =
+      typeof cybersourceDeviceFingerprint === "string" ? cybersourceDeviceFingerprint.trim().slice(0, 128) : "";
+    normalizedPayload = {
+      experience: String(experience),
+      amount: Number(amount),
+      currency: String(currency),
+      people: Number.isFinite(Number(people)) ? Number(people) : null,
+      orderPayload: orderPayload || null,
+      paymentMode: PAYMENT_MODE,
+      ...(dfIn ? { cybersourceDeviceFingerprint: dfIn } : {})
+    };
+    fingerprint = hashPayload(normalizedPayload);
+    existingPayment = findPaymentByFingerprint(fingerprint);
   }
 
-  const dfIn =
-    typeof cybersourceDeviceFingerprint === "string" ? cybersourceDeviceFingerprint.trim().slice(0, 128) : "";
-
-  const normalizedPayload = {
-    experience: String(experience),
-    amount: Number(amount),
-    currency: String(currency),
-    people: Number.isFinite(Number(people)) ? Number(people) : null,
-    orderPayload: orderPayload || null,
-    paymentMode: PAYMENT_MODE,
-    ...(dfIn ? { cybersourceDeviceFingerprint: dfIn } : {})
-  };
-
   const nowIso = new Date().toISOString();
-  const fingerprint = hashPayload(normalizedPayload);
-  const forceNewAttemptRequested = forceNewAttempt === true;
   const resolveRetryReason =
     forceNewAttemptRequested &&
     (() => {
       const raw = String(req.body?.retryReason || req.body?.reason || "user_retry").trim();
       return raw === "user_retry_pending" || raw === "user_retry" ? raw : "user_retry";
     })();
-  const existingPayment = findPaymentByFingerprint(fingerprint);
   const previousSessionId = existingPayment?.sessionId ? String(existingPayment.sessionId) : null;
 
+  if (forceNewAttemptRequested && fingerprintHasApprovedPayment(fingerprint)) {
+    // eslint-disable-next-line no-console
+    console.log("[payments-resolve] user_retry skipped: order already approved", {
+      fingerprint: logRef(fingerprint),
+      forceNewAttempt: true,
+      reason: resolveRetryReason,
+      paymentStatus: "approved"
+    });
+    return res.json({
+      alreadyApproved: true,
+      paymentStatus: "approved",
+      fingerprint,
+      sessionId: previousSessionId,
+      previousSessionId,
+      forceNewAttempt: true,
+      reason: resolveRetryReason,
+      reused: false
+    });
+  }
+
+  let retryGate = null;
   if (forceNewAttemptRequested) {
-    const existingPaymentStatus = String(existingPayment?.paymentStatus || "")
-      .trim()
-      .toLowerCase();
-    if (existingPaymentStatus === "approved") {
-      // eslint-disable-next-line no-console
-      console.log("[payments-resolve] user_retry skipped: order already approved", {
-        fingerprint,
-        forceNewAttempt: true,
-        reason: resolveRetryReason,
-        previousSessionId,
-        paymentStatus: "approved"
-      });
-      return res.json({
-        alreadyApproved: true,
-        paymentStatus: "approved",
-        fingerprint,
-        sessionId: previousSessionId,
-        previousSessionId,
-        forceNewAttempt: true,
-        reason: resolveRetryReason,
-        reused: false
-      });
+    retryGate = beginPaymentRetry(fingerprint);
+    if (!retryGate.ok) {
+      res.set("Retry-After", String(retryGate.retryAfterSec || 8));
+      return res.status(429).json({ error: "Too many payment retries. Please wait." });
     }
   }
 
@@ -1703,8 +1828,7 @@ app.post("/api/payments/resolve", async (req, res) => {
   if (reusable && !(PAYMENT_MODE !== "mock" && reusableIsMock)) {
     // eslint-disable-next-line no-console
     console.log("[payments-resolve] reused existing link", {
-      fingerprint,
-      sessionId: reusable.sessionId,
+      fingerprint: logRef(fingerprint),
       upsertLink: false,
       paymentStatus: reusable.paymentStatus || "awaiting_payment"
     });
@@ -1750,20 +1874,15 @@ app.post("/api/payments/resolve", async (req, res) => {
       storedPaymentStatus === "awaiting_payment";
     // eslint-disable-next-line no-console
     console.log("[payments-resolve] new link stored", {
-      fingerprint,
-      sessionId: created.sessionId,
+      fingerprint: logRef(fingerprint),
       upsertLink: true,
       storeConfirmed,
-      experience: normalizedPayload.experience,
-      amount: normalizedPayload.amount,
-      currency: normalizedPayload.currency
+      experience: normalizedPayload.experience
     });
     if (!storeConfirmed) {
       // eslint-disable-next-line no-console
       console.warn("[payments-resolve] upsertLink verification failed", {
-        fingerprint,
-        sessionId: created.sessionId,
-        storedFingerprint: stored?.fingerprint || null,
+        fingerprint: logRef(fingerprint),
         storedStatus: stored?.status || null,
         storedPaymentStatus: stored?.paymentStatus || null
       });
@@ -1772,14 +1891,9 @@ app.post("/api/payments/resolve", async (req, res) => {
     if (forceNewAttemptRequested) {
       // eslint-disable-next-line no-console
       console.log("[payments-resolve] user_retry new express checkout", {
-        fingerprint,
+        fingerprint: logRef(fingerprint),
         forceNewAttempt: true,
-        reason: resolveRetryReason,
-        previousSessionId,
-        newSessionId: created.sessionId,
-        experience: normalizedPayload.experience,
-        amount: normalizedPayload.amount,
-        currency: normalizedPayload.currency
+        reason: resolveRetryReason
       });
     }
 
@@ -1794,14 +1908,10 @@ app.post("/api/payments/resolve", async (req, res) => {
     });
   } catch (error) {
     const detail = error instanceof Error ? error.message : "Unknown error";
-    /** Errores de validación / negocio devueltos por Plexo (sin Response). */
-    const plexoClientError =
-      /^PLEXO_CHECKOUT_ERROR_\d+/.test(detail) || /^PLEXO_RESULT_\d+/.test(detail);
-    const status = plexoClientError ? 400 : 502;
-    return res.status(status).json({
-      error: "Failed to create payment link",
-      detail
-    });
+    const failure = publicCheckoutFailure(detail, error);
+    return res.status(failure.status).json(failure.body);
+  } finally {
+    if (retryGate) retryGate.finish(true);
   }
 });
 
@@ -1840,10 +1950,8 @@ app.post("/api/payments/webhook", (req, res) => {
     if (!purchaseOutcome.resolved) {
       // eslint-disable-next-line no-console
       console.warn("[plexo-webhook] purchase present but outcome unresolved, skipping status update", {
-        lookupKey,
         lookupSource,
-        fingerprint,
-        plexoTransactionId,
+        fingerprint: logRef(fingerprint || lookupKey),
         purchaseStatus: purchaseOutcome.purchaseStatus,
         transactionCode: purchaseOutcome.transactionCode
       });
@@ -1854,10 +1962,8 @@ app.post("/api/payments/webhook", (req, res) => {
     if (!canApplyPaymentStatusTransition(currentStatus, purchaseOutcome.paymentStatus)) {
       // eslint-disable-next-line no-console
       console.warn("[plexo-webhook] skipped status downgrade (final state protected)", {
-        lookupKey,
         lookupSource,
-        fingerprint,
-        plexoTransactionId,
+        fingerprint: logRef(fingerprint || lookupKey),
         currentStatus,
         incomingStatus: purchaseOutcome.paymentStatus,
         purchaseStatus: purchaseOutcome.purchaseStatus,
@@ -1881,24 +1987,23 @@ app.post("/api/payments/webhook", (req, res) => {
       updated = updatePaymentBySessionId(payment.sessionId, patch, attempt);
     }
     if (!updated) {
-      const activeFingerprints = listActiveFingerprints();
       // eslint-disable-next-line no-console
       console.warn("[plexo-webhook] payment not found", {
-        fingerprint: fingerprint || purchaseClientReferenceId || null,
-        lookupKey: updateKey,
+        fingerprint: logRef(fingerprint || purchaseClientReferenceId),
         lookupSource,
-        purchaseClientReferenceId,
-        plexoCertFingerprint: plexoPayload?.Fingerprint ?? null,
-        plexoTransactionId,
         purchaseStatus: purchaseOutcome.purchaseStatus,
         transactionCode: purchaseOutcome.transactionCode,
-        incomingPaymentStatus: patch.paymentStatus,
-        activeFingerprintCount: activeFingerprints.length,
-        activeFingerprints
+        incomingPaymentStatus: patch.paymentStatus
       });
     }
 
     return respondPlexoAck();
+  }
+
+  // Generic sessionId+status path is unauthenticated. Closed in plexo so it cannot
+  // confirm payments. Mock/Handy still use it; their webhook authentication is pending.
+  if (PAYMENT_MODE === "plexo") {
+    return res.status(404).json({ error: "Not found." });
   }
 
   const sessionId = req.body?.sessionId || req.body?.session_id || req.body?.id;

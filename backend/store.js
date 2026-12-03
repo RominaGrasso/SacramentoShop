@@ -129,10 +129,7 @@ function scheduleApprovedPaymentEmail(prevItem, updatedItem, attempt) {
   }
   if (prev === "approved") {
     // eslint-disable-next-line no-console
-    console.warn("[payment-email] retrying: approved without approvedNotificationEmailSentAt", {
-      fingerprint: updatedItem?.fingerprint || null,
-      sessionId: updatedItem?.sessionId || null
-    });
+    console.warn("[payment-email] retrying: approved without approvedNotificationEmailSentAt");
   }
   const payment = { ...updatedItem };
   const refKey = {
@@ -214,6 +211,14 @@ export function findPaymentByFingerprint(fingerprint) {
     return tb - ta;
   });
   return { ...matches[0] };
+}
+
+export function fingerprintHasApprovedPayment(fingerprint) {
+  const ref = String(fingerprint || "").trim();
+  if (!ref) return false;
+  return readAll().some(
+    (x) => String(x.fingerprint || "") === ref && normalizePaymentStatus(x.paymentStatus) === "approved"
+  );
 }
 
 /**
@@ -390,22 +395,6 @@ export function listPayments(filters = {}) {
   } = filters;
 
   let items = readAll();
-
-  // TEMP: diagnóstico store en Render — quitar tras verificar conteo en producción.
-  {
-    const createdDates = items
-      .map((x) => x.createdAt)
-      .filter(Boolean)
-      .map((d) => new Date(d))
-      .filter((d) => !Number.isNaN(d.getTime()));
-    createdDates.sort((a, b) => a - b);
-    // eslint-disable-next-line no-console
-    console.log("[payment-store-diag] readAll snapshot", {
-      total: items.length,
-      oldestCreatedAt: createdDates[0]?.toISOString() ?? null,
-      newestCreatedAt: createdDates[createdDates.length - 1]?.toISOString() ?? null
-    });
-  }
 
   if (!includeMock) {
     items = items.filter((x) => !isMockPaymentRecord(x));

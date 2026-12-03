@@ -156,7 +156,7 @@ function getBookingDetailsText(payment) {
   return formatOrderPayloadFallback(op);
 }
 
-function buildEmailBodies(payment, attempt) {
+export function buildEmailBodies(payment, attempt) {
   const experience = payment?.experience || "—";
   const people = payment?.people != null ? String(payment.people) : "—";
   const amount = payment?.amount != null ? String(payment.amount) : "—";
@@ -260,9 +260,7 @@ export async function sendPaymentApprovedNotification(payment, attempt = null) {
 
     // eslint-disable-next-line no-console
     console.log("[payment-email] sent", {
-      experience: payment?.experience,
-      sessionId: payment?.sessionId,
-      fingerprint: payment?.fingerprint
+      experience: payment?.experience
     });
     return { sent: true };
   } catch (err) {

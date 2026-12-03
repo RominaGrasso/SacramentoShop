@@ -39,9 +39,11 @@
 <p class="payment-result__body" data-translate="payment_failed_body">
         No charge was confirmed. You can try again from your booking link or message us if you need help.
       </p>
+<p class="payment-result__body" hidden="" id="paymentRetryNotice" aria-live="polite"></p>
 <div class="payment-result__actions">
 <button class="payment-result__btn" data-translate="payment_failed_retry_btn" id="paymentRetryBtn" type="button">Try again</button>
 <a class="payment-result__btn secondary" data-translate="payment_failed_home_btn" href="index.html">Back to experiences</a>
+<a class="payment-result__btn secondary" data-translate="payment_success_wa_btn" href="#" id="paymentWaBtn" rel="noopener noreferrer">Contact us on WhatsApp</a>
 </div>
 </div>
 </main>
@@ -53,6 +55,6 @@
 <script src="index.js?v=20260528ordersfix"></script>
 <script data-sacramento-footer src="site-footer.js?v=20260921footerlinkedin"></script>
 <script src="payments-api-config.js?v=20260522perf"></script>
-<script src="payment-pages.js?v=20260617pendingretry"></script>
+<script src="payment-pages.js?v=20261203timeout15"></script>
 </body>
 </html>

@@ -1,0 +1,17 @@
+{
+  "name": "sacramentoshop-payment-security-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Isolated Playwright suite for feature/payment-security-hardening. Not used in production.",
+  "scripts": {
+    "test": "playwright test",
+    "test:install": "playwright install chromium"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.49.1"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

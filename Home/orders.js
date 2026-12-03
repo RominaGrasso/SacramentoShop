@@ -47,36 +47,44 @@ function sacramentoIsLocalDevHost() {
 }
 
 function sacramentoBuildResolveEndpointCandidates(endpointRaw) {
+  let candidates = [];
   if (typeof window !== "undefined" && window.SacramentoPaymentsApi?.buildResolveEndpointCandidates) {
-    return window.SacramentoPaymentsApi.buildResolveEndpointCandidates(endpointRaw);
-  }
-  const endpoint = String(endpointRaw || "/api/payments/resolve").trim();
-  const isAbsolute = /^https?:\/\//i.test(endpoint);
-  const candidates = [];
-  const local = sacramentoIsLocalDevHost();
-  const productionBase = "https://sacramento-payments-test.onrender.com";
-  const localBase = "http://localhost:8787";
-
-  if (isAbsolute) {
-    candidates.push(endpoint);
-  } else if (endpoint.startsWith("/")) {
-    if (local) {
-      candidates.push(`${localBase}${endpoint}`, `${productionBase}${endpoint}`);
-    } else {
-      candidates.push(`${productionBase}${endpoint}`);
-    }
-    if (typeof window !== "undefined" && window.location?.origin && window.location.protocol !== "file:") {
-      candidates.push(endpoint);
-    }
+    candidates = window.SacramentoPaymentsApi.buildResolveEndpointCandidates(endpointRaw) || [];
   } else {
-    const path = `/${endpoint.replace(/^\.?\//, "")}`;
-    if (local) candidates.push(`${localBase}${path}`, `${productionBase}${path}`);
-    candidates.push(endpoint);
-    if (!local) candidates.push(`${productionBase}${path}`);
+    const endpoint = String(endpointRaw || "/api/payments/resolve").trim();
+    const isAbsolute = /^https?:\/\//i.test(endpoint);
+    const local = sacramentoIsLocalDevHost();
+    const productionBase = "https://sacramento-payments-test.onrender.com";
+    const localBase = "http://localhost:8787";
+
+    if (isAbsolute) {
+      candidates.push(endpoint);
+    } else if (endpoint.startsWith("/")) {
+      if (local) {
+        const host = typeof window !== "undefined" ? window.location?.hostname || "" : "";
+        if (host === "127.0.0.1") candidates.push(`http://127.0.0.1:8787${endpoint}`);
+        candidates.push(`${localBase}${endpoint}`);
+      } else {
+        candidates.push(`${productionBase}${endpoint}`);
+      }
+      if (typeof window !== "undefined" && window.location?.origin && window.location.protocol !== "file:") {
+        candidates.push(endpoint);
+      }
+    } else {
+      const path = `/${endpoint.replace(/^\.?\//, "")}`;
+      if (local) {
+        candidates.push(`${localBase}${path}`);
+      } else {
+        candidates.push(endpoint, `${productionBase}${path}`);
+      }
+    }
+    if (typeof window !== "undefined" && window.location?.protocol === "file:") {
+      const path = endpoint.startsWith("/") ? endpoint : `/${endpoint.replace(/^\/+/, "")}`;
+      candidates.unshift(`${localBase}${path}`, `http://127.0.0.1:8787${path}`);
+    }
   }
-  if (typeof window !== "undefined" && window.location?.protocol === "file:") {
-    const path = endpoint.startsWith("/") ? endpoint : `/${endpoint.replace(/^\/+/, "")}`;
-    candidates.unshift(`${localBase}${path}`, `http://127.0.0.1:8787${path}`);
+  if (sacramentoIsLocalDevHost()) {
+    candidates = candidates.filter((url) => !/onrender\.com/i.test(String(url || "")));
   }
   return [...new Set(candidates.filter(Boolean))];
 }
@@ -287,16 +295,34 @@ function sacramentoIsMobileWhatsAppClient() {
 }
 
 const SACRAMENTO_RESERVE_LOADING_SECONDARY_MS = 5000;
-const RESOLVE_FETCH_TIMEOUT_MS = 4000;
-const RESOLVE_MAX_ATTEMPTS = 2;
-const RESOLVE_RETRY_DELAY_MS = 400;
-const RESOLVE_FLOW_TIMEOUT_MS = 12000;
+/** Backend ExpressCheckout wait is 12s; 3s margin so the client can receive 504 instead of aborting first. */
+const RESOLVE_FETCH_TIMEOUT_MS = 15000;
+/** Fetch 15s plus device-fingerprint / overlay slack. Must stay above RESOLVE_FETCH_TIMEOUT_MS. */
+const RESOLVE_FLOW_TIMEOUT_MS = 20000;
 
 let sacramentoReserveLoadingPaymentLinkMode = false;
 let sacramentoPaymentRetryInProgress = false;
+let sacramentoActiveResolvePromise = null;
 
-function isRetryableResolveHttpStatus(status) {
-  return status === 502 || status === 503 || status === 504;
+function sacramentoIsAmbiguousResolveOutcome(outcome) {
+  return (
+    outcome === "ambiguous" ||
+    outcome === "timeout" ||
+    outcome === "network" ||
+    outcome === "global_timeout" ||
+    outcome === "rate_limited"
+  );
+}
+
+function sacramentoIsPaymentsBackendUrl(url) {
+  const value = String(url || "");
+  if (/sacramento-payments-test\.onrender\.com/i.test(value)) return true;
+  if (/localhost:8787|127\.0\.0\.1:8787|127\.0\.0\.1:18787/i.test(value)) return true;
+  if (typeof window !== "undefined" && window.SACRAMENTO_PAYMENTS_API_BASE) {
+    const base = String(window.SACRAMENTO_PAYMENTS_API_BASE).replace(/\/+$/, "");
+    if (base && value.startsWith(base)) return true;
+  }
+  return false;
 }
 
 function resolveFetchAbortSignal(timeoutMs) {
@@ -353,7 +379,8 @@ function sacramentoOfferPaymentRetryAfterFailure({
     uniqueCandidates,
     whatsappPhone: whatsappPhone || SACRAMENTO_DEFAULT_WHATSAPP_NUMBER,
     whatsappMessage: String(whatsappMessage || ""),
-    lastPaymentUrl: ""
+    lastPaymentUrl: "",
+    failureReason: reason || "exhausted"
   });
   if (pendingTab && !pendingTab.closed) {
     sacramentoPaintPendingTabPaymentRetryOffer(pendingTab);
@@ -535,7 +562,21 @@ function sacramentoPaintPendingTabPaymentPreparing(pendingTab) {
   );
 }
 
-function sacramentoGetPaymentRetryOfferCopy() {
+function sacramentoGetPaymentRetryOfferCopy(reason) {
+  const ctx = sacramentoGetPaymentRetryContext();
+  const kind = reason || ctx?.failureReason || "exhausted";
+  if (sacramentoIsAmbiguousResolveOutcome(kind)) {
+    return {
+      title: sacramentoReserveLoadingText("payment_retry_ambiguous", "We could not confirm the result of that request."),
+      body: sacramentoReserveLoadingText(
+        "payment_retry_ambiguous",
+        "We could not confirm the result of that request. Please do not start another payment yet. If you need help, contact us on WhatsApp."
+      ),
+      retryLabel: sacramentoReserveLoadingText("reserve_payment_retry_btn", "Retry"),
+      waLabel: sacramentoReserveLoadingText("reserve_payment_whatsapp_btn", "Contact us on WhatsApp"),
+      hideRetry: true
+    };
+  }
   return {
     title: sacramentoReserveLoadingText(
       "reserve_payment_link_delayed",
@@ -546,13 +587,14 @@ function sacramentoGetPaymentRetryOfferCopy() {
       "This is usually resolved in a few seconds."
     ),
     retryLabel: sacramentoReserveLoadingText("reserve_payment_retry_btn", "Retry"),
-    waLabel: sacramentoReserveLoadingText("reserve_payment_whatsapp_btn", "Contact us on WhatsApp")
+    waLabel: sacramentoReserveLoadingText("reserve_payment_whatsapp_btn", "Contact us on WhatsApp"),
+    hideRetry: false
   };
 }
 
 function sacramentoPaintPendingTabPaymentRetryOffer(pendingTab) {
   if (!pendingTab || pendingTab.closed) return;
-  const { title, body, retryLabel, waLabel } = sacramentoGetPaymentRetryOfferCopy();
+  const { title, body, retryLabel, waLabel, hideRetry } = sacramentoGetPaymentRetryOfferCopy();
   const safeTitle = sacramentoEscapeHtml(title);
   const safeBody = sacramentoEscapeHtml(body);
   const safeRetry = sacramentoEscapeHtml(retryLabel);
@@ -578,8 +620,12 @@ function sacramentoPaintPendingTabPaymentRetryOffer(pendingTab) {
     const retryBtn = pendingTab.document.getElementById("sacPaymentRetryBtn");
     const waBtn = pendingTab.document.getElementById("sacPaymentWaBtn");
     if (retryBtn) {
+      if (hideRetry) {
+        retryBtn.hidden = true;
+        retryBtn.disabled = true;
+      }
       retryBtn.addEventListener("click", () => {
-        if (retryBtn.disabled) return;
+        if (retryBtn.disabled || retryBtn.hidden) return;
         retryBtn.disabled = true;
         retryBtn.setAttribute("aria-busy", "true");
         try {
@@ -697,7 +743,7 @@ function sacramentoEnsureReserveLoadingOverlay() {
 
 function sacramentoRefreshOverlayPaymentRetryCopy() {
   const overlay = sacramentoEnsureReserveLoadingOverlay();
-  const { title, body, retryLabel, waLabel } = sacramentoGetPaymentRetryOfferCopy();
+  const { title, body, retryLabel, waLabel, hideRetry } = sacramentoGetPaymentRetryOfferCopy();
   const titleEl = overlay.querySelector(".sacramento-reserve-loading__retry-title");
   const bodyEl = overlay.querySelector(".sacramento-reserve-loading__retry-body");
   const retryBtn = overlay.querySelector("#sacPaymentOverlayRetryBtn");
@@ -706,7 +752,10 @@ function sacramentoRefreshOverlayPaymentRetryCopy() {
   if (bodyEl) bodyEl.textContent = body;
   if (retryBtn) {
     retryBtn.textContent = retryLabel;
-    if (!sacramentoPaymentRetryInProgress) {
+    retryBtn.hidden = Boolean(hideRetry);
+    if (hideRetry) {
+      retryBtn.disabled = true;
+    } else if (!sacramentoPaymentRetryInProgress) {
       retryBtn.disabled = false;
       retryBtn.setAttribute("aria-busy", "false");
     }
@@ -991,92 +1040,97 @@ function withWhatsAppInOrderPayload(orderPayload, whatsappMessage) {
 }
 
 async function executeResolvePaymentAttempts(uniqueCandidates, bodyPayload) {
-  const emptyResult = { paymentUrl: "", alreadyApproved: false, fingerprint: "" };
+  const emptyResult = { paymentUrl: "", alreadyApproved: false, fingerprint: "", outcome: "failed", code: "" };
   const isMockPaymentUrl = (url) => {
     const value = String(url || "");
     return value.includes("sessionId=mock_") || /\/mock_[a-z0-9]+/i.test(value);
   };
 
   for (const endpoint of uniqueCandidates) {
-    for (let attempt = 1; attempt <= RESOLVE_MAX_ATTEMPTS; attempt += 1) {
-      let failureKind = "unknown";
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(bodyPayload),
+        signal: resolveFetchAbortSignal(RESOLVE_FETCH_TIMEOUT_MS)
+      });
+      let data = null;
       try {
-        const response = await fetch(endpoint, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json"
-          },
-          body: JSON.stringify(bodyPayload),
-          signal: resolveFetchAbortSignal(RESOLVE_FETCH_TIMEOUT_MS)
-        });
-        if (!response.ok) {
-          failureKind = isRetryableResolveHttpStatus(response.status) ? "http_retryable" : "http_non_retryable";
-          // eslint-disable-next-line no-console
-          console.warn("[payments-resolve] HTTP error", {
-            endpoint,
-            attempt,
-            status: response.status,
-            retryable: failureKind === "http_retryable"
-          });
-          if (failureKind === "http_retryable" && attempt < RESOLVE_MAX_ATTEMPTS) {
-            await delayMs(RESOLVE_RETRY_DELAY_MS);
-            continue;
-          }
-          break;
-        }
-        const data = await response.json();
-        if (data.alreadyApproved === true) {
-          // eslint-disable-next-line no-console
-          console.log("[payments-resolve] order already approved", {
-            endpoint,
-            attempt,
-            fingerprint: data.fingerprint || null
-          });
-          return {
-            paymentUrl: "",
-            alreadyApproved: true,
-            fingerprint: String(data.fingerprint || ""),
-            paymentStatus: String(data.paymentStatus || "approved")
-          };
-        }
-        const url = data.paymentUrl || data.url || "";
-        if (!url) {
-          failureKind = "missing_payment_url";
-          // eslint-disable-next-line no-console
-          console.warn("[payments-resolve] missing paymentUrl in response", { endpoint, attempt });
-          break;
-        }
-        if (isMockPaymentUrl(url)) {
-          failureKind = "mock_payment_url";
-          // eslint-disable-next-line no-console
-          console.warn("[payments-resolve] mock paymentUrl rejected", { endpoint, attempt });
-          break;
-        }
-        // eslint-disable-next-line no-console
-        console.log("[payments-resolve] success", {
-          endpoint,
-          attempt,
-          forceNewAttempt: bodyPayload?.forceNewAttempt === true
-        });
-        return { paymentUrl: url, alreadyApproved: false, fingerprint: String(data.fingerprint || "") };
-      } catch (err) {
-        const isTimeout =
-          err instanceof Error &&
-          (err.name === "TimeoutError" || err.name === "AbortError" || /timeout/i.test(err.message));
-        failureKind = isTimeout ? "timeout" : "network";
-        // eslint-disable-next-line no-console
-        console.warn("[payments-resolve] fetch failed", {
-          endpoint,
-          attempt,
-          kind: failureKind,
-          message: err instanceof Error ? err.message : String(err)
-        });
-        if (attempt < RESOLVE_MAX_ATTEMPTS) {
-          await delayMs(RESOLVE_RETRY_DELAY_MS);
+        data = await response.json();
+      } catch {
+        data = null;
+      }
+      if (response.status === 429) {
+        return { ...emptyResult, outcome: "rate_limited", code: "RATE_LIMITED" };
+      }
+      if (response.status === 504 || data?.code === "CHECKOUT_AMBIGUOUS") {
+        return { ...emptyResult, outcome: "ambiguous", code: data?.code || "CHECKOUT_AMBIGUOUS" };
+      }
+      if (response.status === 502 || response.status === 503) {
+        return { ...emptyResult, outcome: "ambiguous", code: data?.code || "CHECKOUT_UNAVAILABLE" };
+      }
+      if (data?.alreadyApproved === true) {
+        return {
+          paymentUrl: "",
+          alreadyApproved: true,
+          fingerprint: String(data.fingerprint || ""),
+          paymentStatus: String(data.paymentStatus || "approved"),
+          outcome: "already_approved",
+          code: ""
+        };
+      }
+      if (!response.ok) {
+        if (!sacramentoIsPaymentsBackendUrl(endpoint) && (response.status === 404 || response.status === 405)) {
           continue;
         }
+        if (data?.code === "CHECKOUT_REJECTED" || response.status === 400) {
+          return { ...emptyResult, outcome: "rejected", code: data?.code || "CHECKOUT_REJECTED" };
+        }
+        return { ...emptyResult, outcome: "rejected", code: data?.code || `HTTP_${response.status}` };
       }
-      if (failureKind === "http_non_retryable") break;
+      const url = data?.paymentUrl || data?.url || "";
+      if (!url) {
+        if (sacramentoIsPaymentsBackendUrl(endpoint)) {
+          return { ...emptyResult, outcome: "ambiguous", code: "MISSING_PAYMENT_URL" };
+        }
+        continue;
+      }
+      if (isMockPaymentUrl(url)) {
+        // eslint-disable-next-line no-console
+        console.warn("[payments-resolve] mock paymentUrl rejected; not falling back to another host", {
+          endpoint
+        });
+        return { ...emptyResult, outcome: "rejected", code: "MOCK_PAYMENT_URL" };
+      }
+      // eslint-disable-next-line no-console
+      console.log("[payments-resolve] success", {
+        endpoint,
+        forceNewAttempt: bodyPayload?.forceNewAttempt === true
+      });
+      return {
+        paymentUrl: url,
+        alreadyApproved: false,
+        fingerprint: String(data.fingerprint || ""),
+        outcome: "ok",
+        code: ""
+      };
+    } catch (err) {
+      const isTimeout =
+        err instanceof Error &&
+        (err.name === "TimeoutError" || err.name === "AbortError" || /timeout/i.test(err.message));
+      // eslint-disable-next-line no-console
+      console.warn("[payments-resolve] fetch failed", {
+        endpoint,
+        kind: isTimeout ? "timeout" : "network",
+        message: err instanceof Error ? err.message : String(err)
+      });
+      return {
+        ...emptyResult,
+        outcome: isTimeout ? "timeout" : "network",
+        code: isTimeout ? "TIMEOUT" : "NETWORK"
+      };
     }
   }
   return emptyResult;
@@ -1116,6 +1170,7 @@ async function buildResolveBodyPayload(dynamicPayment, payload, uniqueCandidates
 
 async function resolveDynamicPaymentLink(dynamicPayment, payload, options = {}) {
   if (!dynamicPayment || !dynamicPayment.enabled) return "";
+  if (sacramentoActiveResolvePromise) return sacramentoActiveResolvePromise;
   const endpointRaw = dynamicPayment.endpoint || DEFAULT_DYNAMIC_PAYMENT_ENDPOINT;
   const uniqueCandidates = sacramentoBuildResolveEndpointCandidates(endpointRaw);
   const pendingTab =
@@ -1129,6 +1184,7 @@ async function resolveDynamicPaymentLink(dynamicPayment, payload, options = {}) 
   if (pendingTab) sacramentoPaintPendingTabPaymentPreparing(pendingTab);
 
   let bodyPayload = null;
+  sacramentoActiveResolvePromise = (async () => {
   try {
     const resolveResult = await withResolveFlowTimeout(async () => {
       bodyPayload = await buildResolveBodyPayload(
@@ -1138,7 +1194,13 @@ async function resolveDynamicPaymentLink(dynamicPayment, payload, options = {}) 
         options?.preparedBodyPayload
       );
       const paymentUrl = await executeResolvePaymentAttempts(uniqueCandidates, bodyPayload);
-      return { bodyPayload, paymentUrl: paymentUrl.paymentUrl, alreadyApproved: paymentUrl.alreadyApproved };
+      return {
+        bodyPayload,
+        paymentUrl: paymentUrl.paymentUrl,
+        alreadyApproved: paymentUrl.alreadyApproved,
+        outcome: paymentUrl.outcome,
+        code: paymentUrl.code
+      };
     });
 
     if (resolveResult.alreadyApproved) {
@@ -1151,10 +1213,12 @@ async function resolveDynamicPaymentLink(dynamicPayment, payload, options = {}) 
       return resolveResult.paymentUrl;
     }
 
+    const failureReason = resolveResult.outcome || "exhausted";
     // eslint-disable-next-line no-console
-    console.error("[payments-resolve] exhausted attempts without paymentUrl", {
+    console.error("[payments-resolve] no paymentUrl", {
       candidates: uniqueCandidates,
-      attempts: RESOLVE_MAX_ATTEMPTS
+      outcome: failureReason,
+      code: resolveResult.code || null
     });
 
     const whatsappMessage =
@@ -1166,13 +1230,14 @@ async function resolveDynamicPaymentLink(dynamicPayment, payload, options = {}) 
       uniqueCandidates,
       whatsappPhone,
       whatsappMessage,
-      reason: "exhausted"
+      reason: failureReason
     });
     return "";
   } catch (err) {
+    const failureReason = sacramentoResolveFailureReason(err);
     // eslint-disable-next-line no-console
     console.error("[payments-resolve] resolve flow failed", {
-      reason: sacramentoResolveFailureReason(err),
+      reason: failureReason,
       message: err instanceof Error ? err.message : String(err)
     });
     const whatsappMessage = whatsappMessageFallback || bodyPayload?.orderPayload?.whatsappMessage || "";
@@ -1183,11 +1248,17 @@ async function resolveDynamicPaymentLink(dynamicPayment, payload, options = {}) 
       uniqueCandidates,
       whatsappPhone,
       whatsappMessage,
-      reason: sacramentoResolveFailureReason(err)
+      reason: failureReason === "global_timeout" ? "global_timeout" : failureReason
     });
     return "";
   } finally {
     sacramentoSetReserveLoadingPaymentLinkMode(false);
+  }
+  })();
+  try {
+    return await sacramentoActiveResolvePromise;
+  } finally {
+    sacramentoActiveResolvePromise = null;
   }
 }
 
@@ -1203,6 +1274,7 @@ async function sacramentoRetryPaymentLinkFromPendingTab() {
   if (sacramentoPaymentRetryInProgress) return;
   const ctx = sacramentoGetPaymentRetryContext();
   if (!ctx?.dynamicPayment || !ctx?.bodyPayload) return;
+  if (sacramentoIsAmbiguousResolveOutcome(ctx.failureReason)) return;
 
   sacramentoPaymentRetryInProgress = true;
   sacramentoSetOverlayRetryButtonsBusy(true);
@@ -1240,13 +1312,18 @@ async function sacramentoRetryPaymentLinkFromPendingTab() {
         return;
       }
       paymentUrl = resolveResult.paymentUrl || "";
+      if (!paymentUrl && resolveResult.outcome) {
+        ctx.failureReason = resolveResult.outcome;
+      }
     } catch (err) {
+      const failureReason = sacramentoResolveFailureReason(err);
       // eslint-disable-next-line no-console
       console.error("[payments-resolve] manual retry failed", {
-        reason: sacramentoResolveFailureReason(err),
+        reason: failureReason,
         message: err instanceof Error ? err.message : String(err)
       });
       paymentUrl = "";
+      ctx.failureReason = failureReason === "global_timeout" ? "global_timeout" : "ambiguous";
     }
 
     if (paymentUrl) {

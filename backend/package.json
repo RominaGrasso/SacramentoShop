@@ -6,7 +6,10 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check:mock-filter": "node scripts/verify-mock-filter.mjs"
+    "check:mock-filter": "node scripts/verify-mock-filter.mjs",
+    "test:webhook-guard": "node scripts/test-webhook-generic-guard.mjs",
+    "test:payment-privacy": "node scripts/test-public-payment-privacy.mjs",
+    "test:security": "npm run test:webhook-guard && npm run test:payment-privacy"
   },
   "dependencies": {
     "cors": "^2.8.5",
