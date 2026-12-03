@@ -37,9 +37,10 @@ function loadTranslations() {
     throw new Error("Could not extract translations from Home/index.js");
   }
   const paquetes = fs.readFileSync(path.join(ROOT, "Home/paquetes-i18n.js"), "utf8");
+  const stage2 = fs.readFileSync(path.join(ROOT, "Home/i18n-stage2-seo.js"), "utf8");
   const sandbox = { window: {}, console };
   vm.runInNewContext(
-    `${paquetes}\n${indexSrc.slice(start, end)}\nwindow.__translations = translations;`,
+    `${paquetes}\n${stage2}\n${indexSrc.slice(start, end)}\nwindow.__translations = translations;`,
     sandbox
   );
   const translations = sandbox.window.__translations;
@@ -47,6 +48,16 @@ function loadTranslations() {
   if (pack) {
     for (const lang of LANGS) {
       Object.assign(translations[lang], pack[lang] || {});
+    }
+  }
+  const extra = sandbox.window.__SACRAMENTO_STAGE2_SEO_I18N__;
+  if (extra) {
+    for (const lang of LANGS) {
+      for (const [key, value] of Object.entries(extra[lang] || {})) {
+        if (!String(translations[lang][key] || "").trim()) {
+          translations[lang][key] = value;
+        }
+      }
     }
   }
   return translations;
@@ -208,6 +219,11 @@ function rewriteUrls($, lang, from, localizedPages) {
     const tag = '<script src="/Home/i18n-catalog.js?v=20261203b4"></script>';
     if (langInit.length) langInit.before(tag);
     else $("body").append(tag);
+  }
+  if (!$('script[src*="i18n-stage2-seo.js"]').length) {
+    const indexJs = $('script[src*="index.js"]').first();
+    const tag = '<script src="/Home/i18n-stage2-seo.js?v=20261203s2"></script>';
+    if (indexJs.length) indexJs.before(tag);
   }
   if (!$('script[src*="whatsapp-float-ui.js"]').length) {
     $("body").append('<script src="/Home/whatsapp-float-ui.js?v=20260720wa1"></script>');

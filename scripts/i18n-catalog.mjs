@@ -45,7 +45,42 @@ export const pages = [
   experience("kayak"),
   experience("mate"),
   experience("bike"),
-  experience("walkingtour")
+  experience("walkingtour"),
+  ...[
+    "asado-boat",
+    "asado-experience-montevideo",
+    "barbot",
+    "barbot-brewpub",
+    "bodega-boutique",
+    "bruma",
+    "candombe",
+    "chivito",
+    "colonia-wellness",
+    "experiencia-bodega",
+    "food1",
+    "fullday-colonia",
+    "fullday-punta",
+    "golden-mile",
+    "golfcart",
+    "historic-lasliebres",
+    "lasliebres",
+    "lasliebres-dining",
+    "legado",
+    "montevideo-ciudad-vieja",
+    "montevideo-city-tour",
+    "night-walkingtour",
+    "plaza1",
+    "private-walkingtour",
+    "quinton",
+    "romantic",
+    "s34-gin",
+    "sio",
+    "sunset-boat",
+    "traslado-plaza-letras",
+    "vinos",
+    "walking-asado",
+    "walking-charco"
+  ].map(experience)
 ];
 
 /** Held back from localization until a content/commercial decision. */
@@ -56,35 +91,16 @@ export const deferredPages = [
     title: "Bar Hopping Experience",
     onHome: false,
     sitemap: true
-  },
-  {
-    id: "coffee1",
-    file: "Actividades/coffee1.html",
-    title: "Coffee Experience | Sacramento Adventures",
-    onHome: false,
-    sitemap: true
-  },
-  {
-    id: "corporate-boat",
-    file: "Actividades/corporate-boat.html",
-    title: "Corporate Sunset Boat Experience",
-    onHome: false,
-    sitemap: true
-  },
-  {
-    id: "toros-night",
-    file: "Actividades/toros-night.html",
-    title: "(missing <title>)",
-    onHome: false,
-    sitemap: true
-  },
-  {
-    id: "romantic",
-    file: "Actividades/romantic.html",
-    title: "Romantic Dinner Premium | Sacramento Experiences",
-    onHome: true,
-    sitemap: true
   }
+];
+
+/** Retired commercially. Not prerendered, not in sitemap. Netlify 410. */
+export const withdrawnExperiences = [
+  { id: "la-josefina" },
+  { id: "coffee1" },
+  { id: "corporate-boat" },
+  { id: "toros-night" },
+  { id: "sio-night" }
 ];
 
 export const legacySitemap = [
@@ -95,50 +111,12 @@ export const legacySitemap = [
   "/paquetes/index.html",
   "/Actividades/aboutus.html",
   "/Actividades/aftertour.html",
-  "/Actividades/asado-boat.html",
-  "/Actividades/asado-experience-montevideo.html",
   "/Actividades/bar.html",
-  "/Actividades/barbot-brewpub.html",
-  "/Actividades/barbot.html",
-  "/Actividades/bodega-boutique.html",
-  "/Actividades/bruma.html",
-  "/Actividades/candombe.html",
-  "/Actividades/chivito.html",
-  "/Actividades/coffee1.html",
-  "/Actividades/colonia-wellness.html",
-  "/Actividades/corporate-boat.html",
   "/Actividades/day.html",
-  "/Actividades/experiencia-bodega.html",
-  "/Actividades/food1.html",
-  "/Actividades/fullday-colonia.html",
-  "/Actividades/fullday-punta.html",
-  "/Actividades/golden-mile.html",
-  "/Actividades/golfcart.html",
-  "/Actividades/historic-lasliebres.html",
   "/Actividades/hotel-royal.html",
   "/Actividades/hotel-sheraton.html",
-  "/Actividades/la-josefina.html",
-  "/Actividades/lasliebres-dining.html",
-  "/Actividades/lasliebres.html",
-  "/Actividades/legado.html",
   "/Actividades/mision-night.html",
-  "/Actividades/montevideo-city-tour.html",
-  "/Actividades/montevideo-ciudad-vieja.html",
-  "/Actividades/night-walkingtour.html",
-  "/Actividades/night.html",
-  "/Actividades/plaza1.html",
-  "/Actividades/private-walkingtour.html",
-  "/Actividades/quinton.html",
-  "/Actividades/romantic.html",
-  "/Actividades/s34-gin.html",
-  "/Actividades/sio-night.html",
-  "/Actividades/sio.html",
-  "/Actividades/sunset-boat.html",
-  "/Actividades/toros-night.html",
-  "/Actividades/traslado-plaza-letras.html",
-  "/Actividades/vinos.html",
-  "/Actividades/walking-asado.html",
-  "/Actividades/walking-charco.html"
+  "/Actividades/night.html"
 ];
 
 function pathnameKey(pathname) {
@@ -217,8 +195,33 @@ export function sitemapLocs() {
   return locs;
 }
 
+export function withdrawnPathnames() {
+  const paths = new Set();
+  for (const { id } of withdrawnExperiences) {
+    const ids = [...new Set([id, id.toLowerCase(), id.toUpperCase()])];
+    for (const slug of ids) {
+      for (const folder of ["Actividades", "actividades"]) {
+        paths.add(`/${folder}/${slug}.html`);
+        paths.add(`/${folder}/${slug}`);
+        paths.add(`/${folder}/${slug}/`);
+      }
+      for (const lang of LANGS) {
+        for (const folder of ["actividades", "Actividades"]) {
+          paths.add(`/${lang}/${folder}/${slug}/`);
+          paths.add(`/${lang}/${folder}/${slug}`);
+          paths.add(`/${lang}/${folder}/${slug}.html`);
+        }
+      }
+    }
+  }
+  return [...paths];
+}
+
 export function redirectRules() {
   const rules = [];
+  for (const from of withdrawnPathnames()) {
+    rules.push({ from, to: "/gone.html", status: 410, force: true });
+  }
   for (const page of prerenderPages()) {
     const dest = localizedPath(page, "en");
     for (const alias of page.aliases || []) {

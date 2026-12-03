@@ -137,6 +137,19 @@ async function mockPaymentsHealth(target) {
   await target.route(PAYMENTS_HEALTH, fulfillEmpty);
 }
 
+const WITHDRAWN_EXPERIENCE_SLUGS = [
+  "la-josefina",
+  "coffee1",
+  "corporate-boat",
+  "toros-night",
+  "sio-night"
+];
+
+function isWithdrawnPathname(pathname) {
+  const p = String(pathname || "").replace(/\/+$/, "").toLowerCase();
+  return WITHDRAWN_EXPERIENCE_SLUGS.some((id) => p.includes(`/actividades/${id}`));
+}
+
 async function attachAutomationRoutes(target) {
   await blockTracking(target);
   await blockNetlifyPreviewChrome(target);
@@ -148,6 +161,22 @@ async function attachAutomationRoutes(target) {
       body: "whatsapp-blocked-in-tests"
     });
   });
+  await target.route(
+    (url) => {
+      try {
+        return isWithdrawnPathname(new URL(url).pathname);
+      } catch {
+        return false;
+      }
+    },
+    async (route) => {
+      await route.fulfill({
+        status: 410,
+        headers: { "content-type": "text/html; charset=utf-8" },
+        body: "<!DOCTYPE html><html><body><h1>This experience is no longer available</h1></body></html>"
+      });
+    }
+  );
 }
 
 function patchNavigationToDomContentLoaded(page) {
@@ -440,21 +469,56 @@ async function expectActivityViewLang(page, lang, titleKey, titleText) {
  * If a click still targets /home or legacy cabal, the browser lands on /en/
  * and language-preserving tests fail — reproducing the DP defect locally.
  */
+const LOCALIZED_EXPERIENCE_SLUGS = [
+  "cabal",
+  "kayak",
+  "mate",
+  "bike",
+  "walkingtour",
+  "asado-boat",
+  "asado-experience-montevideo",
+  "barbot",
+  "barbot-brewpub",
+  "bodega-boutique",
+  "bruma",
+  "candombe",
+  "chivito",
+  "colonia-wellness",
+  "experiencia-bodega",
+  "food1",
+  "fullday-colonia",
+  "fullday-punta",
+  "golden-mile",
+  "golfcart",
+  "historic-lasliebres",
+  "lasliebres",
+  "lasliebres-dining",
+  "legado",
+  "montevideo-ciudad-vieja",
+  "montevideo-city-tour",
+  "night-walkingtour",
+  "plaza1",
+  "private-walkingtour",
+  "quinton",
+  "romantic",
+  "s34-gin",
+  "sio",
+  "sunset-boat",
+  "traslado-plaza-letras",
+  "vinos",
+  "walking-asado",
+  "walking-charco"
+];
+
 const NETLIFY_I18N_ALIASES = {
   "/home": "/en/",
   "/home/index": "/en/",
-  "/home/index.html": "/en/",
-  "/actividades/cabal": "/en/actividades/cabal/",
-  "/actividades/cabal.html": "/en/actividades/cabal/",
-  "/actividades/kayak": "/en/actividades/kayak/",
-  "/actividades/kayak.html": "/en/actividades/kayak/",
-  "/actividades/mate": "/en/actividades/mate/",
-  "/actividades/mate.html": "/en/actividades/mate/",
-  "/actividades/bike": "/en/actividades/bike/",
-  "/actividades/bike.html": "/en/actividades/bike/",
-  "/actividades/walkingtour": "/en/actividades/walkingtour/",
-  "/actividades/walkingtour.html": "/en/actividades/walkingtour/"
+  "/home/index.html": "/en/"
 };
+for (const slug of LOCALIZED_EXPERIENCE_SLUGS) {
+  NETLIFY_I18N_ALIASES[`/actividades/${slug}`] = `/en/actividades/${slug}/`;
+  NETLIFY_I18N_ALIASES[`/actividades/${slug}.html`] = `/en/actividades/${slug}/`;
+}
 
 async function openExperience(page, slug, lang = "en") {
   await page.goto(`/${lang}/actividades/${slug}/`);
@@ -532,6 +596,9 @@ module.exports = {
   capturedWhatsApp,
   openHome,
   openCabal,
+  LOCALIZED_EXPERIENCE_SLUGS,
+  WITHDRAWN_EXPERIENCE_SLUGS,
+  isWithdrawnPathname,
   openExperience,
   openGateway,
   revealHomeCard,

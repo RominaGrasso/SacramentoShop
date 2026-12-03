@@ -38,6 +38,26 @@ test.describe("i18n PoC visual snapshots", () => {
         });
       });
 
+      test(`romantic EN on ${viewport.id}`, async ({ page }) => {
+        await seedChosenLanguage(page, "en");
+        await page.goto("/en/actividades/romantic/");
+        await expect(page.locator("h1").first()).toBeVisible();
+        await page.screenshot({
+          path: savePath(`romantic-en-${viewport.id}.png`),
+          fullPage: true
+        });
+      });
+
+      test(`barbot PT on ${viewport.id}`, async ({ page }) => {
+        await seedChosenLanguage(page, "pt");
+        await page.goto("/pt/actividades/barbot/");
+        await expect(page.locator("h1").first()).toBeVisible();
+        await page.screenshot({
+          path: savePath(`barbot-pt-${viewport.id}.png`),
+          fullPage: true
+        });
+      });
+
       test(`cabalgata popup on ${viewport.id}`, async ({ page }) => {
         await seedChosenLanguage(page, "en");
         await openCabal(page, "en");

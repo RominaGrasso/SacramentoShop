@@ -35,20 +35,24 @@ function cookieSource() {
  * reload + footer remount). PT is not special-cased in product code; it is
  * the last locale in the matrix and collides with other Home parses.
  *
- * Fix: same 15s budget, 250ms clock steps (fewer IPC calls), wait for the
- * injected script tag, then the global. No skip, no timeout bump.
+ * Fix: wait for the script tag on Playwright's real clock (locator waits are
+ * not driven by page.clock), then pump `clock.runFor` so a deferred parse can
+ * finish. Do not raise the 15s budget. `runFor` (not `fastForward`) flushes
+ * the task queue that delivers script.onload under fake timers.
  */
 async function waitForCookieConsentScript(page) {
+  await page.locator("script[data-sacramento-cookie-consent]").waitFor({
+    state: "attached",
+    timeout: 15_000
+  });
   const deadline = Date.now() + 15_000;
   while (Date.now() < deadline) {
     const ready = await page.evaluate(
-      () =>
-        typeof window.sacramentoOpenCookiePreferences === "function" &&
-        Boolean(document.querySelector("script[data-sacramento-cookie-consent]"))
+      () => typeof window.sacramentoOpenCookiePreferences === "function"
     );
     if (ready) return;
     try {
-      await page.clock.fastForward(250);
+      await page.clock.runFor(100);
     } catch {
       await new Promise((resolve) => setTimeout(resolve, 50));
     }

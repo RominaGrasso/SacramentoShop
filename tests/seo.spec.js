@@ -43,6 +43,10 @@ test.describe("SEO technical", () => {
       expect(locs).toContain(`${ORIGIN}/pt/actividades/${slug}/`);
       expect(locs).not.toContain(`${ORIGIN}/Actividades/${slug}.html`);
     }
+    expect(locs).toHaveLength(131);
+    expect(locs).toContain(`${ORIGIN}/en/actividades/bodega-boutique/`);
+    expect(locs).toContain(`${ORIGIN}/es/actividades/sunset-boat/`);
+    expect(locs).toContain(`${ORIGIN}/pt/actividades/romantic/`);
     expect(locs).toContain(`${ORIGIN}/paquetes/index.html`);
     expect(locs).not.toContain(`${ORIGIN}/Home/admin.html`);
     expect(locs.some((u) => /payment/i.test(u))).toBe(false);
@@ -61,6 +65,8 @@ test.describe("SEO technical", () => {
       "/es/actividades/mate/",
       "/pt/actividades/bike/",
       "/en/actividades/walkingtour/",
+      "/en/actividades/bodega-boutique/",
+      "/pt/actividades/quinton/",
       "/Home/agencies.html",
       "/paquetes/index.html"
     ];
