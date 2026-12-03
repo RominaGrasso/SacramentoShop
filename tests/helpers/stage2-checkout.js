@@ -140,9 +140,12 @@ async function fillOpenPopup(page, slug) {
     await checkFirst(page, 'input[name="golfcartStartTime"]');
   }
   if (slug === "lasliebres-dining") {
-    await checkFirst(page, 'input[name="packageId"][value="lunch_vinedo"]');
-    const diningContinue = page.locator("[data-dining-continue]");
-    if (await diningContinue.count()) await diningContinue.click({ force: true });
+    const diningPopup = page.locator(".popup-overlay.active").first();
+    await diningPopup.locator("[data-dining-continue]").click();
+    const lunch = diningPopup.locator('input[name="packageId"][value="lunch_vinedo"]');
+    await expect(lunch).toBeVisible();
+    await expect(lunch).toBeEnabled();
+    await lunch.check();
   }
   if (slug === "walking-charco") {
     await checkFirst(page, 'input[name="walkingCharcoLang"]');
