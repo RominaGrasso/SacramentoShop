@@ -14,7 +14,6 @@ const {
   pixelInits,
   pixelPageViews,
   consentState,
-  dismissWelcomeIfPresent,
   choosePromptLanguage
 } = require("./helpers/site");
 
@@ -26,7 +25,7 @@ function expectGtagConfigured(log) {
 
 function expectPixelArmed(log) {
   expect(pixelInits(log).length).toBe(1);
-  expect(pixelPageViews(log).length).toBeGreaterThan(0);
+  expect(pixelPageViews(log).length).toBe(1);
 }
 
 function expectPixelQuiet(log) {
@@ -45,15 +44,29 @@ function metaHits(hits) {
   );
 }
 
-async function waitForNoGatewayTracking(page, hits) {
-  await page.evaluate(() => new Promise((resolve) => window.setTimeout(resolve, 400)));
-  expect(gtagConfigs(await readTrackingLog(page)).length).toBe(0);
-  expect(pixelInits(await readTrackingLog(page)).length).toBe(0);
-  expect(trackingHitsOnGateway(hits)).toEqual([]);
+function extraPageViewEvents(log) {
+  return log.filter((row) => {
+    if (row.source !== "dataLayer") return false;
+    const args = row.args || [];
+    const first = args[0];
+    const command =
+      row.command ||
+      (first && typeof first === "object" && "0" in first ? first[0] : first);
+    if (command !== "event") return false;
+    const name =
+      first && typeof first === "object" && "1" in first ? first[1] : args[1];
+    return name === "page_view";
+  });
+}
+
+async function waitForGatewayGtagWithoutPixel(page, hits) {
+  await expect.poll(async () => gtagConfigs(await readTrackingLog(page)).length).toBe(1);
+  expectPixelQuiet(await readTrackingLog(page));
+  expect(metaHits(hits)).toEqual([]);
 }
 
 test.describe("Gateway tracking skip", () => {
-  test("new user without a preference does not initialize GA4 or Meta Pixel on the gateway", async ({
+  test("new user without a preference initializes Consent Mode GA4 on the gateway, without Meta Pixel", async ({
     page
   }) => {
     const hits = attachTrackingRequestLog(page);
@@ -61,15 +74,18 @@ test.describe("Gateway tracking skip", () => {
     await page.goto("/");
     await expect(page.locator("#sacramentoLanguagePrompt")).toBeVisible();
     await expect(page).toHaveURL(isGatewayUrl);
-    await waitForNoGatewayTracking(page, hits);
+    await waitForGatewayGtagWithoutPixel(page, hits);
+    await expect
+      .poll(async () => consentState(await readTrackingLog(page)))
+      .toMatchObject({ analytics_storage: "denied", ad_storage: "denied" });
   });
 
-  test("new user who chooses a language is tracked only on the destination", async ({ page }) => {
+  test("new user who chooses a language is tracked on gateway then on the destination", async ({ page }) => {
     const hits = attachTrackingRequestLog(page);
     await installTrackingProbe(page);
     await page.goto(`/${CAMPAIGN_SEARCH}${CAMPAIGN_HASH}`);
     await expect(page.locator("#sacramentoLanguagePrompt")).toBeVisible();
-    await waitForNoGatewayTracking(page, hits);
+    await waitForGatewayGtagWithoutPixel(page, hits);
 
     await choosePromptLanguage(page, "en");
     expectCampaignAttribution(page.url());
@@ -77,7 +93,7 @@ test.describe("Gateway tracking skip", () => {
     const destinationLog = await readTrackingLog(page);
     expectGtagConfigured(destinationLog);
     expectPixelQuiet(destinationLog);
-    expect(trackingHitsOnGateway(hits)).toEqual([]);
+    expect(extraPageViewEvents(destinationLog)).toEqual([]);
     expect(trackingHitsOnLocale(hits, "en").length).toBeGreaterThan(0);
     expect(metaHits(hits)).toEqual([]);
   });
@@ -96,22 +112,23 @@ test.describe("Gateway tracking skip", () => {
 
       await expect.poll(async () => gtagConfigs(await readTrackingLog(page)).length).toBe(1);
       await expect.poll(async () => pixelInits(await readTrackingLog(page)).length).toBe(1);
-      await expect.poll(async () => pixelPageViews(await readTrackingLog(page)).length).toBeGreaterThan(0);
+      await expect.poll(async () => pixelPageViews(await readTrackingLog(page)).length).toBe(1);
       expect(trackingHitsOnGateway(hits)).toEqual([]);
       await expect.poll(() => trackingHitsOnLocale(hits, lang).length).toBeGreaterThan(0);
     });
   }
 
-  test("invalid stored language stays on the gateway without tracking", async ({ page }) => {
+  test("invalid stored language stays on the gateway and still initializes GA4", async ({ page }) => {
     const hits = attachTrackingRequestLog(page);
     await installTrackingProbe(page);
     await seedLanguagePreference(page, { lang: "fr", chosen: true, cookies: "accepted" });
     await page.goto("/");
     await expect(page).toHaveURL(isGatewayUrl);
-    await waitForNoGatewayTracking(page, hits);
+    await expect.poll(async () => gtagConfigs(await readTrackingLog(page)).length).toBe(1);
+    await expect.poll(async () => pixelInits(await readTrackingLog(page)).length).toBe(1);
   });
 
-  test("chosen flag without a stored language stays on the gateway without tracking", async ({
+  test("chosen flag without a stored language stays on the gateway and still initializes GA4", async ({
     page
   }) => {
     const hits = attachTrackingRequestLog(page);
@@ -119,10 +136,10 @@ test.describe("Gateway tracking skip", () => {
     await seedLanguagePreference(page, { lang: null, chosen: true, cookies: "accepted" });
     await page.goto("/");
     await expect(page).toHaveURL(isGatewayUrl);
-    await waitForNoGatewayTracking(page, hits);
+    await expect.poll(async () => gtagConfigs(await readTrackingLog(page)).length).toBe(1);
   });
 
-  test("new user who accepts cookies records consent granted and then loads Meta Pixel", async ({
+  test("new user who accepts cookies updates consent without a second page_view, then loads Meta Pixel once", async ({
     page
   }) => {
     test.setTimeout(45_000);
@@ -137,15 +154,16 @@ test.describe("Gateway tracking skip", () => {
     await expect(page.locator("#sacramentoWelcomeModal")).not.toHaveClass(/active/);
     expect(metaHits(hits)).toEqual([]);
     expectPixelQuiet(await readTrackingLog(page));
-    await page.waitForFunction(() => typeof window.sacramentoOpenCookiePreferences === "function");
-    await page.evaluate(() => window.sacramentoOpenCookiePreferences());
-    await expect(page.locator("#cookie-consent")).toBeVisible();
+    await page.locator("#cookie-consent").waitFor({ state: "visible", timeout: 15_000 });
+    expectGtagConfigured(await readTrackingLog(page));
     await page.locator("#cookie-consent .cookie-consent__btn--accept").click();
     await expect
       .poll(async () => consentState(await readTrackingLog(page)))
       .toMatchObject({ analytics_storage: "granted", ad_storage: "granted" });
     await expect.poll(async () => pixelInits(await readTrackingLog(page)).length).toBe(1);
-    expect(trackingHitsOnGateway(hits)).toEqual([]);
+    expectGtagConfigured(await readTrackingLog(page));
+    expect(extraPageViewEvents(await readTrackingLog(page))).toEqual([]);
+    expectPixelArmed(await readTrackingLog(page));
     expect(metaHits(hits).length).toBeGreaterThan(0);
   });
 
@@ -167,9 +185,9 @@ test.describe("Gateway tracking skip", () => {
     expect(metaHits(hits)).toEqual([]);
   });
 
-  test("gateway HTML has no GA4 or Meta Pixel snippets", async ({ request }) => {
+  test("gateway HTML loads tracking-consent.js without inline pixel snippets", async ({ request }) => {
     const html = await (await request.get("/")).text();
-    expect(html).not.toContain("G-72TT5VCG5S");
+    expect(html).toContain("tracking-consent.js");
     expect(html).not.toContain("980635468354179");
     expect(html).not.toContain("googletagmanager.com/gtag");
     expect(html).not.toContain("meta-pixel.js");

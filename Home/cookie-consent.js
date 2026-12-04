@@ -2,7 +2,7 @@
   "use strict";
 
   var STORAGE_KEY = "sacramentoCookieConsent";
-  var DELAY_MS = 8000;
+  var DELAY_MS = 0;
   var SCROLL_THRESHOLD = 0.25;
 
   var FALLBACK = {
@@ -175,7 +175,16 @@
     revealScheduled = false;
   }
 
+  function isLanguageGateway() {
+    if (document.body && document.body.classList.contains("page-language-gateway")) {
+      return true;
+    }
+    var path = String(location.pathname || "/").replace(/\/+$/, "") || "/";
+    return path === "/" || path === "/index.html";
+  }
+
   function shouldAutoShow() {
+    if (isLanguageGateway()) return false;
     if (forceReveal) return true;
     return !getPreference();
   }
@@ -225,6 +234,10 @@
   function initCookieConsent() {
     if (document.body.dataset.sacramentoCookieConsentInit === "1") return;
     document.body.dataset.sacramentoCookieConsentInit = "1";
+
+    if (isLanguageGateway()) {
+      return;
+    }
 
     var existing = getPreference();
     if (existing) {

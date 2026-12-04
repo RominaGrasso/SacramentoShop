@@ -210,12 +210,12 @@
   function resolveCookieConsentScriptPath() {
     var pathname = String(window.location.pathname || "").replace(/\\/g, "/");
     if (/^\/(en|es|pt)(?=\/|$)/i.test(pathname)) {
-      return "/Home/cookie-consent.js?v=20260828cookies";
+      return "/Home/cookie-consent.js?v=20261204track";
     }
     if (/\/Actividades\//i.test(pathname) || /\/paquetes\//i.test(pathname)) {
-      return "../Home/cookie-consent.js?v=20260828cookies";
+      return "../Home/cookie-consent.js?v=20261204track";
     }
-    return "cookie-consent.js?v=20260828cookies";
+    return "cookie-consent.js?v=20261204track";
   }
 
   function loadCookieConsentScript() {

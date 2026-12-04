@@ -9,7 +9,7 @@ const {
   openHome
 } = require("./helpers/site");
 
-const COOKIE_DELAY_MS = 8000;
+const COOKIE_DELAY_MS = 0;
 const LOCALES = ["en", "es", "pt"];
 const VIEWPORTS = [
   { id: "desktop", width: 1440, height: 900 },
@@ -60,8 +60,8 @@ async function waitForCookieConsentScript(page) {
   throw new Error("cookie consent script did not initialize");
 }
 
-test("cookie banner delay remains 8000ms as on main", () => {
-  expect(cookieSource()).toMatch(/var DELAY_MS = 8000;/);
+test("cookie banner delay is 0ms so it appears right after language selection", () => {
+  expect(cookieSource()).toMatch(/var DELAY_MS = 0;/);
 });
 
 for (const viewport of VIEWPORTS) {
@@ -78,7 +78,7 @@ for (const viewport of VIEWPORTS) {
       await expect(page.locator("#sacramentoLanguagePrompt")).toBeVisible();
     });
 
-    test("new user starts the delay only after reaching the commercial home", async ({ page }) => {
+    test("new user sees the cookie banner immediately after reaching the commercial home", async ({ page }) => {
       await page.clock.install();
       await page.goto("/");
       await expect(page.locator("#sacramentoLanguagePrompt")).toBeVisible();
@@ -87,16 +87,18 @@ for (const viewport of VIEWPORTS) {
       await page.locator("h1[data-translate='hero_title']").waitFor();
       await dismissWelcomeIfPresent(page);
       await waitForCookieConsentScript(page);
-      await expect(page.locator("#cookie-consent")).toHaveCount(0);
       await page.clock.fastForward(COOKIE_DELAY_MS);
       await expect(page.locator("#cookie-consent")).toBeVisible();
       await expect(page.locator("#cookie-consent .cookie-consent__btn--accept")).toHaveText(
         ACCEPT_COPY.en
       );
+      await expect(page.locator("#cookie-consent .cookie-consent__btn--reject")).toHaveText(
+        REJECT_COPY.en
+      );
     });
 
     for (const lang of LOCALES) {
-      test(`direct /${lang}/ waits ${COOKIE_DELAY_MS}ms before showing ${lang} copy`, async ({
+      test(`direct /${lang}/ shows ${lang} cookie copy immediately`, async ({
         page
       }) => {
         await page.clock.install();
@@ -104,7 +106,6 @@ for (const viewport of VIEWPORTS) {
         await page.goto(`/${lang}/`);
         await page.locator("h1[data-translate='hero_title']").waitFor();
         await waitForCookieConsentScript(page);
-        await expect(page.locator("#cookie-consent")).toHaveCount(0);
         await page.clock.fastForward(COOKIE_DELAY_MS);
         await expect(page.locator("#cookie-consent")).toBeVisible();
         await expect(page.locator("#cookie-consent .cookie-consent__btn--accept")).toHaveText(
