@@ -5,7 +5,7 @@ import { fileURLToPath } from "url";
 import { load } from "cheerio";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const CONSENT = '<script src="/Home/tracking-consent.js?v=20261202consent"></script>';
+const CONSENT = '<script src="/Home/tracking-consent.js?v=20261204track"></script>';
 
 export const STAGE2_PAGES = [
   { id: "asado-boat", titleKey: "asado_boat_doc_title", metaKey: "asado_boat_meta_description", h1Key: "asado_boat_hero" },
