@@ -21,7 +21,7 @@ module.exports = {
   lasliebres: { experience: "lasliebres", amount: 190, people: 1, currency: "USD" },
   "lasliebres-dining": { experience: "lasliebres_dining", amount: 160, people: 1, currency: "USD" },
   legado: { experience: "legado", amount: 45, people: 1, currency: "USD" },
-  "montevideo-ciudad-vieja": { experience: "mvd_walking", amount: 200, people: 4, currency: "USD" },
+  "montevideo-ciudad-vieja": { experience: "mvd_walking", amount: 160, people: 4, currency: "USD" },
   "night-walkingtour": { experience: "night-walkingtour", amount: 20, people: 1, currency: "USD" },
   plaza1: { experience: "plaza_anita", amount: 80, people: 1, currency: "USD" },
   "private-walkingtour": { experience: "private-walkingtour", amount: 40, people: 1, currency: "USD" },

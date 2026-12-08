@@ -1,3 +1,14 @@
+/**
+ * Local / CI generator for gitignored `en/`, `es/`, and `pt/` HTML.
+ *
+ * Reuse: `npm run prerender` (this file). Do not commit those folders.
+ * Live Server serves `/{lang}/` from disk; the Cursor rewrite server maps
+ * those URLs to Home/index.html, so a stale prerender only shows up on
+ * Live Server. Procedure: docs/local-prerender.md
+ *
+ * Also refreshes sitemap.xml, _redirects, and Home/i18n-catalog.js. That is
+ * existing prerender behavior, not a production-architecture change.
+ */
 import fs from "fs";
 import path from "path";
 import vm from "vm";

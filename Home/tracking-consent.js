@@ -10,7 +10,7 @@
   "use strict";
 
   var GA_ID = "G-72TT5VCG5S";
-  var PIXEL_SRC = "/Home/meta-pixel.js?v=20260715";
+  var PIXEL_SRC = "/Home/meta-pixel.js?v=20261208consent";
   var STORAGE_KEY = "sacramentoCookieConsent";
   var GRANTED = {
     analytics_storage: "granted",
@@ -85,10 +85,29 @@
     gtag("config", GA_ID);
   }
 
+  function applyMetaPixelConsent(nextPreference) {
+    var action = nextPreference === "accepted" ? "grant" : nextPreference === "rejected" ? "revoke" : "";
+    if (!action) return;
+    var previous = window.__SACRAMENTO_FB_CONSENT__;
+    window.__SACRAMENTO_FB_CONSENT__ = action;
+    if (typeof window.fbq !== "function") return;
+    window.fbq("consent", action);
+    if (action === "grant" && previous === "revoke") {
+      window.fbq("track", "PageView");
+    }
+  }
+
   function loadMetaPixel() {
-    if (window.__SACRAMENTO_META_PIXEL_LOADED__) return;
+    if (window.__SACRAMENTO_META_PIXEL_LOADED__) {
+      applyMetaPixelConsent("accepted");
+      return;
+    }
+    window.__SACRAMENTO_FB_CONSENT__ = "grant";
     window.__SACRAMENTO_META_PIXEL_LOADED__ = true;
-    if (document.querySelector('script[src*="meta-pixel.js"]')) return;
+    if (document.querySelector('script[src*="meta-pixel.js"]')) {
+      applyMetaPixelConsent("accepted");
+      return;
+    }
     var script = document.createElement("script");
     script.src = PIXEL_SRC;
     document.head.appendChild(script);
@@ -102,7 +121,11 @@
         window.gtag("consent", "update", DENIED);
       }
     }
-    if (nextPreference === "accepted") loadMetaPixel();
+    if (nextPreference === "accepted") {
+      loadMetaPixel();
+    } else if (nextPreference === "rejected") {
+      applyMetaPixelConsent("rejected");
+    }
   };
 
   if (preference === "accepted") loadMetaPixel();

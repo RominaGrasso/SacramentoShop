@@ -183,14 +183,37 @@
     return path === "/" || path === "/index.html";
   }
 
+  function overlayOpen() {
+    if (document.documentElement.classList.contains("sacramento-awaiting-lang")) return true;
+    var langPrompt = document.getElementById("sacramentoLanguagePrompt");
+    if (langPrompt && langPrompt.classList.contains("active")) return true;
+    var welcome = document.getElementById("sacramentoWelcomeModal");
+    if (welcome && welcome.classList.contains("active")) return true;
+    return false;
+  }
+
+  function welcomeSeen() {
+    try {
+      return localStorage.getItem("sacramentoWelcomeSeen") === "1";
+    } catch (_) {
+      return false;
+    }
+  }
+
   function shouldAutoShow() {
     if (isLanguageGateway()) return false;
     if (forceReveal) return true;
-    return !getPreference();
+    if (getPreference()) return false;
+    if (overlayOpen()) return false;
+    if (!welcomeSeen()) return false;
+    return true;
   }
 
   function tryReveal() {
-    if (revealScheduled || !shouldAutoShow()) return;
+    if (!shouldAutoShow()) return;
+    if (revealScheduled && bannerEl && bannerEl.classList.contains("cookie-consent--visible")) {
+      return;
+    }
     revealScheduled = true;
     showBanner();
     stopTriggers();
@@ -254,6 +277,11 @@
 
   document.addEventListener("sacramento:footerMounted", bindFooterPreferencesLink);
   document.addEventListener("sacramento:setLanguage", translateBanner);
+  document.addEventListener("sacramento:languageChosen", function () {
+    window.setTimeout(tryReveal, 0);
+  });
+  document.addEventListener("sacramento:welcomeClosed", tryReveal);
+  document.addEventListener("sacramento:welcomeSkipped", tryReveal);
 
   if (document.body) {
     initCookieConsent();

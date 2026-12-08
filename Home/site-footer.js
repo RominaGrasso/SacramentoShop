@@ -208,14 +208,10 @@
   }
 
   function resolveCookieConsentScriptPath() {
-    var pathname = String(window.location.pathname || "").replace(/\\/g, "/");
-    if (/^\/(en|es|pt)(?=\/|$)/i.test(pathname)) {
-      return "/Home/cookie-consent.js?v=20261204track";
+    if (typeof window.sacramentoResolveSiteUrl === "function") {
+      return window.sacramentoResolveSiteUrl("cookie-consent.js?v=20261208popup");
     }
-    if (/\/Actividades\//i.test(pathname) || /\/paquetes\//i.test(pathname)) {
-      return "../Home/cookie-consent.js?v=20261204track";
-    }
-    return "cookie-consent.js?v=20261204track";
+    return "/Home/cookie-consent.js?v=20261208popup";
   }
 
   function loadCookieConsentScript() {

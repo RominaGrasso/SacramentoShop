@@ -10,6 +10,7 @@ const {
   simulateNetlifyI18nRedirects
 } = require("./helpers/site");
 const { interceptPayments } = require("./helpers/payments");
+const { expectSitemapMatchesCatalog, loadI18nCatalog } = require("./helpers/sitemap-catalog");
 
 const ORIGIN = "https://sacraadventures.com";
 const LOCALES = ["en", "es", "pt"];
@@ -113,13 +114,15 @@ test.describe("Stage 2 prerender vs JavaScript", () => {
 });
 
 test.describe("Stage 2 SEO tags", () => {
-  test("sitemap lists 131 unique URLs including the 99 stage-2 pages", async ({ request }) => {
+  test("sitemap matches the active catalog, including unique stage-2 experience URLs", async ({
+    request
+  }) => {
     const xml = await (await request.get("/sitemap.xml")).text();
-    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(STAGE2_SLUGS).toHaveLength(33);
-    expect(LOCALIZED_EXPERIENCE_SLUGS).toHaveLength(38);
-    expect(locs).toHaveLength(131);
-    expect(new Set(locs).size).toBe(131);
+    const { locs, ORIGIN } = await expectSitemapMatchesCatalog(expect, xml);
+    const { pages } = await loadI18nCatalog();
+    const catalogExperienceIds = pages.filter((page) => page.kind === "experience").map((page) => page.id);
+    expect(LOCALIZED_EXPERIENCE_SLUGS).toEqual(catalogExperienceIds);
+    expect(STAGE2_SLUGS).toEqual(catalogExperienceIds.filter((slug) => !STAGE1.has(slug)));
     for (const slug of STAGE2_SLUGS) {
       for (const lang of LOCALES) {
         expect(locs).toContain(`${ORIGIN}/${lang}/actividades/${slug}/`);

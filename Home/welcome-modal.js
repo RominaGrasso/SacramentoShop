@@ -83,11 +83,16 @@
     return COPY[safe] || COPY.en;
   }
 
+  function emitWelcome(name) {
+    document.dispatchEvent(new CustomEvent(name));
+  }
+
   function closeWelcome(overlay) {
     markWelcomeSeen();
     overlay.classList.remove("active");
     overlay.setAttribute("aria-hidden", "true");
     document.body.classList.remove("sacramento-welcome-modal-open");
+    emitWelcome("sacramento:welcomeClosed");
     window.setTimeout(() => overlay.remove(), 280);
   }
 
@@ -197,10 +202,14 @@
     document.body.appendChild(overlay);
     document.body.classList.add("sacramento-welcome-modal-open");
     overlay.querySelector(".sacramento-welcome-modal__cta").focus();
+    emitWelcome("sacramento:welcomeShown");
   }
 
   function maybeShowWelcome(lang, delay) {
-    if (welcomeSeen()) return;
+    if (welcomeSeen()) {
+      emitWelcome("sacramento:welcomeSkipped");
+      return;
+    }
     const safe = VALID.has(lang) ? lang : "en";
     const wait = typeof delay === "number" ? delay : 320;
     window.setTimeout(() => mountWelcome(safe), wait);
@@ -213,25 +222,56 @@
     delete window.__SACRAMENTO_PENDING_WELCOME_LANG__;
   }
 
+  function isGateway() {
+    if (typeof window.sacramentoIsLanguageGatewayPath === "function") {
+      return window.sacramentoIsLanguageGatewayPath();
+    }
+    const p = String(window.location.pathname || "/").replace(/\/+$/, "") || "/";
+    return p === "/" || p === "/index.html";
+  }
+
+  function languagePromptOpen() {
+    if (document.documentElement.classList.contains("sacramento-awaiting-lang")) return true;
+    const el = document.getElementById("sacramentoLanguagePrompt");
+    return Boolean(el && el.classList.contains("active"));
+  }
+
+  function displayLang() {
+    if (typeof window.sacramentoGetDisplayLanguage === "function") {
+      const lang = window.sacramentoGetDisplayLanguage();
+      if (VALID.has(lang)) return lang;
+    }
+    if (typeof window.sacramentoGetLocaleFromPath === "function") {
+      const lang = window.sacramentoGetLocaleFromPath();
+      if (VALID.has(lang)) return lang;
+    }
+    if (typeof window.getStoredLanguage === "function") {
+      const lang = window.getStoredLanguage();
+      if (VALID.has(lang)) return lang;
+    }
+    try {
+      const stored = localStorage.getItem("selectedLanguage");
+      if (VALID.has(stored)) return stored;
+    } catch (_) {
+      /* ignore */
+    }
+    return "en";
+  }
+
   function initPendingWelcome() {
-    if (welcomeSeen()) return;
-    if (typeof window.hasUserChosenLanguage === "function" && !window.hasUserChosenLanguage()) {
+    if (isGateway()) return;
+    if (welcomeSeen()) {
+      emitWelcome("sacramento:welcomeSkipped");
       return;
     }
-    const stored =
-      typeof window.getStoredLanguage === "function"
-        ? window.getStoredLanguage()
-        : (() => {
-            try {
-              return localStorage.getItem("selectedLanguage");
-            } catch (_) {
-              return null;
-            }
-          })();
-    if (VALID.has(stored)) {
-      maybeShowWelcome(stored, 0);
-    }
+    if (languagePromptOpen()) return;
+    maybeShowWelcome(displayLang(), 0);
   }
+
+  document.addEventListener("sacramento:languageChosen", (event) => {
+    const lang = event && event.detail && event.detail.language;
+    maybeShowWelcome(VALID.has(lang) ? lang : displayLang());
+  });
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", initPendingWelcome, { once: true });

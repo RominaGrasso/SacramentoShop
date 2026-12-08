@@ -121,6 +121,28 @@
     return global.__SACRAMENTO_I18N_CATALOG__ || null;
   }
 
+  /** When the catalog script is not in the head yet, still recover legacy activity files. */
+  const NON_LOCALIZED_ACTIVITY_SLUGS = new Set([
+    "aboutus",
+    "aftertour",
+    "bar",
+    "day",
+    "night",
+    "hotel-royal",
+    "hotel-sheraton",
+    "hotel-radisson",
+    "mision-night"
+  ]);
+
+  function experienceAliasFromPath(pathname) {
+    const key = pathnameKey(pathname);
+    const match = key.match(/^\/actividades\/([^/]+?)(?:\.html)?$/i);
+    if (!match) return null;
+    const slug = String(match[1] || "").toLowerCase();
+    if (!slug || NON_LOCALIZED_ACTIVITY_SLUGS.has(slug)) return null;
+    return { kind: "experience", id: slug, localePath: "/actividades/" + slug + "/" };
+  }
+
   function catalogPageByAlias(pathname) {
     if (getLocaleFromPath(pathname)) return null;
     const catalog = i18nCatalog();
@@ -281,6 +303,16 @@
     }
   }
 
+  function ensureOriginBaseHref() {
+    if (typeof document === "undefined") return;
+    if (document.querySelector("base")) return;
+    const head = document.head || document.getElementsByTagName("head")[0];
+    if (!head) return;
+    const base = document.createElement("base");
+    base.setAttribute("href", "/");
+    head.insertBefore(base, head.firstChild);
+  }
+
   function applyDocumentLang(lang) {
     if (!validLang(lang) || typeof document === "undefined") return;
     document.documentElement.lang = lang;
@@ -320,21 +352,39 @@
         return;
       }
 
-      const aliasPage = catalogPageByAlias(url.pathname);
+      const aliasPage =
+        catalogPageByAlias(url.pathname) ||
+        experienceAliasFromPath(url.pathname);
       if (aliasPage || isHomeAlias(url.pathname) || isCabalAlias(url.pathname)) {
+        // Do not infer locale from the browser: that hid the first-visit prompt on
+        // Home aliases by sending people to /{lang}/ before they chose a language.
         const lang =
-          queryLang || getViewLanguage() || getStoredLanguage() || detectLanguageFromNavigator();
+          queryLang ||
+          (hasUserChosenLanguage() ? getViewLanguage() || getStoredLanguage() : null) ||
+          getStoredLanguage();
+        if (!lang) {
+          return;
+        }
         setViewLanguage(lang);
-        const page = aliasPage || (isHomeAlias(url.pathname)
-          ? { kind: "home" }
-          : { kind: "experience", localePath: "/actividades/cabal/" });
+        const page =
+          aliasPage ||
+          (isHomeAlias(url.pathname)
+            ? { kind: "home" }
+            : { kind: "experience", localePath: "/actividades/cabal/" });
         url.pathname = localizedPathForCatalogPage(page, lang);
         const next = hrefOf(url);
         const current = hrefOf(new URL(window.location.href));
-        if (next !== current && !global.__SACRAMENTO_LEGACY_LANG_REDIRECT__) {
-          global.__SACRAMENTO_LEGACY_LANG_REDIRECT__ = true;
-          window.location.replace(next);
+        if (next === current || global.__SACRAMENTO_LEGACY_LANG_REDIRECT__) {
+          applyDocumentLang(lang);
+          return;
         }
+        global.__SACRAMENTO_LEGACY_LANG_REDIRECT__ = true;
+        applyDocumentLang(lang);
+        // Keep the current document: location.replace in <head> aborted
+        // DOMContentLoaded. After replaceState the pretty path would break
+        // remaining relative ../Home scripts, so pin <base href="/"> first.
+        if (page.kind !== "home") ensureOriginBaseHref();
+        replaceLocation(url);
         return;
       }
 

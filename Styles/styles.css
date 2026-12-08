@@ -2448,6 +2448,7 @@
   .page-vinos .vinos-hero,
   .page-hotel-royal .hotel-royal-hero,
   .page-sheraton-colonia .hotel-royal-hero,
+  .page-radisson-colonia .hotel-royal-hero,
   .page-posada-mision .hotel-royal-hero {
     display: block;
     width: 100%;
@@ -2461,6 +2462,7 @@
   .page-vinos .vinos-hero__img,
   .page-hotel-royal .hotel-royal-hero__img,
   .page-sheraton-colonia .hotel-royal-hero__img,
+  .page-radisson-colonia .hotel-royal-hero__img,
   .page-posada-mision .hotel-royal-hero__img {
     display: block;
     width: 100%;
@@ -2474,6 +2476,7 @@
     .page-vinos .vinos-hero__img,
     .page-hotel-royal .hotel-royal-hero__img,
     .page-sheraton-colonia .hotel-royal-hero__img,
+    .page-radisson-colonia .hotel-royal-hero__img,
     .page-posada-mision .hotel-royal-hero__img {
       height: clamp(220px, 34vh, 380px);
       max-height: 380px;
@@ -2492,7 +2495,8 @@
   }
 
   .page-hotel-royal .royal-lodging-details li,
-  .page-sheraton-colonia .royal-lodging-details li {
+  .page-sheraton-colonia .royal-lodging-details li,
+  .page-radisson-colonia .royal-lodging-details li {
     margin: 0;
     font-size: 0.95rem;
     color: #444;
@@ -2501,35 +2505,40 @@
 
   @media (max-width: 560px) {
     .page-hotel-royal .royal-lodging-details,
-    .page-sheraton-colonia .royal-lodging-details {
+    .page-sheraton-colonia .royal-lodging-details,
+    .page-radisson-colonia .royal-lodging-details {
       grid-template-columns: 1fr;
       max-width: none;
     }
   }
 
   .page-hotel-royal .price-box,
-  .page-sheraton-colonia .price-box {
+  .page-sheraton-colonia .price-box,
+  .page-radisson-colonia .price-box {
     display: block;
     max-width: 100%;
   }
 
   .page-hotel-royal .royal-promo-actions,
   .page-hotel-royal .royal-order-actions,
-  .page-sheraton-colonia .royal-order-actions {
+  .page-sheraton-colonia .royal-order-actions,
+  .page-radisson-colonia .royal-order-actions {
     margin-top: 18px;
     margin-bottom: 0;
     justify-content: center;
   }
 
   .page-hotel-royal .order-start .royal-order-actions,
-  .page-sheraton-colonia .order-start .royal-order-actions {
+  .page-sheraton-colonia .order-start .royal-order-actions,
+  .page-radisson-colonia .order-start .royal-order-actions {
     margin-top: 14px;
   }
 
   .page-hotel-royal .royal-order-actions .btn,
   .page-hotel-royal .royal-promo-actions .btn,
   .page-hotel-royal .royal-pet-friendly-block .btn,
-  .page-sheraton-colonia .royal-order-actions .btn {
+  .page-sheraton-colonia .royal-order-actions .btn,
+  .page-radisson-colonia .royal-order-actions .btn {
     border: none;
     cursor: pointer;
     font-family: inherit;
@@ -5641,13 +5650,14 @@
     overscroll-behavior: contain;
     scroll-behavior: smooth;
     -webkit-overflow-scrolling: touch;
-    padding: 0.35rem 1.25rem 1.3rem;
+    scroll-padding-bottom: 1.25rem;
+    padding: 0.35rem 1.25rem 1.6rem;
     margin: 0;
     display: grid;
     grid-template-columns: 1fr;
     grid-auto-flow: row;
-    grid-auto-rows: min-content;
-    align-items: start;
+    grid-auto-rows: minmax(min-content, auto);
+    align-items: stretch;
     align-content: start;
     justify-items: stretch;
     gap: 1.25rem 1.1rem;
@@ -5657,12 +5667,12 @@
     display: flex;
     flex-direction: column;
     width: 100%;
-    height: auto;
+    height: 100%;
     min-height: min-content;
     max-height: none;
     margin: 0;
     contain: none;
-    align-self: start;
+    align-self: stretch;
     transition:
       transform 0.28s ease,
       box-shadow 0.28s ease;
@@ -5685,10 +5695,16 @@
   }
 
   .home-category-modal__cards .card.card--category-modal .card-content {
+    display: flex;
+    flex-direction: column;
     flex: 1 1 auto;
     flex-shrink: 0;
     width: 100%;
     min-width: 0;
+  }
+
+  .home-category-modal__cards .card.card--category-modal .card-buttons {
+    margin-top: auto;
   }
 
   .home-category-modal__cards .card.card--category-modal .card-description {
@@ -5747,6 +5763,8 @@
     min-height: 220px;
     aspect-ratio: auto;
     flex-shrink: 0;
+    object-fit: cover;
+    object-position: center;
   }
 
   .home-category-modal__cards .card.card--cabal.card--category-modal .card-image.carousel,
@@ -16192,25 +16210,30 @@ body.page-home .home-packages-promo *:not(.fa-solid):not(.fas):not(.fa-regular):
 #home-montevideo-walking-card .carousel-track img,
 #home-asado-mvd-card .carousel-track img,
 #home-lodging .carousel-track img,
-#home-card-sheraton .carousel-track img {
+#home-card-sheraton .carousel-track img,
+#home-card-radisson .carousel-track img,
+#home-featured-radisson .carousel-track img {
   width: 100%;
   height: 220px;
   object-fit: cover;
   object-position: center;
 }
 
-.page-sheraton-colonia .sheraton-inquiry-guests {
+.page-sheraton-colonia .sheraton-inquiry-guests,
+.page-radisson-colonia .sheraton-inquiry-guests {
   margin-bottom: 8px;
 }
 
-.page-sheraton-colonia .sheraton-inquiry-guests__controls {
+.page-sheraton-colonia .sheraton-inquiry-guests__controls,
+.page-radisson-colonia .sheraton-inquiry-guests__controls {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 0.75rem;
 }
 
-.page-sheraton-colonia .sheraton-inquiry-guests__controls .add-guest-btn {
+.page-sheraton-colonia .sheraton-inquiry-guests__controls .add-guest-btn,
+.page-radisson-colonia .sheraton-inquiry-guests__controls .add-guest-btn {
   width: 2.25rem;
   height: 2.25rem;
   min-width: 2.25rem;
@@ -16219,10 +16242,11 @@ body.page-home .home-packages-promo *:not(.fa-solid):not(.fas):not(.fa-regular):
   border-radius: 999px;
 }
 
-.page-sheraton-colonia #sheratonGuestsValue {
-  min-width: 1.5rem;
+.page-sheraton-colonia #sheratonGuestsValue,
+.page-radisson-colonia #radissonGuestsValue {
+  min-width: 2ch;
   text-align: center;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .stay-extras {

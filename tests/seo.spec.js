@@ -1,5 +1,6 @@
 const { test, expect } = require("./fixtures");
 const { seedChosenLanguage, openHome, openCabal } = require("./helpers/site");
+const { expectSitemapMatchesCatalog } = require("./helpers/sitemap-catalog");
 
 const ORIGIN = "https://sacraadventures.com";
 
@@ -43,7 +44,7 @@ test.describe("SEO technical", () => {
       expect(locs).toContain(`${ORIGIN}/pt/actividades/${slug}/`);
       expect(locs).not.toContain(`${ORIGIN}/Actividades/${slug}.html`);
     }
-    expect(locs).toHaveLength(131);
+    await expectSitemapMatchesCatalog(expect, xml);
     expect(locs).toContain(`${ORIGIN}/en/actividades/bodega-boutique/`);
     expect(locs).toContain(`${ORIGIN}/es/actividades/sunset-boat/`);
     expect(locs).toContain(`${ORIGIN}/pt/actividades/romantic/`);
@@ -68,13 +69,36 @@ test.describe("SEO technical", () => {
       "/en/actividades/bodega-boutique/",
       "/pt/actividades/quinton/",
       "/Home/agencies.html",
-      "/paquetes/index.html"
+      "/paquetes/index.html",
+      "/Actividades/hotel-radisson.html"
     ];
     for (const path of sample) {
       expect(paths).toContain(path);
       const res = await request.get(path);
       expect(res.status(), path).toBe(200);
     }
+  });
+
+  test("Radisson lodging page is indexable with a self canonical and no localized hreflang", async ({
+    request
+  }) => {
+    const path = "/Actividades/hotel-radisson.html";
+    const xml = await (await request.get("/sitemap.xml")).text();
+    expect(xml).toContain(`${ORIGIN}${path}`);
+    expect(xml).not.toContain(`${ORIGIN}/en/actividades/hotel-radisson/`);
+    expect(xml).not.toContain(`${ORIGIN}/es/actividades/hotel-radisson/`);
+    expect(xml).not.toContain(`${ORIGIN}/pt/actividades/hotel-radisson/`);
+
+    const res = await request.get(path);
+    expect(res.status()).toBe(200);
+    const html = await res.text();
+    expect(html).toContain(`href="${ORIGIN}${path}" rel="canonical"`);
+    expect(html).not.toMatch(
+      /<meta[^>]*(?:name="robots"[^>]*content="[^"]*noindex|content="[^"]*noindex[^"]*"[^>]*name="robots")/i
+    );
+    expect(html).not.toMatch(/hreflang=/i);
+    expect(html).not.toContain("/en/actividades/hotel-radisson/");
+    expect(html).not.toContain('rel="canonical" href="https://sacraadventures.com/en/');
   });
 
   test("robots.txt disallows admin, lists the sitemap, and does not hide payment pages", async ({

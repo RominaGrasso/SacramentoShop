@@ -383,6 +383,7 @@
     "experiencia-bodega.html": ["bodega", "gastronomy", "dining"],
     "hotel-royal.html": ["lodging", "night"],
     "hotel-sheraton.html": ["lodging", "night"],
+    "hotel-radisson.html": ["lodging", "night"],
   };
 
   /** Card ids listed first in category modals (remaining cards keep DOM order). */
@@ -399,7 +400,13 @@
       "home-cabalgata-liebres-card",
     ],
     boat: ["home-kayak-card"],
-    lodging: ["home-card-hotel-royal", "home-card-sheraton", "home-featured-mision"],
+    lodging: [
+      "home-card-hotel-royal",
+      "home-card-radisson",
+      "home-card-sheraton",
+      "home-card-mision",
+      "home-featured-mision",
+    ],
     dining: ["home-bodega-boutique-card", "home-walking-charco-card", "home-asado-mvd-card", "home-chivito-card", "home-vinos-card", "home-quinton-card"],
     gastronomy: ["home-bodega-boutique-card", "home-walking-charco-card", "home-asado-mvd-card", "home-exp-bodega-card", "home-vinos-card", "home-quinton-card"],
     day: ["home-fullday-colonia-card", "home-traslado-plaza-letras-card"],
@@ -420,8 +427,11 @@
     "home-golden-mile-card": ["tours", "night", "gastronomy"],
     "home-card-hotel-royal": ["lodging", "night"],
     "home-card-sheraton": ["lodging", "night"],
+    "home-card-radisson": ["lodging", "night"],
+    "home-card-mision": ["lodging", "night"],
     "home-featured-hotel-royal": ["lodging", "night"],
     "home-featured-sheraton": ["lodging", "night"],
+    "home-featured-radisson": ["lodging", "night"],
     "home-featured-mision": ["lodging", "night"],
     "home-cabalgata-liebres-card": ["horseback", "fullday", "bodega"],
     "home-cabal-card": ["horseback"],
@@ -703,9 +713,37 @@
     return cardsInSection("experiences");
   }
 
-  /** Category modal, search and filters also include Montevideo / Punta cards. */
+  /**
+   * Category modal, search and filters include destination + lodging sections.
+   * Featured lodging cards duplicate catalog slugs; callers that render a list
+   * must unique by explore slug (see uniqueCardsByExploreSlug).
+   */
   function getNavCatalogCards() {
-    return [...getExperienceCards(), ...cardsInSection("uruguay-destinations")];
+    return [
+      ...getExperienceCards(),
+      ...cardsInSection("home-lodging"),
+      ...cardsInSection("uruguay-destinations"),
+    ];
+  }
+
+  function uniqueCardsByExploreSlug(cards) {
+    const seen = new Set();
+    const unique = [];
+    for (const card of cards) {
+      const key = cardExploreSlug(card) || card.id || "";
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      unique.push(card);
+    }
+    return unique;
+  }
+
+  function preferCatalogOverFeatured(cards) {
+    return cards.slice().sort((a, b) => {
+      const aFeatured = a.id && a.id.startsWith("home-featured-") ? 1 : 0;
+      const bFeatured = b.id && b.id.startsWith("home-featured-") ? 1 : 0;
+      return aFeatured - bFeatured;
+    });
   }
 
   function orderCardsForNav(navKey, cards) {
@@ -736,7 +774,7 @@
 
   function cardsForNav(navKey) {
     const matches = getNavCatalogCards().filter((card) => cardBelongsToNavKey(card, navKey));
-    return orderCardsForNav(navKey, matches);
+    return orderCardsForNav(navKey, uniqueCardsByExploreSlug(preferCatalogOverFeatured(matches)));
   }
 
   function sanitizeClone(card) {
@@ -1071,7 +1109,8 @@
   }
 
   function scrollToFullExperienceList() {
-    const section = document.getElementById("experiences");
+    const sectionId = activeNav === "lodging" ? "home-lodging" : "experiences";
+    const section = document.getElementById(sectionId);
     clearMainListFilter();
     activeNav = null;
     clearActiveChip();

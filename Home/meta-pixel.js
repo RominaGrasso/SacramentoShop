@@ -7,5 +7,8 @@ n.queue=[];t=b.createElement(e);t.async=!0;
 t.src=v;s=b.getElementsByTagName(e)[0];
 s.parentNode.insertBefore(t,s)}(window, document,'script',
 'https://connect.facebook.net/en_US/fbevents.js');
+fbq('consent', window.__SACRAMENTO_FB_CONSENT__ === 'revoke' ? 'revoke' : 'grant');
 fbq('init', '980635468354179');
-fbq('track', 'PageView');
+if (window.__SACRAMENTO_FB_CONSENT__ !== 'revoke') {
+  fbq('track', 'PageView');
+}
