@@ -8,6 +8,7 @@ const {
   isRemotePreview,
   WITHDRAWN_EXPERIENCE_SLUGS
 } = require("./helpers/site");
+const { expectSitemapMatchesCatalog } = require("./helpers/sitemap-catalog");
 
 const ORIGIN = "https://sacraadventures.com";
 const LOCALES = ["en", "es", "pt"];
@@ -16,8 +17,7 @@ const KEPT = ["sio", "mision-night", "fullday-colonia", "fullday-punta", "sunset
 test.describe("Withdrawn experiences are unpublished", () => {
   test("sitemap and catalog omit withdrawn experiences", async ({ request }) => {
     const xml = await (await request.get("/sitemap.xml")).text();
-    const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toHaveLength(131);
+    const { locs } = await expectSitemapMatchesCatalog(expect, xml);
     expect(xml).not.toMatch(/la-josefina|coffee1|corporate-boat|toros-night|sio-night/);
     expect(locs).toContain(`${ORIGIN}/en/actividades/sio/`);
     expect(locs).toContain(`${ORIGIN}/Actividades/mision-night.html`);

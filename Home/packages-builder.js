@@ -11,6 +11,9 @@
   const MOBILE_LIST_PREVIEW = 4;
   const SKIP_SLUGS = new Set([
     "hotel-royal.html",
+    "hotel-sheraton.html",
+    "hotel-radisson.html",
+    "mision-night.html",
     "candombe.html",
     "aboutus.html",
     "fullday1.html",

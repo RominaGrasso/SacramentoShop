@@ -1,7 +1,7 @@
 /**
  * First-visit language picker. Requires language-init.js first.
- * On "/" shows the overlay for new visitors and redirects returning users to /{lang}/.
- * Localized routes skip the overlay; URL locale wins for display.
+ * Shows on "/" and on legacy aliases (Home/index.html, activities) until a
+ * preference exists. Localized /{lang}/ routes skip the overlay; URL locale wins.
  */
 (function () {
   "use strict";
@@ -48,6 +48,43 @@
     } catch (_) {
       return false;
     }
+  }
+
+  function storedLang() {
+    if (typeof window.getStoredLanguage === "function") {
+      const lang = window.getStoredLanguage();
+      return VALID.has(lang) ? lang : null;
+    }
+    try {
+      const lang = localStorage.getItem("selectedLanguage");
+      return VALID.has(lang) ? lang : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function viewLang() {
+    if (typeof window.sacramentoGetViewLanguage === "function") {
+      const lang = window.sacramentoGetViewLanguage();
+      return VALID.has(lang) ? lang : null;
+    }
+    return null;
+  }
+
+  function hasLanguagePreference() {
+    return hasChosen() || Boolean(storedLang()) || Boolean(viewLang());
+  }
+
+  function isHomeAlias() {
+    return typeof window.sacramentoIsHomeAlias === "function"
+      ? window.sacramentoIsHomeAlias(window.location.pathname)
+      : false;
+  }
+
+  function isCabalAlias() {
+    return typeof window.sacramentoIsCabalAlias === "function"
+      ? window.sacramentoIsCabalAlias(window.location.pathname)
+      : false;
   }
 
   function pathLocale() {
@@ -123,12 +160,17 @@
     }
     document.body.classList.remove("sacramento-language-prompt-open");
 
-    if (isGateway() || pathLocale()) {
-      const destPath = isGateway()
-        ? "/" + safe + "/"
-        : typeof window.sacramentoLocalizedPathForLang === "function"
-          ? window.sacramentoLocalizedPathForLang(safe)
-          : "/" + safe + "/";
+    if (isGateway() || pathLocale() || isHomeAlias() || isCabalAlias()) {
+      let destPath;
+      if (isGateway() || isHomeAlias()) {
+        destPath = "/" + safe + "/";
+      } else if (isCabalAlias()) {
+        destPath = "/" + safe + "/actividades/cabal/";
+      } else if (typeof window.sacramentoLocalizedPathForLang === "function") {
+        destPath = window.sacramentoLocalizedPathForLang(safe);
+      } else {
+        destPath = "/" + safe + "/";
+      }
       window.location.assign(destPath + suffix());
       return;
     }
@@ -153,7 +195,13 @@
   }
 
   function mountPrompt() {
-    if (hasChosen() || pathLocale() || document.getElementById("sacramentoLanguagePrompt")) return;
+    if (
+      hasLanguagePreference() ||
+      pathLocale() ||
+      document.getElementById("sacramentoLanguagePrompt")
+    ) {
+      return;
+    }
 
     const c = copyForUi();
     const overlay = document.createElement("div");
@@ -226,7 +274,7 @@
 
     if (redirectGatewayIfChosen()) return;
 
-    if (hasChosen()) {
+    if (hasLanguagePreference()) {
       document.documentElement.classList.add("sacramento-lang-ready");
       if (document.readyState === "loading") {
         document.addEventListener("DOMContentLoaded", applyDisplayLanguage, { once: true });
@@ -247,14 +295,18 @@
 
   init();
 
-  const promptScript = document.currentScript;
-  if (promptScript?.src && !isGateway()) {
-    const welcomeSrc = promptScript.src.replace(/language-prompt\.js(\?.*)?$/i, "welcome-modal.js$1");
-    if (welcomeSrc !== promptScript.src && !document.querySelector('script[src*="welcome-modal.js"]')) {
-      const welcomeScript = document.createElement("script");
-      welcomeScript.src = welcomeSrc;
-      welcomeScript.async = false;
-      document.head.appendChild(welcomeScript);
-    }
+  function loadWelcomeScript() {
+    if (isGateway()) return;
+    if (document.querySelector('script[src*="welcome-modal.js"]')) return;
+    const welcomeScript = document.createElement("script");
+    const base =
+      typeof window.sacramentoResolveSiteUrl === "function"
+        ? window.sacramentoResolveSiteUrl("welcome-modal.js?v=20261208popup")
+        : "/Home/welcome-modal.js?v=20261208popup";
+    welcomeScript.src = base;
+    welcomeScript.async = false;
+    document.head.appendChild(welcomeScript);
   }
+
+  loadWelcomeScript();
 })();

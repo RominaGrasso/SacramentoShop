@@ -115,6 +115,7 @@ export const legacySitemap = [
   "/Actividades/day.html",
   "/Actividades/hotel-royal.html",
   "/Actividades/hotel-sheraton.html",
+  "/Actividades/hotel-radisson.html",
   "/Actividades/mision-night.html",
   "/Actividades/night.html"
 ];
