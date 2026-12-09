@@ -2325,6 +2325,52 @@ golden_mile_step_note:
       home_lodging_section_title: "Accommodation in Colonia del Sacramento",
       home_lodging_section_sub:
         "Discover our lodging options and combine your stay with unique experiences. We help you organize everything.",
+      buquebus_nav: "Buquebus getaways",
+      buquebus_section_eyebrow: "Tickets + Experiences",
+      buquebus_section_title: "Colonia getaways with Buquebus",
+      buquebus_section_sub: "Your ferry tickets and our experiences, in a single booking.",
+      buquebus_section_lead:
+        "Discover Colonia del Sacramento with our special packages together with Buquebus, combining round-trip tickets with cultural, historic and gastronomic experiences.",
+      buquebus_hero_alt:
+        "The 100% electric Buquebus ferry China Zorrilla crossing the Río de la Plata toward Colonia del Sacramento",
+      buquebus_hero_caption: "China Zorrilla · 100% electric",
+      buquebus_badge: "Tickets + Experiences",
+      buquebus_departures: "Departures: Thursday to Sunday",
+      buquebus_includes: "Includes",
+      buquebus_see_more: "See more about the package",
+      buquebus_see_less: "See less",
+      buquebus_magica_desc:
+        "Round-trip same-day tickets on the 100% electric China Zorrilla ferry plus afternoon tea at Los Kamikases and our Night Walking Tour of the Historic Quarter.",
+      buquebus_magica_inc_1: "Round-trip same-day tickets on the 100% electric China Zorrilla ferry.",
+      buquebus_magica_inc_2: "Afternoon tea at Restaurante Los Kamikases.",
+      buquebus_magica_inc_3: "Coffee, tea or latte, cake or sweet bun, buttered toast and orange juice.",
+      buquebus_magica_inc_4:
+        "Night Walking Tour of the Historic Quarter of Colonia del Sacramento, discovering its history, architecture, legends and landmark corners.",
+      buquebus_magica_inc_5: "Traveler assistance.",
+      buquebus_tradicional_desc:
+        "Round-trip same-day tickets on the 100% electric China Zorrilla ferry plus a Candombe workshop and a wine pairing at Vinoteca de la Colonia.",
+      buquebus_tradicional_inc_1: "Round-trip same-day tickets on the 100% electric China Zorrilla ferry.",
+      buquebus_tradicional_inc_2:
+        "Candombe workshop: introduction to its history and culture, percussion practice with traditional instruments, attire and a live demonstration by the drum ensemble.",
+      buquebus_tradicional_inc_3: "Tasting and pairing at Vinoteca de la Colonia.",
+      buquebus_tradicional_inc_4: "Two glasses of VCP Bodegas de Colonia wine.",
+      buquebus_tradicional_inc_5:
+        "A selection of three artisan cheeses, two cured meats, sweet-and-sour sauce and homemade bread.",
+      buquebus_tradicional_inc_6: "Traveler assistance.",
+      buquebus_disclaimer:
+        "Fares, availability, booking and payment are managed directly by Buquebus.",
+      buquebus_cta_book: "Book on Buquebus",
+      buquebus_modal_title: "How to book your getaway?",
+      buquebus_modal_close: "Close",
+      buquebus_modal_step_1: "Go to the official Buquebus website.",
+      buquebus_modal_step_2: "Select the «Day Tours» option.",
+      buquebus_modal_step_3: "Choose your travel date, Thursday to Sunday.",
+      buquebus_modal_step_4: "Find the package «{name}».",
+      buquebus_modal_step_5: "Complete your booking directly on Buquebus.",
+      buquebus_modal_continue: "Continue to Buquebus",
+      buquebus_xsell_title: "Travelling from Buenos Aires?",
+      buquebus_xsell_lead:
+        "Discover our packages with round-trip ferry tickets included together with Buquebus.",
       home_radisson_title: "Radisson Hotel Colonia del Sacramento",
       home_radisson_meta_1: "One block from the Historic Quarter",
       home_radisson_meta_2: "River views, spa and pools",
@@ -7104,6 +7150,53 @@ golden_mile_step_note:
       home_lodging_section_title: "Alojamientos en Colonia del Sacramento",
       home_lodging_section_sub:
         "Descubrí nuestras opciones de alojamiento y combiná tu estadía con experiencias únicas. Nosotros te ayudamos a organizarlo todo.",
+      buquebus_nav: "Escapadas Buquebus",
+      buquebus_section_eyebrow: "Pasajes + Experiencias",
+      buquebus_section_title: "Escapadas a Colonia con Buquebus",
+      buquebus_section_sub: "Tu pasaje y nuestras experiencias, en una sola reserva.",
+      buquebus_section_lead:
+        "Descubrí Colonia del Sacramento con nuestros paquetes especiales junto a Buquebus, combinando pasajes de ida y vuelta con experiencias culturales, históricas y gastronómicas.",
+      buquebus_hero_alt:
+        "El buque 100% eléctrico China Zorrilla de Buquebus cruzando el Río de la Plata hacia Colonia del Sacramento",
+      buquebus_hero_caption: "China Zorrilla · 100% eléctrico",
+      buquebus_badge: "Pasajes + Experiencias",
+      buquebus_departures: "Salidas: de jueves a domingos",
+      buquebus_includes: "Incluye",
+      buquebus_see_more: "Ver más sobre el paquete",
+      buquebus_see_less: "Ver menos",
+      buquebus_magica_desc:
+        "Pasajes de ida y vuelta en el día en el buque 100% eléctrico China Zorrilla, merienda en Los Kamikases y nuestro Tour Nocturno por el Barrio Histórico.",
+      buquebus_magica_inc_1: "Pasajes de ida y vuelta en el día en el buque 100% eléctrico China Zorrilla.",
+      buquebus_magica_inc_2: "Merienda en Restaurante Los Kamikases.",
+      buquebus_magica_inc_3:
+        "Café, té o café con leche, torta o budín dulce, tostadas con manteca y jugo de naranja.",
+      buquebus_magica_inc_4:
+        "Tour Nocturno por el Barrio Histórico de Colonia del Sacramento, descubriendo su historia, arquitectura, leyendas y rincones emblemáticos.",
+      buquebus_magica_inc_5: "Asistencia al viajero.",
+      buquebus_tradicional_desc:
+        "Pasajes de ida y vuelta en el día en el buque 100% eléctrico China Zorrilla, Taller de Candombe y degustación en Vinoteca de la Colonia.",
+      buquebus_tradicional_inc_1: "Pasajes de ida y vuelta en el día en el buque 100% eléctrico China Zorrilla.",
+      buquebus_tradicional_inc_2:
+        "Taller de Candombe: introducción a su historia y cultura, práctica de percusión con instrumentos tradicionales, vestimenta y demostración en vivo a cargo de la cuerda de tambores.",
+      buquebus_tradicional_inc_3: "Degustación y maridaje en Vinoteca de la Colonia.",
+      buquebus_tradicional_inc_4: "Dos copas de vino VCP Bodegas de Colonia.",
+      buquebus_tradicional_inc_5:
+        "Selección de tres quesos artesanales, dos embutidos, salsa agridulce y pan casero.",
+      buquebus_tradicional_inc_6: "Asistencia al viajero.",
+      buquebus_disclaimer:
+        "Las tarifas, disponibilidad, contratación y pago son gestionados directamente por Buquebus.",
+      buquebus_cta_book: "Reservar en Buquebus",
+      buquebus_modal_title: "¿Cómo reservar tu escapada?",
+      buquebus_modal_close: "Cerrar",
+      buquebus_modal_step_1: "Ingresá a la página oficial de Buquebus.",
+      buquebus_modal_step_2: "Seleccioná la opción «Day Tours».",
+      buquebus_modal_step_3: "Elegí tu fecha de viaje, de jueves a domingos.",
+      buquebus_modal_step_4: "Buscá el paquete «{name}».",
+      buquebus_modal_step_5: "Completá tu reserva directamente en Buquebus.",
+      buquebus_modal_continue: "Continuar a Buquebus",
+      buquebus_xsell_title: "¿Viajás desde Buenos Aires?",
+      buquebus_xsell_lead:
+        "Descubrí nuestros paquetes con pasajes de ida y vuelta incluidos junto a Buquebus.",
       home_radisson_title: "Radisson Hotel Colonia del Sacramento",
       home_radisson_meta_1: "A una cuadra del Barrio Histórico",
       home_radisson_meta_2: "Vistas al río, spa y piscinas",
@@ -11881,6 +11974,53 @@ golden_mile_step_note:
       home_lodging_section_title: "Hospedagens em Colônia do Sacramento",
       home_lodging_section_sub:
         "Descubra nossas opções de hospedagem e combine sua estadia com experiências únicas. Nós ajudamos você a organizar tudo.",
+      buquebus_nav: "Escapadas Buquebus",
+      buquebus_section_eyebrow: "Passagens + Experiências",
+      buquebus_section_title: "Escapadas a Colônia com Buquebus",
+      buquebus_section_sub: "Sua passagem e nossas experiências, em uma só reserva.",
+      buquebus_section_lead:
+        "Descubra Colônia do Sacramento com nossos pacotes especiais junto à Buquebus, combinando passagens de ida e volta com experiências culturais, históricas e gastronômicas.",
+      buquebus_hero_alt:
+        "O navio 100% elétrico China Zorrilla da Buquebus cruzando o Río de la Plata rumo a Colônia do Sacramento",
+      buquebus_hero_caption: "China Zorrilla · 100% elétrico",
+      buquebus_badge: "Passagens + Experiências",
+      buquebus_departures: "Saídas: de quinta a domingo",
+      buquebus_includes: "Inclui",
+      buquebus_see_more: "Ver mais sobre o pacote",
+      buquebus_see_less: "Ver menos",
+      buquebus_magica_desc:
+        "Passagens de ida e volta no dia no navio 100% elétrico China Zorrilla, merienda em Los Kamikases e nosso Tour Noturno pelo Bairro Histórico.",
+      buquebus_magica_inc_1: "Passagens de ida e volta no dia no navio 100% elétrico China Zorrilla.",
+      buquebus_magica_inc_2: "Merienda no Restaurante Los Kamikases.",
+      buquebus_magica_inc_3:
+        "Café, chá ou café com leite, bolo ou budín doce, torradas com manteiga e suco de laranja.",
+      buquebus_magica_inc_4:
+        "Tour Noturno pelo Bairro Histórico de Colônia do Sacramento, descobrindo sua história, arquitetura, lendas e cantos emblemáticos.",
+      buquebus_magica_inc_5: "Assistência ao viajante.",
+      buquebus_tradicional_desc:
+        "Passagens de ida e volta no dia no navio 100% elétrico China Zorrilla, oficina de Candombe e degustação na Vinoteca de la Colonia.",
+      buquebus_tradicional_inc_1: "Passagens de ida e volta no dia no navio 100% elétrico China Zorrilla.",
+      buquebus_tradicional_inc_2:
+        "Oficina de Candombe: introdução à sua história e cultura, prática de percussão com instrumentos tradicionais, vestimenta e demonstração ao vivo da cuerda de tambores.",
+      buquebus_tradicional_inc_3: "Degustação e harmonização na Vinoteca de la Colonia.",
+      buquebus_tradicional_inc_4: "Duas taças de vinho VCP Bodegas de Colonia.",
+      buquebus_tradicional_inc_5:
+        "Seleção de três queijos artesanais, dois embutidos, molho agridoce e pão caseiro.",
+      buquebus_tradicional_inc_6: "Assistência ao viajante.",
+      buquebus_disclaimer:
+        "Tarifas, disponibilidade, contratação e pagamento são gerenciados diretamente pela Buquebus.",
+      buquebus_cta_book: "Reservar na Buquebus",
+      buquebus_modal_title: "Como reservar sua escapada?",
+      buquebus_modal_close: "Fechar",
+      buquebus_modal_step_1: "Acesse o site oficial da Buquebus.",
+      buquebus_modal_step_2: "Selecione a opção «Day Tours».",
+      buquebus_modal_step_3: "Escolha a data da viagem, de quinta a domingo.",
+      buquebus_modal_step_4: "Busque o pacote «{name}».",
+      buquebus_modal_step_5: "Conclua sua reserva diretamente na Buquebus.",
+      buquebus_modal_continue: "Continuar para Buquebus",
+      buquebus_xsell_title: "Você viaja de Buenos Aires?",
+      buquebus_xsell_lead:
+        "Descubra nossos pacotes com passagens de ida e volta incluídas junto à Buquebus.",
       home_radisson_title: "Radisson Hotel Colonia del Sacramento",
       home_radisson_meta_1: "A uma quadra do Bairro Histórico",
       home_radisson_meta_2: "Vista para o rio, spa e piscinas",
@@ -15947,6 +16087,8 @@ function initRentPopupBehavior() {
 
     filters.forEach((filterEl) => {
       filterEl.addEventListener("click", () => {
+        if (filterEl.hasAttribute("data-buquebus-nav")) return;
+
         const menuEl = document.querySelector(".hamburger-menu");
         if (menuEl) menuEl.style.display = "none";
 
