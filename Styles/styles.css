@@ -18004,3 +18004,365 @@ body.page-home #experiences.cards {
   font-size: 1rem;
 }
 
+/* Home: Buquebus day-tour packages (commercial redirect, no Sacramento checkout) */
+.top-links {
+  gap: 8px;
+}
+
+.nav-buquebus-header {
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .top-links a.nav-buquebus-header {
+    display: none;
+  }
+}
+
+#buquebus-escapadas .buquebus-section__lead {
+  margin-top: 0.55rem;
+}
+
+.buquebus-section__hero {
+  position: relative;
+  max-width: min(1080px, 100%);
+  margin: 0 auto;
+  padding: 0.15rem clamp(1.25rem, 4vw, 2.5rem) 0.15rem;
+}
+
+.buquebus-section__hero img {
+  display: block;
+  width: 100%;
+  height: clamp(168px, 28vw, 280px);
+  object-fit: cover;
+  object-position: center 42%;
+  border-radius: 18px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.07);
+}
+
+.buquebus-section__hero-caption {
+  position: absolute;
+  left: calc(clamp(1.25rem, 4vw, 2.5rem) + 12px);
+  bottom: calc(0.15rem + 12px);
+  z-index: 1;
+  box-sizing: border-box;
+  max-width: calc(100% - 2 * clamp(1.25rem, 4vw, 2.5rem) - 24px);
+  margin: 0;
+  padding: 7px 14px;
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  border-radius: 999px;
+  font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: clamp(0.72rem, 1.6vw, 0.86rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  color: #fff;
+  background: rgba(24, 42, 64, 0.78);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 16px rgba(24, 42, 64, 0.22);
+}
+
+#buquebus-escapadas .carousel-track img {
+  width: 100%;
+  height: 220px;
+  object-fit: cover;
+  object-position: center;
+}
+
+#buquebus-escapadas .buquebus-card__badge {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: fit-content;
+  max-width: 100%;
+  align-self: flex-start;
+  align-items: center;
+  box-sizing: border-box;
+  margin: 0 0 0.55rem;
+  padding: 6px 14px;
+  font-size: 0.67rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #5a7fa6;
+  background: rgba(102, 166, 230, 0.12);
+  border: 1px solid rgba(102, 166, 230, 0.28);
+  border-radius: 999px;
+}
+
+#buquebus-escapadas .home-uruguay-destinations__cards {
+  align-items: stretch;
+  align-content: start;
+  height: max-content;
+}
+
+#buquebus-escapadas .home-uruguay-destinations__cards.buquebus-cards--any-open {
+  align-items: start;
+}
+
+#buquebus-escapadas .card {
+  display: flex;
+  flex-direction: column;
+  align-self: stretch;
+  height: auto;
+}
+
+#buquebus-escapadas .home-uruguay-destinations__cards.buquebus-cards--any-open .card {
+  align-self: start;
+  height: max-content;
+}
+
+#buquebus-escapadas .card-content {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+#buquebus-escapadas .card-content > .buquebus-card__intro {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 auto;
+  align-items: stretch;
+  min-width: 0;
+}
+
+#buquebus-escapadas .card-content .card-description {
+  margin-bottom: 0;
+}
+
+#buquebus-escapadas .buquebus-card__includes-title {
+  margin: 12px 0 10px;
+}
+
+#buquebus-escapadas .buquebus-card__note {
+  margin: 0.75rem 0 0;
+}
+
+#buquebus-escapadas .card-content > .card-buttons {
+  margin-top: auto;
+  margin-bottom: 0;
+  padding-top: 8px;
+  padding-bottom: 4px;
+}
+
+#buquebus-escapadas .buquebus-card__more {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.4rem;
+  width: fit-content;
+  max-width: 100%;
+  margin: 12px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: #4a7fb3;
+  cursor: pointer;
+  text-align: left;
+}
+
+#buquebus-escapadas .buquebus-card__more:hover,
+#buquebus-escapadas .buquebus-card__more:focus-visible {
+  opacity: 0.78;
+}
+
+#buquebus-escapadas .buquebus-card__more i {
+  font-size: 0.72em;
+  transition: transform 0.28s ease;
+}
+
+#buquebus-escapadas .card.is-open .buquebus-card__more i {
+  transform: rotate(180deg);
+}
+
+#buquebus-escapadas .buquebus-card__panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  min-height: 0;
+  overflow: hidden;
+  transition: grid-template-rows 0.28s ease;
+}
+
+#buquebus-escapadas .buquebus-card__panel.is-open {
+  grid-template-rows: 1fr;
+}
+
+#buquebus-escapadas .buquebus-card__panel-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #buquebus-escapadas .buquebus-card__more i,
+  #buquebus-escapadas .buquebus-card__panel {
+    transition: none;
+  }
+}
+
+.buquebus-card__includes-title {
+  margin: 22px 0 10px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #2c3e50;
+}
+
+.buquebus-card__details {
+  min-width: 0;
+}
+
+.buquebus-card__includes {
+  margin: 0 0 0.4rem;
+  padding-left: 1.15rem;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: #4a5f73;
+}
+
+.buquebus-card__includes li + li {
+  margin-top: 0.28rem;
+}
+
+.buquebus-card__note {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #5a7fa6;
+}
+
+.buquebus-cross-sell {
+  margin: 1.75rem 0 0;
+  padding: 1.1rem 1.2rem 1.15rem;
+  border: 1px solid rgba(102, 166, 230, 0.28);
+  border-radius: 16px;
+  background: linear-gradient(180deg, #ffffff 0%, #f6fafd 100%);
+  box-shadow: 0 8px 22px rgba(47, 103, 163, 0.08);
+}
+
+.buquebus-cross-sell h2 {
+  margin: 0 0 0.4rem;
+  font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: #2c3e50;
+}
+
+.buquebus-cross-sell p {
+  margin: 0 0 0.9rem;
+  font-size: 0.95rem;
+  line-height: 1.55;
+  color: #4a5f73;
+}
+
+.buquebus-cross-sell .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.buquebus-modal-open {
+  overflow: hidden;
+}
+
+.buquebus-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10060;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: max(0.85rem, env(safe-area-inset-top, 0px)) 0.85rem
+    max(0.85rem, env(safe-area-inset-bottom, 0px));
+}
+
+.buquebus-modal.buquebus-modal--open {
+  display: flex;
+}
+
+.buquebus-modal__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 28, 48, 0.44);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.buquebus-modal__panel {
+  position: relative;
+  z-index: 1;
+  width: min(520px, calc(100vw - 2rem));
+  max-height: min(90vh, 720px);
+  overflow: auto;
+  padding: 1.6rem 1.5rem 1.4rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  background: linear-gradient(168deg, #ffffff 0%, #f6fafd 100%);
+  box-shadow: 0 26px 64px rgba(12, 36, 64, 0.24);
+}
+
+.buquebus-modal__close {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+}
+
+.buquebus-modal__title {
+  margin: 0 2.2rem 0.55rem 0;
+  font-family: "Montserrat", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #2c3e50;
+}
+
+.buquebus-modal__package {
+  margin: 0 0 0.85rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  line-height: 1.45;
+  color: #2f67a3;
+}
+
+.buquebus-modal__steps {
+  margin: 0 0 0.9rem;
+  padding-left: 1.2rem;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: #4a5f73;
+}
+
+.buquebus-modal__steps li + li {
+  margin-top: 0.4rem;
+}
+
+.buquebus-modal__note {
+  margin: 0 0 1rem;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: #5a7fa6;
+}
+
+.buquebus-modal__continue {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 767px) {
+  #buquebus-escapadas .buquebus-section__lead {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .buquebus-section__hero {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
