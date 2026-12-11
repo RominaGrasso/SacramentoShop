@@ -1,15 +1,22 @@
-/* Admin-only styles. Institutional celeste + Montserrat. Do not import the public site CSS. */
+/* Admin-only styles. Institutional blue + Montserrat. Do not import the public site CSS.
+   Same tokens apply to login, Admin, set-password and the future guide portal. */
 
 :root {
-  --admin-celeste: #66a6e6;
-  --admin-celeste-hover: #5a95cf;
-  --admin-celeste-soft: #eaf3fb;
-  --admin-celeste-mid: #c5dcf0;
-  --admin-celeste-active: #2f67a3;
+  --admin-blue: #2878c8;
+  --admin-blue-hover: #2269b4;
+  --admin-blue-active: #1967b3;
   --admin-ink: #1e3a5f;
-  --admin-ink-muted: #3d5a80;
-  --admin-page: #f7fafc;
+  --admin-ink-muted: #355578;
+  --admin-page: #8eb6de;
   --admin-white: #ffffff;
+  --admin-blue-soft: #e8f1fa;
+  --admin-blue-mid: #9ec4e8;
+  --admin-focus: rgba(25, 103, 179, 0.35);
+  --admin-celeste: var(--admin-blue);
+  --admin-celeste-hover: var(--admin-blue-hover);
+  --admin-celeste-soft: var(--admin-blue-soft);
+  --admin-celeste-mid: var(--admin-blue-mid);
+  --admin-celeste-active: var(--admin-blue-active);
   --admin-error-bg: #fdecea;
   --admin-error-border: #f5c6cb;
   --admin-error-text: #721c24;
@@ -46,7 +53,7 @@ body *:not(.mono) {
   border-radius: 20px;
   background: var(--admin-white);
   border: 1px solid var(--admin-celeste-mid);
-  box-shadow: 0 8px 24px rgba(30, 58, 95, 0.08);
+  box-shadow: 0 4px 16px rgba(30, 58, 95, 0.12);
 }
 
 .admin-shell--narrow {
@@ -129,7 +136,7 @@ body *:not(.mono) {
   background: var(--admin-white);
   border: 1px solid var(--admin-celeste-mid);
   border-radius: 12px;
-  box-shadow: 0 4px 14px rgba(30, 58, 95, 0.05);
+  box-shadow: none;
   padding: 1.25rem;
   margin-bottom: 1rem;
 }
@@ -180,7 +187,7 @@ body *:not(.mono) {
 .admin-table select:focus {
   outline: none;
   border-color: var(--admin-celeste);
-  box-shadow: 0 0 0 3px rgba(102, 166, 230, 0.22);
+  box-shadow: 0 0 0 3px var(--admin-focus);
 }
 
 .admin-name-grid {
@@ -241,22 +248,31 @@ body *:not(.mono) {
 .admin-btn {
   padding: 0.5rem 1rem;
   border-radius: 999px;
-  border: 1px solid var(--admin-celeste);
-  background: var(--admin-celeste);
-  color: #fff;
+  border: 1px solid var(--admin-blue);
+  background: var(--admin-blue);
+  color: var(--admin-white);
   cursor: pointer;
   font-size: 0.95rem;
-  transition: all 0.2s ease;
+  font-weight: 600;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
 .admin-btn:hover {
-  background: var(--admin-celeste-hover);
-  border-color: var(--admin-celeste-hover);
+  background: var(--admin-blue-hover);
+  border-color: var(--admin-blue-hover);
+}
+
+.admin-btn:active {
+  background: var(--admin-blue-active);
+  border-color: var(--admin-blue-active);
 }
 
 .admin-btn:disabled {
-  opacity: 0.6;
+  opacity: 0.45;
   cursor: not-allowed;
+  background: var(--admin-blue-mid);
+  border-color: var(--admin-blue-mid);
+  color: var(--admin-ink);
 }
 
 .admin-btn.secondary {
@@ -266,7 +282,14 @@ body *:not(.mono) {
 }
 
 .admin-btn.secondary:hover {
-  background: var(--admin-celeste-soft);
+  background: var(--admin-blue-soft);
+  border-color: var(--admin-blue);
+}
+
+.admin-btn.secondary:active {
+  background: var(--admin-blue-soft);
+  border-color: var(--admin-blue-active);
+  color: var(--admin-blue-active);
 }
 
 #status-msg,
@@ -351,10 +374,19 @@ body *:not(.mono) {
 .admin-link-btn {
   border: 0;
   background: none;
-  color: var(--admin-celeste-hover);
+  color: var(--admin-blue-active);
   cursor: pointer;
   padding: 0;
   text-decoration: underline;
+}
+
+.admin-link-btn:hover {
+  color: var(--admin-ink);
+}
+
+.admin-link-btn:focus-visible {
+  outline: 2px solid var(--admin-blue-active);
+  outline-offset: 2px;
 }
 
 .admin-detail-grid {
@@ -455,7 +487,7 @@ body *:not(.mono) {
 .ops-module-nav button {
   padding: 0.45rem 0.9rem;
   border-radius: 999px;
-  border: 1px solid var(--admin-celeste-mid);
+  border: 1px solid var(--admin-blue-mid);
   background: var(--admin-white);
   color: var(--admin-ink);
   cursor: pointer;
@@ -463,25 +495,42 @@ body *:not(.mono) {
   font-weight: 500;
 }
 
-.ops-module-nav button.is-active {
-  background: var(--admin-celeste-active);
-  border-color: var(--admin-celeste-active);
-  color: #fff;
+.ops-module-nav button:hover {
+  border-color: var(--admin-blue);
+  color: var(--admin-blue-active);
+}
+
+.ops-module-nav button.is-active,
+.ops-module-nav button[aria-current="page"] {
+  background: var(--admin-blue-active);
+  border-color: var(--admin-blue-active);
+  color: var(--admin-white);
   font-weight: 700;
-  box-shadow: 0 1px 0 rgba(30, 58, 95, 0.2);
+}
+
+.ops-module-nav button:active {
+  background: var(--admin-blue-active);
+  border-color: var(--admin-blue-active);
+  color: var(--admin-white);
+}
+
+.ops-module-nav button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .ops-module-nav button:focus,
 .ops-module-nav button:focus-visible,
 .admin-btn:focus,
 .admin-btn:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(102, 166, 230, 0.35);
+  outline: 2px solid var(--admin-blue-active);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 3px var(--admin-focus);
 }
 
 .ops-module-nav button.is-active:focus,
 .ops-module-nav button.is-active:focus-visible {
-  box-shadow: 0 0 0 3px rgba(30, 58, 95, 0.28);
+  outline-color: var(--admin-ink);
 }
 
 .ops-placeholder {
@@ -532,5 +581,437 @@ body *:not(.mono) {
   .admin-inline-input,
   .admin-table select {
     max-width: none;
+  }
+}
+
+.res-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-bottom: 0.85rem;
+}
+
+.res-quick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.res-quick button.is-on {
+  background: var(--admin-celeste-active);
+  border-color: var(--admin-celeste-active);
+  color: #fff;
+}
+
+.res-item-card {
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 10px;
+  padding: 0.85rem;
+  margin: 0.75rem 0;
+  background: var(--admin-white);
+}
+
+.res-pending {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0.75rem;
+}
+
+.res-pending span {
+  background: #fff6d6;
+  border: 1px solid #e6d089;
+  color: #5c4b12;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.res-history {
+  margin-top: 1rem;
+}
+
+.res-history summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--admin-ink);
+}
+
+.admin-form input,
+.admin-form select,
+.admin-form textarea {
+  width: 100%;
+  max-width: 360px;
+  padding: 0.5rem 0.6rem;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--admin-celeste-mid);
+  border-radius: 8px;
+  background: var(--admin-white);
+  color: var(--admin-ink);
+}
+
+.admin-form textarea {
+  min-height: 72px;
+  max-width: 100%;
+}
+
+.res-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0 0.75rem;
+}
+
+.res-grid-2 input,
+.res-grid-2 select {
+  max-width: none;
+}
+
+.admin-sortable {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+#view-ops-reservations .admin-filters .field input,
+#view-ops-reservations .admin-filters .field select,
+#view-ops-reservations .admin-form input,
+#view-ops-reservations .admin-form select {
+  height: 40px;
+  min-height: 40px;
+}
+
+.res-pager {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+}
+
+#view-ops-reservations .admin-form input.res-check,
+#view-ops-reservations .admin-form input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  max-width: 16px;
+  margin: 0 0.4rem 0 0;
+  padding: 0;
+  vertical-align: middle;
+}
+
+.res-check-row {
+  display: flex;
+  align-items: center;
+}
+
+.res-check-label {
+  display: flex !important;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 500;
+}
+
+.res-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.res-money {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.res-money input {
+  flex: 1;
+}
+
+.res-field-error {
+  min-height: 1.1em;
+  margin: -0.45rem 0 0.5rem;
+  color: #9b2c2c;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.res-form-banner {
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+.res-form-banner[data-kind="ok"] {
+  background: #e7f6ed;
+  color: #1e5a38;
+}
+
+.res-form-banner[data-kind="error"] {
+  background: #fdecec;
+  color: #9b2c2c;
+}
+
+.res-section {
+  margin: 0 0 0.85rem;
+  padding: 0.7rem 0.8rem 0.35rem;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 10px;
+  background: var(--admin-white);
+}
+
+.res-section h3 {
+  margin: 0 0 0.45rem;
+  font-size: 0.95rem;
+}
+
+#view-ops-reservations .admin-form input,
+#view-ops-reservations .admin-form select {
+  margin-bottom: 0.45rem;
+}
+
+#view-ops-reservations .admin-form .res-field-error {
+  min-height: 0.9em;
+  margin: -0.25rem 0 0.35rem;
+}
+
+.res-pay-block {
+  margin-top: 0;
+  padding-top: 0.7rem;
+  border-top: 0;
+}
+
+.res-help {
+  margin: 0 0 0.45rem;
+  font-size: 0.8rem;
+  color: var(--admin-ink-muted);
+}
+
+.res-public-link-wrap {
+  margin: -0.15rem 0 0.45rem;
+}
+
+.res-public-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--admin-blue-active);
+  text-decoration: none;
+}
+
+.res-public-link:hover {
+  color: var(--admin-ink);
+  text-decoration: underline;
+}
+
+.res-public-link:focus-visible {
+  outline: 2px solid var(--admin-blue-active);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+.res-start-wrap {
+  grid-column: span 1;
+}
+
+.ops-notice-banner {
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-start;
+  padding: 0.7rem 0.8rem;
+  border-radius: 10px;
+  background: #fff6d9;
+  border: 1px solid #ead7a0;
+  color: var(--admin-ink);
+  margin: 0.5rem 0;
+}
+
+.ops-notice-banner::before {
+  content: "!";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: #e3b23c;
+  color: #fff;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+#ops-notice-form textarea {
+  width: 100%;
+  min-height: 72px;
+  font-family: inherit;
+  border: 1px solid var(--admin-celeste-mid);
+  border-radius: 8px;
+  padding: 0.45rem 0.55rem;
+}
+
+.res-pay-hint {
+  font-size: 0.85rem;
+  color: var(--admin-ink-muted);
+  margin: 0 0 0.75rem;
+}
+
+.res-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 1.25rem 0.75rem 2rem;
+  overflow: auto;
+}
+
+.res-modal[hidden] {
+  display: none !important;
+}
+
+.res-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(30, 58, 95, 0.45);
+}
+
+.res-modal-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(760px, 100%);
+  margin: auto;
+  background: var(--admin-white);
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 14px;
+  padding: 1rem 1.05rem 1.1rem;
+  color: var(--admin-ink);
+}
+
+.res-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  padding-bottom: 0.7rem;
+  border-bottom: 1px solid var(--admin-blue-soft);
+}
+
+.res-modal-head h3 {
+  margin: 0 0 0.3rem;
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+
+.res-modal-meta {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--admin-ink-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+}
+
+.res-modal-head-actions {
+  display: flex;
+  gap: 0.2rem;
+  flex-shrink: 0;
+}
+
+.res-icon-btn {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+  color: var(--admin-ink);
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 1.35rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.res-icon-btn:hover,
+.res-icon-btn:focus-visible {
+  background: var(--admin-blue-soft);
+  color: var(--admin-blue-active);
+  outline: none;
+}
+
+.res-detail-block {
+  margin: 0 0 0.85rem;
+}
+
+.res-detail-block h4 {
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--admin-ink-muted);
+}
+
+.res-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 0.85rem;
+  font-size: 0.9rem;
+}
+
+.res-detail-grid dt {
+  color: var(--admin-ink-muted);
+  font-weight: 600;
+  font-size: 0.78rem;
+}
+
+.res-detail-grid dd {
+  margin: 0 0 0.35rem;
+}
+
+.res-detail-item {
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 10px;
+  padding: 0.65rem 0.75rem;
+  margin: 0 0 0.55rem;
+  background: var(--admin-white);
+}
+
+.res-detail-item.is-focused {
+  border-color: var(--admin-blue);
+  box-shadow: 0 0 0 2px var(--admin-focus);
+}
+
+.res-detail-item h5 {
+  margin: 0 0 0.4rem;
+  font-size: 0.92rem;
+}
+
+#res-tbody tr {
+  cursor: pointer;
+}
+
+#res-tbody tr:hover {
+  background: var(--admin-blue-soft);
+}
+
+#res-detail-edit {
+  max-height: min(72vh, 780px);
+  overflow: auto;
+}
+
+@media (max-width: 640px) {
+  .res-modal {
+    padding: 0.5rem 0.4rem 1rem;
+  }
+
+  .res-detail-grid {
+    grid-template-columns: 1fr;
   }
 }

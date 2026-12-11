@@ -110,6 +110,8 @@ No se volvió a correr toda la suite del sitio. Resultados de esta fase:
 | Playwright `tests/ops-auth.spec.js` Chromium, Firefox, WebKit | 9 pass (markup cookie, sin JWT en storage, login usable en 390 px, logo, `admin.css`, sin «API base», set-password `noindex`) |
 | QA visual local (`http://127.0.0.1:4173/Home/admin.html` + API `:8787`) | Login admin/guía ficticios, saludo, usuarios, menú activo, responsive, filtros de Pagos 40 px |
 
+Estos pendientes **siguen siendo requisitos obligatorios antes de producción** (también con el motor de reservas de fase 2).
+
 ## Pendientes de seguridad e infraestructura (antes de producción)
 
 - Aplicar least privilege en Neon: usuario de app con `SELECT/INSERT/UPDATE` en `ops`, **sin** `DELETE` masivo ni DDL. Usuario de migraciones aparte. Los `GRANT` **no** se aplicaron (mismo owner en development).

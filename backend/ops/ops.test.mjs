@@ -42,6 +42,9 @@ test("migration 001 defines core ops tables and business rules", () => {
   assert.equal(files[0].id, "001_init");
   assert.ok(files.some((f) => f.id === "002_auth_sessions"));
   assert.ok(files.some((f) => f.id === "003_user_names"));
+  assert.ok(files.some((f) => f.id === "004_reservations_ops"));
+  assert.ok(files.some((f) => f.id === "005_collection_and_guides"));
+  assert.ok(files.some((f) => f.id === "006_sales_channels_and_payee"));
   const sql003 = fs.readFileSync(path.join(DIR, "migrations", "003_user_names.sql"), "utf8");
   assert.match(sql003, /first_name/);
   assert.match(sql003, /last_name/);

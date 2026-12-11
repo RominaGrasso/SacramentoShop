@@ -8,19 +8,18 @@
 <title>Admin | Sacramento Adventures</title>
 <link href="/Assets/images/favicon.png?v=2" rel="icon" type="image/png"/>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="admin.css?v=20261210phase1ui3" rel="stylesheet"/>
+<link href="admin.css?v=20261211res13" rel="stylesheet"/>
 
 </head>
 <body>
 <div class="admin-shell">
 <div class="admin-wrap">
 <header class="admin-topbar">
-<a class="admin-logo-link" href="index.html"><img alt="Sacramento Adventures" class="admin-logo" src="../Assets/images/sacramento-logo-new.svg"/></a>
+<span class="admin-logo-link"><img alt="Sacramento Adventures" class="admin-logo" src="../Assets/images/sacramento-logo-new.svg"/></span>
 <h1 class="admin-page-title">Admin — Sacramento Adventures</h1>
 <div class="admin-topbar-actions">
 <p class="admin-user-meta" id="ops-user-label"></p>
 <button class="admin-btn secondary" hidden="" id="btn-logout" type="button">Cerrar sesión</button>
-<a href="index.html">Volver al sitio</a>
 </div>
 </header>
 <nav aria-label="Módulos del admin" class="ops-module-nav" hidden="" id="ops-module-nav">
@@ -29,9 +28,7 @@
 <button data-ops-module="agenda" type="button">Agenda</button>
 <button data-ops-module="guides" type="button">Guías</button>
 <button data-ops-module="providers" type="button">Proveedores</button>
-<button data-ops-module="imports" type="button">Importaciones</button>
 <button aria-current="page" class="is-active" data-ops-module="payments" type="button">Pagos</button>
-<button data-ops-module="profitability" type="button">Rentabilidad</button>
 <button data-ops-module="settings" type="button">Configuración</button>
 </nav>
 <div hidden="" id="status-msg" role="alert"></div>
@@ -53,7 +50,7 @@
 </section>
 <section class="admin-panel" hidden="" id="view-ops-guide-gate">
 <h2 class="admin-hello" id="ops-guide-hello">¡Hola!</h2>
-<p class="ops-placeholder">Tu cuenta de guía está activa. El portal propio se habilita en una fase siguiente. Este panel de pagos no está disponible para el rol guía.</p>
+<p class="ops-placeholder">Tu cuenta de guía está activa. El portal con actividades asignadas, cobro al pasajero y avisos operativos se habilita en una fase siguiente. Este panel de pagos no está disponible para el rol guía.</p>
 </section>
 <section class="admin-panel" hidden="" id="view-payments">
 <h2>Listado de pagos</h2>
@@ -172,11 +169,124 @@
 </section>
 <section class="admin-panel" hidden="" id="view-ops-reservations">
 <h2>Reservas</h2>
-<p class="ops-placeholder">La gestión de reservas (completas o incompletas, ítems y salidas) se habilitará después de la autenticación segura. Pagos Plexo no se modifica aquí.</p>
+<div class="res-toolbar">
+<button class="admin-btn" id="btn-res-new" type="button">Nueva reserva</button>
+<input id="res-search" placeholder="Cliente" type="search"/>
+<button class="admin-btn secondary" id="btn-res-search" type="button">Buscar</button>
+<div class="res-quick">
+<button class="admin-btn secondary" data-res-quick="incomplete" type="button">Incompletas</button>
+<button class="admin-btn secondary" data-res-quick="pending" type="button">Pendiente de confirmación</button>
+<button class="admin-btn secondary" data-res-quick="unassigned" type="button">Sin asignación</button>
+</div>
+</div>
+<div class="res-modal" hidden="" id="res-detail-modal">
+<div class="res-modal-backdrop" data-res-modal-close=""></div>
+<div aria-labelledby="res-modal-title" aria-modal="true" class="res-modal-dialog" role="dialog">
+<header class="res-modal-head">
+<div>
+<h3 id="res-modal-title"></h3>
+<p class="res-modal-meta"><span class="admin-badge" id="res-modal-ops"></span> <span id="res-modal-channel"></span></p>
+</div>
+<div class="res-modal-head-actions">
+<button aria-label="Editar reserva" class="res-icon-btn" id="btn-res-modal-edit" title="Editar reserva" type="button">
+<svg aria-hidden="true" fill="none" height="18" viewBox="0 0 24 24" width="18"><path d="M4 20h4l10.5-10.5a1.5 1.5 0 0 0 0-2.12l-1.88-1.88a1.5 1.5 0 0 0-2.12 0L4 16v4z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/></svg>
+</button>
+<button aria-label="Cerrar" class="res-icon-btn" data-res-modal-close="" id="btn-res-modal-close" title="Cerrar" type="button">×</button>
+</div>
+</header>
+<div class="res-form-banner" hidden="" id="res-modal-banner" role="status"></div>
+<div id="res-detail-read"></div>
+<div hidden="" id="res-detail-edit"></div>
+</div>
+</div>
+<section class="admin-panel admin-panel--nested" hidden="" id="res-editor">
+<h3 id="res-editor-title">Nueva reserva</h3>
+<div id="res-form-host">
+<div class="res-form-banner" hidden="" id="res-form-banner" role="status"></div>
+<div class="res-pending" id="res-pending"></div>
+<form class="admin-form" id="res-form" novalidate="">
+<section class="res-section">
+<h3>Datos del cliente</h3>
+<div class="res-grid-2">
+<div><label for="res-c-first">Nombre</label><input id="res-c-first" type="text"/></div>
+<div><label for="res-c-last">Apellido</label><input id="res-c-last" type="text"/></div>
+<div><label for="res-c-phone">Teléfono</label><input id="res-c-phone" type="tel"/></div>
+<div><label for="res-c-email">Email</label><input id="res-c-email" type="email"/></div>
+<div><label for="res-f-channel">Canal de venta</label><select id="res-f-channel"></select><p class="res-field-error" data-for="res-f-channel"></p></div>
+<div><label for="res-f-booking">Estado</label><select id="res-f-booking"><option value="draft">Borrador</option><option value="pending_confirmation">Pendiente de confirmación</option><option value="confirmed">Confirmada</option><option value="completed">Realizada</option><option value="cancelled" disabled="">Cancelada</option><option value="no_show">No-show</option></select></div>
+</div>
+</section>
+<section class="res-section">
+<h3>Experiencia</h3>
+<div id="res-items"></div>
+<button class="admin-btn secondary" id="btn-res-add-item" type="button">Añadir experiencia</button>
+</section>
+<section class="res-section res-pay-block" id="res-pay-block">
+<h3>Pago de la reserva</h3>
+<p class="res-pay-hint" id="res-pay-hint"></p>
+<div class="res-grid-2">
+<div><label for="res-pay-paid">¿Está pagada?</label><select id="res-pay-paid"><option value="no">No</option><option value="yes">Sí</option></select></div>
+<div id="res-pay-who-wrap"><label for="res-pay-payee">¿A quién le paga el pasajero?</label><select id="res-pay-payee"></select><p class="res-field-error" data-for="res-pay-payee"></p></div>
+<div id="res-pay-amount-wrap" hidden="">
+<label for="res-pay-cash-due">Importe a cobrar al pasajero</label>
+<div class="res-money"><input id="res-pay-cash-due" inputmode="decimal" min="0" step="0.01" type="number"/><select id="res-pay-cash-currency"><option value="USD">USD</option><option value="UYU">UYU</option></select></div>
+<p class="res-help">Importe indicado por Administración. No se completa con el precio de venta ni con el honorario del guía.</p>
+<p class="res-field-error" data-for="res-pay-cash-due"></p>
+</div>
+</div>
+</section>
+<div class="admin-actions">
+<button class="admin-btn" id="btn-res-save" type="submit">Guardar</button>
+<button class="admin-btn secondary" hidden="" id="btn-res-discard-edit" type="button">Cancelar</button>
+<button class="admin-btn secondary" id="btn-res-cancel" type="button">Cancelar reserva</button>
+<button class="admin-btn secondary" id="btn-res-close" type="button">Cerrar ficha</button>
+</div>
+</form>
+<details class="res-history" id="res-history-wrap"><summary>Historial</summary><div id="res-history"></div></details>
+</div>
+</section>
+<div class="admin-filters" id="res-filters">
+<div class="field"><label for="res-from">Desde</label><input id="res-from" type="date"/></div>
+<div class="field"><label for="res-to">Hasta</label><input id="res-to" type="date"/></div>
+<div class="field"><label for="res-channel">Canal</label><select id="res-channel"><option value="">Todos</option></select></div>
+<div class="field"><label for="res-language">Idioma</label><select id="res-language"><option value="">Todos</option><option value="es">Español</option><option value="en">Inglés</option><option value="pt">Portugués</option></select></div>
+<div class="field"><label for="res-activity">Actividad</label><select id="res-activity"><option value="">Todas</option></select></div>
+<div class="field"><label for="res-booking">Estado reserva</label><select id="res-booking"><option value="">Todos</option><option value="draft">Borrador</option><option value="pending_confirmation">Pendiente de confirmación</option><option value="confirmed">Confirmada</option><option value="completed">Realizada</option><option value="cancelled">Cancelada</option><option value="no_show">No-show</option></select></div>
+<div class="field"><label for="res-payment">Estado pago</label><select id="res-payment"><option value="">Todos</option><option value="unpaid">Pendiente de pago</option><option value="deposit">Seña</option><option value="paid">Pagada</option><option value="invoiced">Facturada</option><option value="refunded">Reembolsada</option></select></div>
+<div class="field"><label for="res-assignment">Asignación</label><select id="res-assignment"><option value="">Todas</option><option value="unassigned">Sin asignación</option><option value="pending">Pendiente</option><option value="assigned">Asignada</option><option value="in_progress">En curso</option><option value="completed">Realizada</option></select></div>
+</div>
+<div class="admin-actions">
+<button class="admin-btn secondary" id="btn-res-apply" type="button">Aplicar filtros</button>
+<button class="admin-btn secondary" id="btn-res-reset" type="button">Limpiar</button>
+<span class="admin-meta" id="res-list-meta"></span>
+</div>
+<div class="admin-table-wrap" style="margin-top:1rem">
+<table class="admin-table">
+<thead>
+<tr>
+<th class="admin-sortable" data-res-sort="customerName">Cliente</th>
+<th>Actividad</th>
+<th>Fecha y hora</th>
+<th>Pasajeros</th>
+<th>Idioma</th>
+<th>Canal</th>
+<th>Responsable</th>
+<th>Estado</th>
+<th>Pago</th>
+</tr>
+</thead>
+<tbody id="res-tbody"></tbody>
+</table>
+</div>
+<div class="res-pager">
+<button class="admin-btn secondary" id="btn-res-prev" type="button">Anterior</button>
+<span id="res-page-label"></span>
+<button class="admin-btn secondary" id="btn-res-next" type="button">Siguiente</button>
+</div>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-agenda">
 <h2>Agenda</h2>
-<p class="ops-placeholder">Calendario y conflictos de salidas: fase siguiente.</p>
+<p class="ops-placeholder">La interfaz de calendario se implementa en una fase siguiente. El modelo y la API ya contemplan estado operativo por experiencia, colores, No show individual y corrección por Administración.</p>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-guides">
 <h2>Guías</h2>
@@ -195,6 +305,33 @@
 <p class="ops-placeholder">Importes históricos por reserva e ítem, independientes del catálogo. Informes: fase siguiente.</p>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-settings">
+<h2>Avisos operativos</h2>
+<p class="ops-placeholder">Mensajes asociados a una experiencia. Se muestran automáticamente en el portal del guía.</p>
+<form class="admin-form" id="ops-notice-form">
+<label for="ops-notice-activity">Experiencia</label>
+<select id="ops-notice-activity"></select>
+<label for="ops-notice-message">Mensaje</label>
+<textarea id="ops-notice-message" rows="3"></textarea>
+<label class="res-check-label"><input checked="" id="ops-notice-active" type="checkbox"/> Activo</label>
+<input id="ops-notice-id" type="hidden"/>
+<div class="admin-actions">
+<button class="admin-btn" id="btn-ops-notice-save" type="submit">Guardar aviso</button>
+<button class="admin-btn secondary" id="btn-ops-notice-reset" type="button">Nuevo</button>
+</div>
+</form>
+<div class="admin-table-wrap" style="margin-top:1rem">
+<table class="admin-table">
+<thead>
+<tr>
+<th>Experiencia</th>
+<th>Mensaje</th>
+<th>Estado</th>
+<th></th>
+</tr>
+</thead>
+<tbody id="ops-notices-tbody"></tbody>
+</table>
+</div>
 <h2>Usuarios</h2>
 <p class="ops-placeholder">Zona horaria America/Montevideo. Roles: Administrador, Operaciones, Finanzas, Guía. Invitación sin contraseña en claro. Un usuario vinculado a un perfil de guía reutiliza el nombre de ese perfil.</p>
 <form class="admin-form" id="ops-user-create-form">
@@ -273,5 +410,7 @@
 <script src="admin.js?v=20261210phase1ui"></script>
 <script src="admin-ops-nav.js?v=20261210phase1ui"></script>
 <script src="admin-ops-users.js?v=20261210phase1ui"></script>
+<script src="admin-ops-reservations.js?v=20261211res14"></script>
+<script src="admin-ops-notices.js?v=20261211res11"></script>
 </body>
 </html>
