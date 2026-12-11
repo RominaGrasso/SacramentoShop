@@ -8,7 +8,7 @@
 <title>Admin | Sacramento Adventures</title>
 <link href="/Assets/images/favicon.png?v=2" rel="icon" type="image/png"/>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="admin.css?v=20261211res13" rel="stylesheet"/>
+<link href="admin.css?v=20261211agenda1" rel="stylesheet"/>
 
 </head>
 <body>
@@ -23,12 +23,12 @@
 </div>
 </header>
 <nav aria-label="Módulos del admin" class="ops-module-nav" hidden="" id="ops-module-nav">
-<button data-ops-module="dashboard" type="button">Dashboard</button>
+<button aria-current="page" class="is-active" data-ops-module="dashboard" type="button">Dashboard</button>
 <button data-ops-module="reservations" type="button">Reservas</button>
 <button data-ops-module="agenda" type="button">Agenda</button>
 <button data-ops-module="guides" type="button">Guías</button>
 <button data-ops-module="providers" type="button">Proveedores</button>
-<button aria-current="page" class="is-active" data-ops-module="payments" type="button">Pagos</button>
+<button data-ops-module="payments" type="button">Pagos</button>
 <button data-ops-module="settings" type="button">Configuración</button>
 </nav>
 <div hidden="" id="status-msg" role="alert"></div>
@@ -164,8 +164,37 @@
 </div>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-dashboard">
+<header class="ops-dash-head">
+<div>
 <h2 class="admin-hello" id="ops-dashboard-hello">¡Hola!</h2>
-<p class="ops-placeholder">Cimientos listos. El tablero operativo se implementa en una fase siguiente. No hay datos de clientes en este entorno.</p>
+<p class="ops-dash-date" id="ops-dashboard-date"></p>
+</div>
+</header>
+<div class="ops-kpi" id="ops-dash-kpis">
+<article class="ops-kpi-card"><p>Experiencias de hoy</p><strong id="kpi-exp">—</strong></article>
+<article class="ops-kpi-card"><p>Pasajeros de hoy</p><strong id="kpi-pax">—</strong></article>
+<article class="ops-kpi-card"><p>Actividades realizadas</p><strong id="kpi-done">—</strong></article>
+<article class="ops-kpi-card"><p>Actividades sin responsable</p><strong id="kpi-open">—</strong></article>
+</div>
+<section class="ops-dash-section">
+<h3>Actividades de hoy</h3>
+<div class="admin-table-wrap">
+<table class="admin-table ops-board-table">
+<thead>
+<tr>
+<th>Hora</th>
+<th>Experiencia</th>
+<th>Pasajeros</th>
+<th>Idioma</th>
+<th>Responsable</th>
+<th>Estado operativo</th>
+</tr>
+</thead>
+<tbody id="ops-dash-today"></tbody>
+</table>
+</div>
+</section>
+<section class="ops-dash-section ops-tomorrow" id="ops-dash-tomorrow"></section>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-reservations">
 <h2>Reservas</h2>
@@ -177,26 +206,6 @@
 <button class="admin-btn secondary" data-res-quick="incomplete" type="button">Incompletas</button>
 <button class="admin-btn secondary" data-res-quick="pending" type="button">Pendiente de confirmación</button>
 <button class="admin-btn secondary" data-res-quick="unassigned" type="button">Sin asignación</button>
-</div>
-</div>
-<div class="res-modal" hidden="" id="res-detail-modal">
-<div class="res-modal-backdrop" data-res-modal-close=""></div>
-<div aria-labelledby="res-modal-title" aria-modal="true" class="res-modal-dialog" role="dialog">
-<header class="res-modal-head">
-<div>
-<h3 id="res-modal-title"></h3>
-<p class="res-modal-meta"><span class="admin-badge" id="res-modal-ops"></span> <span id="res-modal-channel"></span></p>
-</div>
-<div class="res-modal-head-actions">
-<button aria-label="Editar reserva" class="res-icon-btn" id="btn-res-modal-edit" title="Editar reserva" type="button">
-<svg aria-hidden="true" fill="none" height="18" viewBox="0 0 24 24" width="18"><path d="M4 20h4l10.5-10.5a1.5 1.5 0 0 0 0-2.12l-1.88-1.88a1.5 1.5 0 0 0-2.12 0L4 16v4z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/></svg>
-</button>
-<button aria-label="Cerrar" class="res-icon-btn" data-res-modal-close="" id="btn-res-modal-close" title="Cerrar" type="button">×</button>
-</div>
-</header>
-<div class="res-form-banner" hidden="" id="res-modal-banner" role="status"></div>
-<div id="res-detail-read"></div>
-<div hidden="" id="res-detail-edit"></div>
 </div>
 </div>
 <section class="admin-panel admin-panel--nested" hidden="" id="res-editor">
@@ -285,8 +294,48 @@
 </div>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-agenda">
+<header class="ops-dash-head">
+<div>
 <h2>Agenda</h2>
-<p class="ops-placeholder">La interfaz de calendario se implementa en una fase siguiente. El modelo y la API ya contemplan estado operativo por experiencia, colores, No show individual y corrección por Administración.</p>
+<p aria-live="polite" class="ops-dash-date" id="ops-agenda-date-label"></p>
+</div>
+<button class="admin-btn" hidden="" id="btn-agenda-new" type="button">Nueva reserva</button>
+</header>
+<div class="ops-agenda-controls">
+<div aria-label="Vista de la agenda" class="ops-agenda-views" role="group">
+<button aria-pressed="false" class="admin-btn secondary" data-agenda-mode="day" type="button">Día</button>
+<button aria-pressed="true" class="admin-btn secondary" data-agenda-mode="week" type="button">Semana</button>
+<button aria-pressed="false" class="admin-btn secondary" data-agenda-mode="month" type="button">Mes</button>
+</div>
+<div class="ops-agenda-nav">
+<button class="admin-btn secondary" id="btn-agenda-prev" type="button">Semana anterior</button>
+<button class="admin-btn secondary" id="btn-agenda-today" type="button">Hoy</button>
+<button class="admin-btn secondary" id="btn-agenda-next" type="button">Semana siguiente</button>
+<input aria-label="Fecha de la agenda" id="ops-agenda-date" type="date"/>
+</div>
+</div>
+<div aria-label="Filtros de la agenda" class="ops-agenda-filters" role="group">
+<label for="ops-agenda-responsible">Responsable<select id="ops-agenda-responsible"><option value="">Todos</option></select></label>
+<label for="ops-agenda-experience">Experiencia<select id="ops-agenda-experience"><option value="">Todas</option></select></label>
+<label for="ops-agenda-status">Estado operativo<select id="ops-agenda-status"><option value="">Todos</option></select></label>
+</div>
+<p aria-live="polite" class="admin-meta ops-agenda-message" id="ops-agenda-message"></p>
+<div class="admin-table-wrap" hidden="" id="ops-agenda-daily">
+<table class="admin-table ops-board-table">
+<thead>
+<tr>
+<th>Hora</th>
+<th>Experiencia</th>
+<th>Pasajeros</th>
+<th>Idioma</th>
+<th>Responsable</th>
+<th>Estado operativo</th>
+</tr>
+</thead>
+<tbody id="ops-agenda-body"></tbody>
+</table>
+</div>
+<div aria-label="Calendario de actividades" class="ops-calendar-wrap" id="ops-agenda-calendar" role="region" tabindex="0"></div>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-guides">
 <h2>Guías</h2>
@@ -377,6 +426,26 @@
 </table>
 </div>
 </section>
+<div class="res-modal" hidden="" id="res-detail-modal">
+<div class="res-modal-backdrop" data-res-modal-close=""></div>
+<div aria-labelledby="res-modal-title" aria-modal="true" class="res-modal-dialog" role="dialog">
+<header class="res-modal-head">
+<div>
+<h3 id="res-modal-title"></h3>
+<p class="res-modal-meta"><span class="admin-badge" id="res-modal-ops"></span> <span id="res-modal-channel"></span></p>
+</div>
+<div class="res-modal-head-actions">
+<button aria-label="Editar reserva" class="res-icon-btn" id="btn-res-modal-edit" title="Editar reserva" type="button">
+<svg aria-hidden="true" fill="none" height="18" viewBox="0 0 24 24" width="18"><path d="M4 20h4l10.5-10.5a1.5 1.5 0 0 0 0-2.12l-1.88-1.88a1.5 1.5 0 0 0-2.12 0L4 16v4z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/></svg>
+</button>
+<button aria-label="Cerrar" class="res-icon-btn" data-res-modal-close="" id="btn-res-modal-close" title="Cerrar" type="button">×</button>
+</div>
+</header>
+<div class="res-form-banner" hidden="" id="res-modal-banner" role="status"></div>
+<div id="res-detail-read"></div>
+<div hidden="" id="res-detail-edit"></div>
+</div>
+</div>
 <section class="admin-panel" hidden="" id="view-detail">
 <h2>Detalle de pago</h2>
 <div class="admin-detail-grid" id="detail-summary"></div>
@@ -407,10 +476,11 @@
 </div>
 </div>
 <script src="payments-api-config.js?v=20261210phase1ui"></script>
-<script src="admin.js?v=20261210phase1ui"></script>
-<script src="admin-ops-nav.js?v=20261210phase1ui"></script>
+<script src="admin.js?v=20261211dash2"></script>
+<script src="admin-ops-nav.js?v=20261211dash2"></script>
 <script src="admin-ops-users.js?v=20261210phase1ui"></script>
-<script src="admin-ops-reservations.js?v=20261211res14"></script>
+<script src="admin-ops-reservations.js?v=20261211dash2"></script>
+<script src="admin-ops-board.js?v=20261211agenda1"></script>
 <script src="admin-ops-notices.js?v=20261211res11"></script>
 </body>
 </html>

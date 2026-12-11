@@ -84,6 +84,7 @@
       if (login) node.hidden = true;
     });
     if (name === "payments" && el("view-payments")) el("view-payments").hidden = false;
+    if (name === "dashboard" && el("view-ops-dashboard")) el("view-ops-dashboard").hidden = false;
     if (name === "guide" && el("view-ops-guide-gate")) el("view-ops-guide-gate").hidden = false;
   }
 
@@ -590,8 +591,7 @@
       showView("guide");
       return;
     }
-    showView("payments");
-    await loadPayments();
+    showView("dashboard");
   }
 
   function init() {
@@ -646,16 +646,17 @@
 
     el("btn-logout").addEventListener("click", async () => {
       await apiLogout();
-      currentUser = null;
+      applySession(null);
       csrfToken = "";
-      if (el("ops-user-label")) el("ops-user-label").textContent = "";
-      if (el("btn-logout")) el("btn-logout").hidden = true;
       showView("login");
       setStatus("", "");
       if (el("view-detail")) el("view-detail").hidden = true;
       if (el("report-wrap")) el("report-wrap").hidden = true;
     });
 
+    document.querySelectorAll('[data-ops-module="payments"]').forEach((btn) => {
+      btn.addEventListener("click", () => loadPayments());
+    });
     el("btn-refresh").addEventListener("click", () => loadPayments());
     el("btn-generate-report").addEventListener("click", () => generateReport());
     el("btn-download-report").addEventListener("click", () => {

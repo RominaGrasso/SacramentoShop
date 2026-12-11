@@ -577,7 +577,7 @@
   function renderReadView(reservation) {
     const box = el("res-detail-read");
     if (!box || !reservation) return;
-    const live = (reservation.items || []).filter((i) => !i.cancelledAt);
+    const live = (reservation.items || []).filter((i) => !i.cancelledAt || i.id === modalFocusItemId);
     const focus = live.find((i) => i.id === modalFocusItemId) || live[0];
     const customer = reservation.customer || {};
     const name = [customer.firstName, customer.lastName].filter(Boolean).join(" ");
@@ -645,8 +645,8 @@
     }
   }
 
-  async function closeModal() {
-    if (modalEditing && dirtySeed && snapshot() !== dirtySeed) {
+  async function closeModal({ force = false } = {}) {
+    if (!force && modalEditing && dirtySeed && snapshot() !== dirtySeed) {
       if (!window.confirm("Hay cambios sin guardar. ¿Cerrar y descartarlos?")) return;
     }
     modalEditing = false;
@@ -848,6 +848,7 @@
           if (modalEditing) renderEditor(data.reservation, { inModal: true });
           else renderEditor(data.reservation);
           await loadList();
+          window.dispatchEvent(new CustomEvent("ops-reservation-changed"));
         } catch (e) {
           banner(e.message, "error");
         }
@@ -953,7 +954,7 @@
     }
   }
 
-  async function openDetail(id) {
+  async function openDetail(id, itemId) {
     if (el("res-editor") && !el("res-editor").hidden && dirtySeed && snapshot() !== dirtySeed) {
       if (!window.confirm("Hay cambios sin guardar. ¿Cerrar la ficha actual?")) return;
     }
@@ -964,7 +965,8 @@
       if (!activities.length) await loadCatalog();
       const data = await opsFetch(`/api/ops/reservations/${id}`);
       current = data.reservation;
-      modalFocusItemId = data.reservation.items?.find((i) => !i.cancelledAt)?.id || null;
+      modalFocusItemId = data.reservation.items?.find((i) => i.id === itemId)?.id ||
+        data.reservation.items?.find((i) => !i.cancelledAt)?.id || null;
       banner("", "");
       showModalRead(data.reservation);
     } catch (e) {
@@ -1016,6 +1018,7 @@
       }
       current = data.reservation;
       await loadList();
+      window.dispatchEvent(new CustomEvent("ops-reservation-changed"));
       if (isModalOpen() || modalEditing) {
         showModalRead(data.reservation);
         banner("Cambios guardados.", "ok");
@@ -1156,6 +1159,7 @@
         const data = await opsFetch(`/api/ops/reservations/${current.id}/cancel`, { method: "POST", json: {} });
         current = data.reservation;
         await loadList();
+        window.dispatchEvent(new CustomEvent("ops-reservation-changed"));
         if (isModalOpen()) showModalRead(data.reservation);
         else renderEditor(data.reservation);
         banner("Reserva cancelada.", "ok");
@@ -1171,8 +1175,10 @@
   }
 
   bind();
+  window.SacramentoOpsReservations = { openDetail };
   window.addEventListener("ops-auth-ready", (ev) => {
     role = ev.detail?.role || "";
+    if (!role && isModalOpen()) closeModal({ force: true });
     if (role === "admin" || role === "operations" || role === "finance") {
       if (el("btn-res-new")) el("btn-res-new").hidden = role === "finance";
     }

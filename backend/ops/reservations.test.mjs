@@ -12,7 +12,7 @@ import { CSRF_COOKIE } from "./cookie-config.js";
 import { addMoney, parseMoney, parseNonNegativeMoney, toCents } from "./money.js";
 import { assertTransition } from "./reservation-states.js";
 import { DEFAULT_OPS_NOTICES, PUBLIC_ACTIVITY_CATALOG, publicExperienceUrlEs } from "./public-activity-catalog.js";
-import { derivedOpsStatus } from "./reservation-service.js";
+import { addYmd, derivedOpsStatus, ymdInOpsTz } from "./reservation-service.js";
 
 loadBackendEnv();
 
@@ -103,7 +103,7 @@ test("booking transitions reject paid-as-confirmed coupling", () => {
   assert.doesNotThrow(() => assertTransition("payment", "unpaid", "paid"));
 });
 
-test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
+async function setupReservationsIntegration(t) {
   await applyOpsMigrations();
   const pool = getOpsPool();
   const app = express();
@@ -139,6 +139,11 @@ test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
     server.close();
   });
 
+  return { pool, url, suffix, financeEmail, guideEmail, walking, login, adminEmail };
+}
+
+test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
+  const { pool, url, suffix, financeEmail, guideEmail, walking, login, adminEmail } = await setupReservationsIntegration(t);
   const adminCookies = await login(adminEmail);
   const peerCookies = await login(adminEmail);
 
@@ -767,4 +772,91 @@ test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
     });
     assert.equal(steal.status, 403);
   });
+});
+
+test("ops board counts unique departures and skips cancelled or no-guide-needed", { skip: !hasDb }, async (t) => {
+    const { pool, url, suffix, guideEmail, walking, login, adminEmail } = await setupReservationsIntegration(t);
+    const adminCookies = await login(adminEmail);
+    const today = ymdInOpsTz();
+    const tomorrow = addYmd(today, 1);
+    const start = new Date(`${today}T23:30:00-03:00`).toISOString();
+    const later = new Date(`${today}T18:00:00-03:00`).toISOString();
+    const boardUrl = `${url}/api/ops/catalog/board?date=${today}`;
+    const before = await jsonFetch(boardUrl, { cookies: adminCookies });
+    assert.equal(before.status, 200);
+    const guide = await pool.query(`INSERT INTO ops.guides (display_name) VALUES ($1) RETURNING id`, [`Board ${suffix}`]);
+    const provider = await pool.query(`INSERT INTO ops.providers (name) VALUES ($1) RETURNING id`, [`Board ${suffix}`]);
+    const create = (item) => jsonFetch(`${url}/api/ops/reservations`, {
+      method: "POST",
+      cookies: adminCookies,
+      body: { channelCode: "web", items: [{
+        activityId: walking.rows[0].id,
+        adultCount: 1,
+        unitAmount: "10.00",
+        pricingKind: "per_person",
+        ...item
+      }] }
+    });
+    const sharedBody = {
+      language: "es",
+      requestedStart: start,
+      guideAssignment: guide.rows[0].id
+    };
+    const a = await create(sharedBody);
+    const b = await create(sharedBody);
+    assert.equal(a.status, 201);
+    assert.equal(b.status, 201);
+    const sharedSlot = a.data.reservation.items[0].departureId;
+    assert.ok(sharedSlot);
+    assert.equal(sharedSlot, b.data.reservation.items[0].departureId);
+    for (const { data: { reservation } } of [a, b]) {
+      const completed = await jsonFetch(`${url}/api/ops/reservations/${reservation.id}/items/${reservation.items[0].id}/ops-status`, {
+        method: "PATCH", cookies: adminCookies, body: { opsStatus: "completed" }
+      });
+      assert.equal(completed.status, 200);
+    }
+    const none = await create({ language: "en", requestedDate: today, adultCount: 2, guideAssignment: "none" });
+    const pending = await create({ requestedStart: later });
+    const external = await create({ language: "pt", requestedStart: later, guideAssignment: `provider:${provider.rows[0].id}` });
+    const nextDay = await create({ requestedDate: tomorrow });
+    const doomed = await create({ requestedStart: later, adultCount: 4 });
+    assert.equal(none.status, 201);
+    assert.equal(pending.status, 201);
+    assert.equal(external.status, 201);
+    assert.equal(nextDay.status, 201);
+    assert.equal(doomed.status, 201);
+    const cancellation = await jsonFetch(`${url}/api/ops/reservations/${doomed.data.reservation.id}/cancel`, {
+      method: "POST",
+      cookies: adminCookies,
+      body: {}
+    });
+    assert.equal(cancellation.status, 200);
+    const board = await jsonFetch(boardUrl, { cookies: adminCookies });
+    assert.equal(board.status, 200);
+    assert.equal(board.data.timezone, "America/Montevideo");
+    assert.deepEqual(board.data.kpis, {
+      experiencesToday: before.data.kpis.experiencesToday + 4,
+      passengersToday: before.data.kpis.passengersToday + 6,
+      completedToday: before.data.kpis.completedToday + 1,
+      withoutResponsibleToday: before.data.kpis.withoutResponsibleToday + 1
+    });
+    const sharedRows = board.data.todayItems.filter((item) => item.slotKey === sharedSlot);
+    assert.equal(sharedRows.length, 1);
+    assert.equal(sharedRows[0].reservations.length, 2);
+    assert.equal(sharedRows[0].passengerCount, 2);
+    assert.equal(sharedRows[0].localTime, "23:30");
+    const noneRow = board.data.todayItems.find((item) => item.itemId === none.data.reservation.items[0].id);
+    assert.equal(noneRow.localTime, null);
+    assert.equal(noneRow.needsResponsible, false);
+    assert.equal(noneRow.responsibleLabel, "No requiere responsable");
+    assert.equal(board.data.tomorrow.date, tomorrow);
+    assert.equal(board.data.tomorrow.experiences, before.data.tomorrow.experiences + 1);
+    const agenda = await jsonFetch(`${url}/api/ops/catalog/agenda?from=${today}&to=${today}`, { cookies: adminCookies });
+    assert.equal(agenda.status, 200);
+    assert.equal(agenda.data.activities.find((item) => item.itemId === doomed.data.reservation.items[0].id).opsStatus, "cancelled");
+    assert.ok(agenda.data.activities.every((item) => item.requestedDate === today));
+    const invalid = await jsonFetch(`${url}/api/ops/catalog/board?date=2026-02-31`, { cookies: adminCookies });
+    assert.equal(invalid.status, 400);
+    const guideDenied = await jsonFetch(boardUrl, { cookies: await login(guideEmail) });
+    assert.equal(guideDenied.status, 403);
 });

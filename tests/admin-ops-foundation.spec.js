@@ -11,6 +11,10 @@ test.describe("Admin operations foundation", () => {
     expect(html).toContain("admin.js");
     expect(html).toContain("admin-ops-nav.js");
     expect(html).toContain("admin-ops-notices.js");
+    expect(html).toContain("admin-ops-board.js");
+    expect(html).toContain("Experiencias de hoy");
+    expect(html).toContain("Actividades de hoy");
+    expect(html).toContain("ops-agenda-body");
     expect(html).toContain("Avisos operativos");
     expect(html).toContain("Importe a cobrar al pasajero");
     expect(html).toContain('id="res-detail-modal"');
@@ -35,7 +39,7 @@ test.describe("Admin operations foundation", () => {
   });
 
   test("admin and set-password share the saturated blue palette", async ({ request }) => {
-    const cssRes = await request.get("/Home/admin.css?v=20261211res13");
+    const cssRes = await request.get("/Home/admin.css?v=20261211agenda1");
     expect(cssRes.status()).toBe(200);
     const css = await cssRes.text();
     expect(css).toContain("--admin-blue: #2878c8");
@@ -47,12 +51,12 @@ test.describe("Admin operations foundation", () => {
     expect(css).not.toContain("#66a6e6");
     const admin = await request.get("/Home/admin.html");
     const password = await request.get("/Home/admin-set-password.html");
-    expect(await admin.text()).toContain("admin.css?v=20261211res13");
-    expect(await password.text()).toContain("admin.css?v=20261211res13");
+    expect(await admin.text()).toContain("admin.css?v=20261211agenda1");
+    expect(await password.text()).toContain("admin.css?v=20261211dash1");
   });
 
   test("reservation form links to Spanish public experience pages", async ({ request }) => {
-    const js = await (await request.get("/Home/admin-ops-reservations.js?v=20261211res14")).text();
+    const js = await (await request.get("/Home/admin-ops-reservations.js?v=20261211dash2")).text();
     expect(js).toContain("Ver experiencia en la web");
     expect(js).toContain('target="_blank"');
     expect(js).toContain("Consultá la descripción y los servicios incluidos en esta experiencia");

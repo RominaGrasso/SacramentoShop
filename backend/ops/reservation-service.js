@@ -1456,26 +1456,178 @@ export async function updateItemOpsStatus(client, actor, reservationId, itemId, 
   return getReservationBundle(client, reservationId);
 }
 
+export const OPS_TIMEZONE = "America/Montevideo";
+
+export function ymdInOpsTz(value = new Date()) {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: OPS_TIMEZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).format(value instanceof Date ? value : new Date(value));
+}
+
+export function addYmd(ymd, days) {
+  const [year, month, day] = String(ymd).split("-").map(Number);
+  const dt = new Date(Date.UTC(year, month - 1, day + Number(days || 0)));
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-${String(dt.getUTCDate()).padStart(2, "0")}`;
+}
+
+function localDateForItem(row) {
+  if (row.requested_start) return ymdInOpsTz(row.requested_start);
+  return toYmd(row.requested_date);
+}
+
+function localTimeForItem(row) {
+  const start = row.departure_starts_at || row.requested_start;
+  if (start) {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: OPS_TIMEZONE,
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(new Date(start));
+  }
+  const hm = toHm(row.requested_time);
+  return hm || null;
+}
+
+function lacksResponsible(row) {
+  if (row.responsible_kind === "none") return false;
+  if (row.assigned_guide_id) return false;
+  if (row.assigned_provider_id) return false;
+  return true;
+}
+
+function mapAgendaRow(row) {
+  const cancelled = Boolean(row.cancelled_at) || row.ops_status === "cancelled" ||
+    row.booking_status === "cancelled" || row.departure_status === "cancelled";
+  const ops = cancelled ? "cancelled" : derivedOpsStatus({
+    ...row,
+    requested_start: row.departure_starts_at || row.requested_start
+  });
+  const assignedGuideName = row.assigned_guide_name ? String(row.assigned_guide_name).split(/\s+/)[0] : null;
+  let responsibleLabel = "Sin responsable";
+  const responsibleKey = row.assigned_guide_id ? `guide:${row.assigned_guide_id}`
+    : row.assigned_provider_id ? `provider:${row.assigned_provider_id}`
+    : row.responsible_kind === "none" ? "none" : "pending";
+  if (assignedGuideName) responsibleLabel = assignedGuideName;
+  else if (row.assigned_provider_name) responsibleLabel = row.assigned_provider_name;
+  else if (row.responsible_kind === "none") responsibleLabel = "No requiere responsable";
+  return {
+    itemId: row.id,
+    reservationId: row.reservation_id,
+    publicCode: row.public_code,
+    customerName: [row.customer_first_name, row.customer_last_name].filter(Boolean).join(" ") || null,
+    activityName: row.activity_name,
+    activitySlug: row.activity_slug,
+    requestedStart: row.requested_start,
+    requestedDate: row.departure_starts_at ? ymdInOpsTz(row.departure_starts_at) : localDateForItem(row),
+    localTime: localTimeForItem(row),
+    durationMinutes: row.duration_minutes,
+    language: row.departure_language || row.language || null,
+    passengerCount: paxFromItem(row),
+    opsStatus: ops,
+    opsStatusLabel: ITEM_OPS_LABELS[ops] || ops,
+    opsStatusColor: ITEM_OPS_COLORS[ops] || null,
+    paymentOpsStatus: row.payment_ops_status,
+    bookingStatus: row.booking_status,
+    responsibleKind: row.responsible_kind,
+    assignedGuideName,
+    assignedProviderName: row.assigned_provider_name || null,
+    responsibleLabel,
+    responsibleKey,
+    responsibleFilterLabel: row.assigned_guide_name || responsibleLabel,
+    departureId: row.departure_id || null,
+    slotKey: row.departure_id || row.id,
+    cancelled,
+    needsResponsible: !cancelled && lacksResponsible(row)
+  };
+}
+
+export function groupAgendaItems(items) {
+  const slots = new Map();
+  for (const item of items) {
+    const key = `${item.requestedDate}:${item.slotKey}`;
+    const list = slots.get(key) || [];
+    list.push(item);
+    slots.set(key, list);
+  }
+  return sortBoardItems([...slots.values()].map((group) => {
+    const active = group.filter((item) => !item.cancelled);
+    const members = active.length ? active : group;
+    const first = members[0];
+    const knownPax = members.map((item) => item.passengerCount).filter((pax) => pax != null);
+    const mixed = members.some((item) => item.opsStatus !== first.opsStatus);
+    const responsible = members.find((item) => item.assignedGuideName || item.assignedProviderName) ||
+      members.find((item) => item.needsResponsible) || first;
+    return {
+      ...first,
+      localTime: members.find((item) => item.localTime)?.localTime || null,
+      passengerCount: knownPax.length ? knownPax.reduce((sum, pax) => sum + Number(pax), 0) : null,
+      language: members.every((item) => item.language === first.language) ? first.language : "mixed",
+      responsibleLabel: responsible.responsibleLabel,
+      responsibleKey: responsible.responsibleKey,
+      responsibleFilterLabel: responsible.responsibleFilterLabel,
+      needsResponsible: members.some((item) => item.needsResponsible),
+      opsStatus: mixed ? "mixed" : first.opsStatus,
+      opsStatusLabel: mixed ? "Estados mixtos" : first.opsStatusLabel,
+      opsStatusColor: mixed ? null : first.opsStatusColor,
+      reservations: members.map(({ reservationId, itemId, publicCode, customerName }) => ({
+        reservationId, itemId, publicCode, customerName
+      }))
+    };
+  }));
+}
+
+function summarizeBoardDay(activities) {
+  return {
+    experiences: activities.length,
+    passengers: activities.reduce((sum, item) => sum + Number(item.passengerCount || 0), 0),
+    completed: activities.filter((item) => item.opsStatus === "completed").length,
+    withoutResponsible: activities.filter((item) => item.needsResponsible).length
+  };
+}
+
+function sortBoardItems(items) {
+  return [...items].sort((a, b) => {
+    if (a.requestedDate !== b.requestedDate) return (a.requestedDate || "").localeCompare(b.requestedDate || "");
+    if (Boolean(a.localTime) !== Boolean(b.localTime)) return a.localTime ? -1 : 1;
+    if (a.localTime && b.localTime && a.localTime !== b.localTime) return a.localTime.localeCompare(b.localTime);
+    return String(a.activityName || "").localeCompare(String(b.activityName || ""), "es");
+  });
+}
+
+function validateAgendaDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+      value.startsWith("0000") || addYmd(value, 0) !== value) {
+    throw httpError(400, "Ingresá una fecha válida.");
+  }
+  return value;
+}
+
 export async function listAgendaItems(client, query = {}) {
   const params = [];
   const clauses = ["true"];
-  if (query.from) {
-    params.push(query.from);
-    clauses.push(`(i.requested_start >= $${params.length}::timestamptz OR i.requested_date >= $${params.length}::date)`);
+  const localDate = `COALESCE((COALESCE(d.starts_at, i.requested_start) AT TIME ZONE '${OPS_TIMEZONE}')::date, i.requested_date)`;
+  for (const [key, comparison] of [["from", ">="], ["to", "<="]]) {
+    if (query[key] === undefined) continue;
+    params.push(validateAgendaDate(query[key]));
+    clauses.push(`${localDate} ${comparison} $${params.length}::date`);
   }
-  if (query.to) {
-    params.push(query.to);
-    clauses.push(`(i.requested_start <= $${params.length}::timestamptz OR i.requested_date <= $${params.length}::date)`);
-  }
+  const bounded = query.from != null && query.to != null && params[0] <= params[1] &&
+    addYmd(params[0], 31) >= params[1];
   const result = await client.query(
     `SELECT i.*, a.slug AS activity_slug, a.name AS activity_name,
             r.public_code, r.payment_ops_status, r.booking_status,
+            d.starts_at AS departure_starts_at, d.status AS departure_status, d.language AS departure_language,
             c.first_name AS customer_first_name, c.last_name AS customer_last_name,
             lead.guide_id AS assigned_guide_id, lead.display_name AS assigned_guide_name,
             prov.provider_id AS assigned_provider_id, prov.provider_name AS assigned_provider_name
      FROM ops.reservation_items i
      JOIN ops.activities a ON a.id = i.activity_id
      JOIN ops.reservations r ON r.id = i.reservation_id
+     LEFT JOIN ops.departures d ON d.id = i.departure_id
      LEFT JOIN ops.customers c ON c.id = r.customer_id
      LEFT JOIN LATERAL (
        SELECT da.guide_id, g.display_name
@@ -1494,30 +1646,40 @@ export async function listAgendaItems(client, query = {}) {
        LIMIT 1
      ) prov ON true
      WHERE (${clauses.join(") AND (")})
-     ORDER BY i.requested_start NULLS LAST, i.created_at
-     LIMIT 500`,
+     ORDER BY COALESCE(d.starts_at, i.requested_start) NULLS LAST, i.created_at, i.id
+     ${bounded ? "" : "LIMIT 500"}`,
     params
   );
-  return result.rows.map((row) => {
-    const ops = derivedOpsStatus(row);
-    return {
-      itemId: row.id,
-      reservationId: row.reservation_id,
-      publicCode: row.public_code,
-      customerName: [row.customer_first_name, row.customer_last_name].filter(Boolean).join(" ") || null,
-      activityName: row.activity_name,
-      activitySlug: row.activity_slug,
-      requestedStart: row.requested_start,
-      durationMinutes: row.duration_minutes,
-      opsStatus: ops,
-      opsStatusLabel: ITEM_OPS_LABELS[ops] || ops,
-      opsStatusColor: ITEM_OPS_COLORS[ops] || null,
-      paymentOpsStatus: row.payment_ops_status,
-      responsibleKind: row.responsible_kind,
-      assignedGuideName: row.assigned_guide_name ? String(row.assigned_guide_name).split(/\s+/)[0] : null,
-      assignedProviderName: row.assigned_provider_name || null
-    };
-  });
+  return result.rows.map(mapAgendaRow);
+}
+
+export async function getOpsBoard(client, query = {}) {
+  const today = query.date === undefined ? ymdInOpsTz() : validateAgendaDate(query.date);
+  const tomorrow = addYmd(today, 1);
+  const items = await listAgendaItems(client, { from: today, to: tomorrow });
+  const forDate = (ymd) => groupAgendaItems(items.filter((item) => item.requestedDate === ymd && !item.cancelled));
+  const todayItems = forDate(today);
+  const tomorrowItems = forDate(tomorrow);
+  const todaySummary = summarizeBoardDay(todayItems);
+  const tomorrowSummary = summarizeBoardDay(tomorrowItems);
+  return {
+    timezone: OPS_TIMEZONE,
+    today,
+    kpis: {
+      experiencesToday: todaySummary.experiences,
+      passengersToday: todaySummary.passengers,
+      completedToday: todaySummary.completed,
+      withoutResponsibleToday: todaySummary.withoutResponsible
+    },
+    todayItems,
+    tomorrow: {
+      date: tomorrow,
+      experiences: tomorrowSummary.experiences,
+      passengers: tomorrowSummary.passengers,
+      withoutResponsible: tomorrowSummary.withoutResponsible,
+      items: tomorrowItems.slice(0, 6)
+    }
+  };
 }
 
 export async function listOpsNotices(client) {

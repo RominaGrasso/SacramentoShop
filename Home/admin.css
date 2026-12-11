@@ -1015,3 +1015,252 @@ body *:not(.mono) {
     grid-template-columns: 1fr;
   }
 }
+
+.ops-dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.ops-dash-head h2 {
+  margin: 0;
+}
+
+.ops-dash-date {
+  margin: 0.2rem 0 0;
+  color: var(--admin-ink-muted);
+  font-size: 0.92rem;
+}
+
+.ops-kpi {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.65rem;
+  margin-bottom: 1.25rem;
+}
+
+.ops-kpi-card {
+  background: var(--admin-blue-soft);
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 12px;
+  padding: 0.7rem 0.8rem;
+}
+
+.ops-kpi-card p {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--admin-ink-muted);
+}
+
+.ops-kpi-card strong {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 1.45rem;
+  color: var(--admin-ink);
+}
+
+.ops-dash-section h3 {
+  margin: 0 0 0.55rem;
+  font-size: 1rem;
+}
+
+.ops-board-reservations summary {
+  cursor: pointer;
+}
+
+.ops-board-reservations ul {
+  margin: 0.35rem 0 0;
+  padding-left: 1.25rem;
+}
+
+.ops-board-table tbody tr:hover {
+  background: var(--admin-blue-soft);
+}
+
+.ops-board-table tbody tr.is-cancelled {
+  opacity: 0.55;
+}
+
+.ops-board-sub {
+  font-size: 0.78rem;
+  color: var(--admin-ink-muted);
+}
+
+.ops-time-missing {
+  color: var(--admin-ink-muted);
+  font-weight: 600;
+}
+
+.ops-status-pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--admin-ink);
+}
+
+.ops-tomorrow {
+  margin-top: 1.25rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 12px;
+  background: var(--admin-blue-soft);
+}
+
+.ops-tomorrow h3 {
+  margin: 0 0 0.35rem;
+}
+
+.ops-tomorrow-meta {
+  margin: 0 0 0.5rem;
+  color: var(--admin-ink-muted);
+}
+
+.ops-tomorrow-list {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.ops-tomorrow-list li {
+  margin: 0.2rem 0;
+}
+
+.ops-agenda-controls,
+.ops-agenda-nav,
+.ops-agenda-views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.ops-agenda-controls {
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.ops-agenda-views [aria-pressed="true"] {
+  background: var(--admin-blue-active);
+  border-color: var(--admin-blue-active);
+  color: var(--admin-white);
+}
+
+.ops-agenda-nav input[type="date"] {
+  height: 40px;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 8px;
+  padding: 0 0.5rem;
+}
+
+.ops-agenda-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  gap: 0.5rem;
+  margin: 0.65rem 0;
+  max-width: 760px;
+}
+
+.ops-agenda-filters label {
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.ops-agenda-filters select {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+  min-height: 36px;
+  padding: 0.3rem 0.45rem;
+  color: var(--admin-ink);
+  background: var(--admin-white);
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 8px;
+}
+
+.ops-agenda-message {
+  margin: 0.55rem 0;
+}
+
+.ops-calendar-wrap {
+  overflow: auto;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 10px;
+}
+
+.ops-calendar {
+  width: 100%;
+  min-width: 770px;
+  table-layout: fixed;
+  border-collapse: collapse;
+}
+
+.ops-calendar th {
+  padding: 0.5rem 0.3rem;
+  background: var(--admin-blue-soft);
+  font-size: 0.8rem;
+}
+
+.ops-calendar td {
+  height: 6rem;
+  vertical-align: top;
+  padding: 0.35rem;
+  border: 1px solid var(--admin-blue-mid);
+}
+
+.ops-calendar .ops-calendar-outside {
+  color: var(--admin-ink-muted);
+  background: #f5f8fc;
+}
+
+.ops-calendar-today {
+  background: var(--admin-blue-soft);
+}
+
+.ops-calendar-day {
+  display: inline-block;
+  margin: 0 0 0.35rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.ops-calendar-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.ops-calendar-item {
+  border-radius: 6px;
+  margin-bottom: 0.3rem;
+  padding: 0.32rem 0.4rem;
+  background: var(--ops-event-color, var(--admin-blue-soft));
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.ops-calendar-item .admin-link-btn {
+  text-align: left;
+  color: var(--admin-ink);
+  font-size: inherit;
+}
+
+.ops-calendar-item small {
+  display: block;
+  color: var(--admin-ink-muted);
+}
+
+.ops-calendar-item details {
+  margin-top: 0.15rem;
+}
+
+@media (max-width: 800px) {
+  .ops-kpi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

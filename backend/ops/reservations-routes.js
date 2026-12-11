@@ -11,7 +11,9 @@ import {
   createDeparture,
   createOpsNotice,
   createReservation,
+  getOpsBoard,
   getReservationBundle,
+  groupAgendaItems,
   httpError,
   listActiveGuides,
   listActiveProviders,
@@ -298,11 +300,28 @@ export function createCatalogRouter() {
       const client = await pool.connect();
       try {
         const items = await listAgendaItems(client, req.query || {});
-        return res.json({ ok: true, items });
+        return res.json({ ok: true, items, activities: groupAgendaItems(items) });
       } finally {
         client.release();
       }
     } catch (err) {
+      if (err.statusCode === 400) return sendError(res, err);
+      return next(err);
+    }
+  });
+
+  router.get("/board", async (req, res, next) => {
+    try {
+      const pool = getOpsPool();
+      const client = await pool.connect();
+      try {
+        const board = await getOpsBoard(client, req.query || {});
+        return res.json({ ok: true, ...board });
+      } finally {
+        client.release();
+      }
+    } catch (err) {
+      if (err.statusCode === 400) return sendError(res, err);
       return next(err);
     }
   });

@@ -33,7 +33,8 @@
     Object.entries(PANELS).forEach(([key, id]) => {
       const node = $(id);
       if (!node) return;
-      node.hidden = key !== name;
+      const hidden = key !== name;
+      if (node.hidden !== hidden) node.hidden = hidden;
     });
     const detail = $("view-detail");
     if (detail && name !== "payments") detail.hidden = true;
@@ -53,6 +54,8 @@
     nav.hidden = !loggedIn || currentRole === "guide";
     if (loggedIn && $("view-payments") && !$("view-payments").hidden) {
       setModule("payments");
+    } else if (loggedIn && $("view-ops-dashboard") && !$("view-ops-dashboard").hidden) {
+      setModule("dashboard");
     }
   }
 
