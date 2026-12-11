@@ -69,13 +69,32 @@
     .admin-report-card { background: #fff; border: 1px solid var(--admin-salmon-200); border-radius: 10px; padding: 0.65rem; }
     .admin-report-card h4 { margin: 0 0 0.35rem; font-size: 0.95rem; color: var(--admin-salmon-700); }
     .admin-report-card p { margin: 0.2rem 0; font-size: 0.86rem; color: #614943; }
+    .ops-module-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
+    .ops-module-nav button { padding: 0.4rem 0.8rem; border-radius: 999px; border: 1px solid var(--admin-salmon-200); background: #fff; color: var(--admin-salmon-700); cursor: pointer; font-size: 0.85rem; }
+    .ops-module-nav button.is-active { background: var(--admin-salmon-400); border-color: var(--admin-salmon-400); color: #fff; }
+    .ops-placeholder { color: #68483f; font-size: 0.95rem; line-height: 1.45; }
+    @media (max-width: 640px) {
+      .admin-shell { margin: 0.5rem; padding: 0.75rem; }
+      .ops-module-nav button { flex: 1 1 calc(50% - 0.4rem); }
+    }
   </style>
 </head>
 <body>
 <div class="admin-shell">
 <div class="admin-wrap">
-<h1>Admin — Pagos</h1>
+<h1>Admin — Sacramento Adventures</h1>
 <p class="admin-meta">API base: <strong id="api-base-display">—</strong> · <a href="index.html">Volver al sitio</a></p>
+<nav aria-label="Módulos del admin" class="ops-module-nav" hidden="" id="ops-module-nav">
+<button data-ops-module="dashboard" type="button">Dashboard</button>
+<button data-ops-module="reservations" type="button">Reservas</button>
+<button data-ops-module="agenda" type="button">Agenda</button>
+<button data-ops-module="guides" type="button">Guías</button>
+<button data-ops-module="providers" type="button">Proveedores</button>
+<button data-ops-module="imports" type="button">Importaciones</button>
+<button aria-current="page" class="is-active" data-ops-module="payments" type="button">Pagos</button>
+<button data-ops-module="profitability" type="button">Rentabilidad</button>
+<button data-ops-module="settings" type="button">Configuración</button>
+</nav>
 <div hidden="" id="status-msg" role="alert"></div>
 <section class="admin-panel" id="view-login">
 <h2>Iniciar sesión</h2>
@@ -199,6 +218,38 @@
 </div>
 </div>
 </section>
+<section class="admin-panel" hidden="" id="view-ops-dashboard">
+<h2>Dashboard</h2>
+<p class="ops-placeholder">Cimientos listos. El tablero operativo se implementa en una fase siguiente. No hay datos de clientes en este entorno.</p>
+</section>
+<section class="admin-panel" hidden="" id="view-ops-reservations">
+<h2>Reservas</h2>
+<p class="ops-placeholder">La gestión de reservas (completas o incompletas, ítems y salidas) se habilitará después de la autenticación segura. Pagos Plexo no se modifica aquí.</p>
+</section>
+<section class="admin-panel" hidden="" id="view-ops-agenda">
+<h2>Agenda</h2>
+<p class="ops-placeholder">Calendario y conflictos de salidas: fase siguiente.</p>
+</section>
+<section class="admin-panel" hidden="" id="view-ops-guides">
+<h2>Guías</h2>
+<p class="ops-placeholder">El modelo ya contempla cuenta individual, asignación proposed y portal futuro. Alta de guías: fase siguiente.</p>
+</section>
+<section class="admin-panel" hidden="" id="view-ops-providers">
+<h2>Proveedores</h2>
+<p class="ops-placeholder">Actividades gestionadas por proveedores y costos por salida: fase siguiente.</p>
+</section>
+<section class="admin-panel" hidden="" id="view-ops-imports">
+<h2>Importaciones</h2>
+<p class="ops-placeholder">CSV y texto con previsualización: fase siguiente. Sin importación de datos reales ahora.</p>
+</section>
+<section class="admin-panel" hidden="" id="view-ops-profitability">
+<h2>Rentabilidad</h2>
+<p class="ops-placeholder">Importes históricos por reserva e ítem, independientes del catálogo. Informes: fase siguiente.</p>
+</section>
+<section class="admin-panel" hidden="" id="view-ops-settings">
+<h2>Configuración</h2>
+<p class="ops-placeholder">Zona horaria America/Montevideo. Usuarios y roles se activan con la autenticación D (proxy + cookie).</p>
+</section>
 <section class="admin-panel" hidden="" id="view-detail">
 <h2>Detalle de pago</h2>
 <div class="admin-detail-grid" id="detail-summary"></div>
@@ -230,6 +281,7 @@
 </div>
 <script src="payments-api-config.js?v=20260522perf"></script>
 <script src="admin.js?v=20260701plexdiag"></script>
+<script src="admin-ops-nav.js?v=20261210ops0"></script>
 <a aria-label="WhatsApp" class="whatsapp-float" href="https://wa.me/59898945542?text=Hello!%20I'm%20interested%20in%20your%20experiences%20in%20Colonia." rel="noopener noreferrer" target="_blank">
 <svg aria-hidden="true" fill="currentColor" height="34" viewbox="0 0 448 512" width="34" xmlns="http://www.w3.org/2000/svg"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 223.1-99.6 223.1-222 0-59.3-25.2-115-67.1-157zm-157 341.5c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1s54 81.2 54 130.5c0 101.8-82.8 184.6-184.5 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8s-14.4 18-17.6 21.7c-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7s-12.5-30.1-17.1-41.2c-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2s-9.7 1.4-14.8 6.9c-5.1 5.6-19.4 18-19.4 43.8s19.9 50.8 22.6 54.3c2.8 3.5 39.1 59.7 94.8 83.8 13.2 5.7 23.5 9.1 31.5 11.2 13.2 4.2 25.2 3.2 34.6 3.8 10.6 1.4 32.8-1.3 37.4-8.4 4.6-7.1 4.6-13.1 3.2-14.4-1.3-1.3-5.1-2.8-10.6-4.5z"></path></svg>
 </a>

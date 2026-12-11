@@ -6,13 +6,16 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check:mock-filter": "node scripts/verify-mock-filter.mjs"
+    "check:mock-filter": "node scripts/verify-mock-filter.mjs",
+    "ops:migrate": "node ops/migrate.js",
+    "ops:test": "node --test ops/ops.test.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "helmet": "^8.1.0",
-    "node-forge": "^1.3.1"
+    "node-forge": "^1.3.1",
+    "pg": "^8.23.1"
   }
 }

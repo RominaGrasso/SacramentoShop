@@ -23,6 +23,8 @@ Rejected browser origins are logged as `[cors] rejected origin: …` (disable wi
 ## Endpoints
 
 - `GET /health` — lightweight keep-alive (Render prewarm; no Plexo)
+- `GET /api/ops/health` — operations module; no auth; `{ ok, db, timezone }` (no secrets). Payments still start if Neon is unset.
+- `GET /api/ops/ready` — 503 if `DATABASE_URL` is set and the ping fails
 - `GET /api/payments/health` — public `{ ok: true }` only
 - `GET /api/payments/health/detail` — admin JWT; full Plexo/config diagnostic (former `/health` body)
 - `POST /api/payments/resolve`
@@ -50,6 +52,10 @@ Rejected browser origins are logged as `[cors] rejected origin: …` (disable wi
 ```
 
 Requires `RESEND_API_KEY`. Optional `AGENCIES_INQUIRY_EMAIL` (defaults to `NOTIFICATION_EMAIL` or `contacto@sacraadventures.com`).
+
+## Operations module (Neon)
+
+See `docs/operations-foundation.md`. Schema lives in `ops` and is migrated with `npm run ops:migrate` from `backend/`. Do not put `DATABASE_URL` in the frontend. Tests: `npm run ops:test`.
 
 ## Post-deploy checklist — Área de Agencias (`agencies.html`)
 

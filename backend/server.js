@@ -7,6 +7,7 @@ import dotenv from "dotenv";
 import forge from "node-forge";
 import { findReusableLink, upsertLink, updateStatusBySessionId, updatePaymentByFingerprint, updatePaymentBySessionId, findPaymentByFingerprint, listPayments, getPaymentBySessionId, canApplyPaymentStatusTransition, listActiveFingerprints } from "./store.js";
 import { createAgenciesInquiryHandler } from "./agenciesInquiryRoute.js";
+import { createOpsRouter } from "./ops/router.js";
 
 dotenv.config({ path: "backend/.env" });
 
@@ -202,6 +203,8 @@ app.use(express.json({ limit: "1mb" }));
 app.get("/health", (_req, res) => {
   res.status(200).json({ ok: true });
 });
+
+app.use("/api/ops", createOpsRouter());
 
 // Render logs only show stdout; the app had no request logging before, so POSTs looked "invisible".
 app.use((req, res, next) => {
