@@ -1,11 +1,13 @@
 /**
- * Admin pagos — API en Render (producción). Localhost solo en dev (localhost / 127.0.0.1).
+ * Admin pagos + ops auth. Sesión en cookie httpOnly (nunca localStorage/sessionStorage).
  * Cargar payments-api-config.js antes de este script.
- * Override opcional: window.SACRAMENTO_PAYMENTS_API_BASE
+ * Override opcional: window.SACRAMENTO_ADMIN_API_BASE
  */
 (function () {
-  const TOKEN_KEY = "sacramento_admin_jwt";
+  const CSRF_COOKIE = "sacramento_ops_csrf";
   let latestReportCsv = "";
+  let csrfToken = "";
+  let currentUser = null;
 
   const RESTAURANT_RULES = [
     { restaurant: "Bruma", patterns: ["bruma"] },
@@ -15,44 +17,74 @@
   ];
 
   function getApiBase() {
-    if (typeof window !== "undefined" && window.SacramentoPaymentsApi?.resolvePaymentsApiBase) {
-      return window.SacramentoPaymentsApi.resolvePaymentsApiBase();
+    if (typeof window !== "undefined" && window.SacramentoPaymentsApi?.resolveAdminApiBase) {
+      return window.SacramentoPaymentsApi.resolveAdminApiBase();
     }
     if (typeof window === "undefined") return "";
-    if (window.SACRAMENTO_PAYMENTS_API_BASE) {
-      return String(window.SACRAMENTO_PAYMENTS_API_BASE).replace(/\/+$/, "");
+    if (window.SACRAMENTO_ADMIN_API_BASE) {
+      return String(window.SACRAMENTO_ADMIN_API_BASE).replace(/\/+$/, "");
     }
     const host = window.location?.hostname || "";
     if (host === "localhost" || host === "127.0.0.1") {
-      return "http://localhost:8787";
+      return `http://${host}:8787`;
     }
-    return "https://sacramento-payments-test.onrender.com";
+    return "";
+  }
+
+  function readCookie(name) {
+    const parts = String(document.cookie || "").split(";");
+    for (const part of parts) {
+      const idx = part.indexOf("=");
+      if (idx < 0) continue;
+      const key = part.slice(0, idx).trim();
+      if (key !== name) continue;
+      try {
+        return decodeURIComponent(part.slice(idx + 1).trim());
+      } catch {
+        return part.slice(idx + 1).trim();
+      }
+    }
+    return "";
+  }
+
+  function getCsrf() {
+    return csrfToken || readCookie(CSRF_COOKIE) || "";
+  }
+
+  function apiHeaders(extra) {
+    const headers = Object.assign({ Accept: "application/json" }, extra || {});
+    const csrf = getCsrf();
+    if (csrf) headers["X-CSRF-Token"] = csrf;
+    return headers;
   }
 
   function el(id) {
     return document.getElementById(id);
   }
 
-  function getToken() {
-    try {
-      return localStorage.getItem(TOKEN_KEY) || "";
-    } catch {
-      return "";
-    }
-  }
-
-  function setToken(t) {
-    try {
-      if (t) localStorage.setItem(TOKEN_KEY, t);
-      else localStorage.removeItem(TOKEN_KEY);
-    } catch {
-      /* ignore */
-    }
-  }
-
   function showView(name) {
-    el("view-login").hidden = name !== "login";
-    el("view-payments").hidden = name !== "payments";
+    const login = name === "login";
+    if (el("view-login")) el("view-login").hidden = !login;
+    const authedPanels = [
+      "view-payments",
+      "view-ops-dashboard",
+      "view-ops-reservations",
+      "view-ops-agenda",
+      "view-ops-guides",
+      "view-ops-providers",
+      "view-ops-imports",
+      "view-ops-profitability",
+      "view-ops-settings",
+      "view-ops-guide-gate",
+      "view-detail"
+    ];
+    authedPanels.forEach((id) => {
+      const node = el(id);
+      if (!node) return;
+      if (login) node.hidden = true;
+    });
+    if (name === "payments" && el("view-payments")) el("view-payments").hidden = false;
+    if (name === "guide" && el("view-ops-guide-gate")) el("view-ops-guide-gate").hidden = false;
   }
 
   function setStatus(msg, kind) {
@@ -93,18 +125,40 @@
     };
   }
 
-  async function apiLogin(username, password) {
+  async function apiLogin(email, password) {
     const base = getApiBase();
-    const res = await fetch(`${base}/api/payments/admin/login`, {
+    const res = await fetch(`${base}/api/ops/auth/login`, {
       method: "POST",
+      credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password })
+      body: JSON.stringify({ email, password })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || `Login failed (${res.status})`);
     }
     return data;
+  }
+
+  async function apiMe() {
+    const base = getApiBase();
+    const res = await fetch(`${base}/api/ops/auth/me`, {
+      credentials: "include",
+      headers: apiHeaders()
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return null;
+    return data;
+  }
+
+  async function apiLogout() {
+    const base = getApiBase();
+    await fetch(`${base}/api/ops/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+      headers: apiHeaders({ "Content-Type": "application/json" }),
+      body: "{}"
+    }).catch(() => {});
   }
 
   async function apiFetchPayments(params) {
@@ -120,16 +174,16 @@
     if (params.sort) q.set("sort", params.sort);
     if (params.order) q.set("order", params.order);
 
-    const token = getToken();
     const res = await fetch(`${base}/api/payments/admin/payments?${q.toString()}`, {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
+      credentials: "include",
+      headers: apiHeaders()
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
-      setToken("");
       throw new Error("SESSION_EXPIRED");
+    }
+    if (res.status === 403) {
+      throw new Error("FORBIDDEN");
     }
     if (!res.ok) {
       throw new Error(data.error || `Request failed (${res.status})`);
@@ -156,15 +210,12 @@
 
   async function apiFetchPaymentDetail(sessionId) {
     const base = getApiBase();
-    const token = getToken();
     const res = await fetch(`${base}/api/payments/admin/payments/${encodeURIComponent(sessionId)}`, {
-      headers: {
-        Authorization: `Bearer ${token}`
-      }
+      credentials: "include",
+      headers: apiHeaders()
     });
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
-      setToken("");
       throw new Error("SESSION_EXPIRED");
     }
     if (!res.ok) {
@@ -509,15 +560,48 @@
     }
   }
 
-  function init() {
-    el("api-base-display").textContent = getApiBase();
+  function greetingFor(user) {
+    const first = user?.givenName || user?.firstName;
+    return first ? `¡Hola, ${first}!` : "¡Hola!";
+  }
 
-    if (getToken()) {
-      showView("payments");
-      loadPayments();
-    } else {
-      showView("login");
+  function applySession(data) {
+    currentUser = data?.user || null;
+    csrfToken = data?.csrf || getCsrf();
+    if (el("ops-user-label")) {
+      if (currentUser) {
+        const name = currentUser.fullName || currentUser.displayName || currentUser.email;
+        const role = currentUser.roleLabel || currentUser.role;
+        el("ops-user-label").textContent = `${name} · ${role}`;
+      } else {
+        el("ops-user-label").textContent = "";
+      }
     }
+    const hello = greetingFor(currentUser);
+    if (el("ops-dashboard-hello")) el("ops-dashboard-hello").textContent = hello;
+    if (el("ops-guide-hello")) el("ops-guide-hello").textContent = hello;
+    if (el("btn-logout")) el("btn-logout").hidden = !currentUser;
+    window.dispatchEvent(new CustomEvent("ops-auth-ready", { detail: currentUser }));
+  }
+
+  async function enterAuthenticated(data) {
+    applySession(data);
+    if (currentUser?.role === "guide") {
+      showView("guide");
+      return;
+    }
+    showView("payments");
+    await loadPayments();
+  }
+
+  function init() {
+    showView("login");
+    apiMe()
+      .then((data) => {
+        if (data?.user) return enterAuthenticated(data);
+        return null;
+      })
+      .catch(() => {});
 
     el("login-form").addEventListener("submit", async (ev) => {
       ev.preventDefault();
@@ -527,9 +611,7 @@
       el("btn-login").disabled = true;
       try {
         const data = await apiLogin(u, p);
-        if (data.token) setToken(data.token);
-        showView("payments");
-        await loadPayments();
+        await enterAuthenticated(data);
       } catch (e) {
         setStatus(e.message || "No se pudo iniciar sesión.", "error");
       } finally {
@@ -537,12 +619,41 @@
       }
     });
 
-    el("btn-logout").addEventListener("click", () => {
-      setToken("");
+    const forgot = el("login-forgot-form");
+    if (forgot) {
+      forgot.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        const email = el("login-forgot-email")?.value || el("login-user")?.value;
+        try {
+          const res = await fetch(`${getApiBase()}/api/ops/auth/forgot`, {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.error || "No se pudo enviar el enlace.");
+          if (data.resetUrl) {
+            setStatus(`Entorno local (sin email): ${data.resetUrl}`, "ok");
+          } else {
+            setStatus("Si la cuenta existe, vas a recibir un enlace para definir la contraseña.", "ok");
+          }
+        } catch (e) {
+          setStatus(e.message || "No se pudo enviar el enlace.", "error");
+        }
+      });
+    }
+
+    el("btn-logout").addEventListener("click", async () => {
+      await apiLogout();
+      currentUser = null;
+      csrfToken = "";
+      if (el("ops-user-label")) el("ops-user-label").textContent = "";
+      if (el("btn-logout")) el("btn-logout").hidden = true;
       showView("login");
       setStatus("", "");
-      el("view-detail").hidden = true;
-      el("report-wrap").hidden = true;
+      if (el("view-detail")) el("view-detail").hidden = true;
+      if (el("report-wrap")) el("report-wrap").hidden = true;
     });
 
     el("btn-refresh").addEventListener("click", () => loadPayments());
@@ -570,6 +681,12 @@
       }
     );
   }
+
+  window.SacramentoOpsAdmin = {
+    getApiBase,
+    apiHeaders,
+    getCsrf
+  };
 
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", init);

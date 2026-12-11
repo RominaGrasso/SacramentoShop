@@ -1,7 +1,8 @@
 /**
- * Modular Admin chrome only. Does not touch login, JWT, or payment fetches.
+ * Modular Admin chrome. Session cookies live in admin.js; this only switches panels.
  */
 (function () {
+  let currentRole = "";
   const PANELS = {
     payments: "view-payments",
     dashboard: "view-ops-dashboard",
@@ -11,7 +12,8 @@
     providers: "view-ops-providers",
     imports: "view-ops-imports",
     profitability: "view-ops-profitability",
-    settings: "view-ops-settings"
+    settings: "view-ops-settings",
+    guide: "view-ops-guide-gate"
   };
 
   function $(id) {
@@ -37,7 +39,8 @@
     if (detail && name !== "payments") detail.hidden = true;
     document.querySelectorAll("[data-ops-module]").forEach((btn) => {
       const on = btn.getAttribute("data-ops-module") === name;
-      btn.setAttribute("aria-current", on ? "page" : "false");
+      if (on) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
       btn.classList.toggle("is-active", on);
     });
   }
@@ -47,7 +50,7 @@
     const login = $("view-login");
     if (!nav) return;
     const loggedIn = login ? login.hidden : true;
-    nav.hidden = !loggedIn;
+    nav.hidden = !loggedIn || currentRole === "guide";
     if (loggedIn && $("view-payments") && !$("view-payments").hidden) {
       setModule("payments");
     }
@@ -71,4 +74,8 @@
     }).observe(payments, { attributes: true, attributeFilter: ["hidden"] });
   }
   syncNavVisibility();
+  window.addEventListener("ops-auth-ready", (ev) => {
+    currentRole = ev.detail?.role || "";
+    syncNavVisibility();
+  });
 })();

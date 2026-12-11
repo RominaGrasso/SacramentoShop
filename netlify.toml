@@ -17,3 +17,16 @@
   from = "/paquetes/"
   to = "/paquetes/index.html"
   status = 302
+
+# First-party cookies for ops + payments admin (strategy D). Do not proxy checkout, webhooks, or resolve.
+[[redirects]]
+  from = "/api/ops/*"
+  to = "https://sacramento-payments-test.onrender.com/api/ops/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/payments/admin/*"
+  to = "https://sacramento-payments-test.onrender.com/api/payments/admin/:splat"
+  status = 200
+  force = true

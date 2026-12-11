@@ -1,5 +1,9 @@
 import { Router } from "express";
 import { describeOpsEnv, getOpsPool, pingOpsDatabase } from "./db.js";
+import { cookiesMiddleware } from "./parse-cookies.js";
+import { createAuthRouter } from "./auth-routes.js";
+import { createUsersRouter } from "./users-routes.js";
+import { createGuideRouter } from "./guide-routes.js";
 
 function publicHealthBody(dbStatus) {
   return {
@@ -13,6 +17,7 @@ function publicHealthBody(dbStatus) {
 
 export function createOpsRouter() {
   const router = Router();
+  router.use(cookiesMiddleware);
 
   router.get("/health", (_req, res) => {
     res.status(200).json(publicHealthBody(describeOpsEnv().database));
@@ -32,6 +37,14 @@ export function createOpsRouter() {
     } catch {
       return res.status(503).json({ ok: false, module: "ops", db: "error", pii: false });
     }
+  });
+
+  router.use("/auth", createAuthRouter());
+  router.use("/users", createUsersRouter());
+  router.use("/guide", createGuideRouter());
+
+  router.use((err, _req, res, _next) => {
+    return res.status(500).json({ error: "Error interno." });
   });
 
   return router;

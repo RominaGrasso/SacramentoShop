@@ -7,6 +7,8 @@ import forge from "node-forge";
 import { findReusableLink, upsertLink, updateStatusBySessionId, updatePaymentByFingerprint, updatePaymentBySessionId, findPaymentByFingerprint, listPayments, getPaymentBySessionId, canApplyPaymentStatusTransition, listActiveFingerprints } from "./store.js";
 import { createAgenciesInquiryHandler } from "./agenciesInquiryRoute.js";
 import { createOpsRouter } from "./ops/router.js";
+import { cookiesMiddleware } from "./ops/parse-cookies.js";
+import { requirePaymentsAdmin } from "./ops/payments-admin-auth.js";
 import { loadBackendEnv } from "./load-env.js";
 
 loadBackendEnv();
@@ -162,6 +164,8 @@ const ADMIN_JWT_TTL_SEC = Number(process.env.ADMIN_JWT_TTL_SEC || 8 * 60 * 60);
 
 const app = express();
 app.disable("x-powered-by");
+const trustProxyHops = Number(process.env.OPS_TRUST_PROXY_HOPS || process.env.TRUST_PROXY_HOPS || 1);
+app.set("trust proxy", Number.isFinite(trustProxyHops) && trustProxyHops >= 0 ? trustProxyHops : 1);
 
 app.use(
   helmet({
@@ -184,9 +188,10 @@ app.use(
       if (isAllowedCorsOrigin(origin)) return callback(null, true);
       return callback(new Error("Not allowed by CORS"));
     },
-    /** Necesario para admin desde GitHub Pages → Render (Bearer en preflight). */
-    allowedHeaders: ["Content-Type", "Authorization"],
-    methods: ["GET", "POST", "OPTIONS"]
+    credentials: true,
+    /** Cookie CSRF + Bearer legacy JWT (GitHub Pages / dual-run). */
+    allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"]
   })
 );
 
@@ -198,6 +203,7 @@ app.use((err, req, res, next) => {
 });
 
 app.use(express.json({ limit: "1mb" }));
+app.use(cookiesMiddleware);
 
 /** Keep-alive for Render cold-start prewarm; no Plexo, no store, no auth. */
 app.get("/health", (_req, res) => {
@@ -1085,17 +1091,13 @@ function verifyAdminToken(token) {
 }
 
 function requireAdminAuth(req, res, next) {
-  const auth = req.headers.authorization || "";
-  const m = /^Bearer\s+(\S+)/i.exec(auth);
-  if (!m) {
-    return res.status(401).json({ error: "Missing or invalid Authorization header." });
-  }
-  const payload = verifyAdminToken(m[1]);
-  if (!payload) {
-    return res.status(401).json({ error: "Invalid or expired admin token." });
-  }
-  req.admin = payload;
-  return next();
+  const legacyJwtEnabled = process.env.OPS_LEGACY_JWT_LOGIN !== "0";
+  Promise.resolve(
+    requirePaymentsAdmin(req, res, next, {
+      verifyAdminToken,
+      legacyJwtEnabled
+    })
+  ).catch(next);
 }
 
 function pickFirstNonEmpty(...values) {

@@ -80,13 +80,13 @@ En la consola Neon, revisar cada semana:
 
 Si se agota compute, el proyecto se suspende hasta el ciclo siguiente; los datos no se borran. No contratar Launch/Scale sin aprobación.
 
-## Auth (aún no habilitada para PII)
+## Auth
 
-Estrategia D (proxy Netlify `/api/*` + cookie httpOnly) está **aprobada en concepto** y **no implementada**. El login de pagos, `admin.js` y el JWT en `localStorage` no se modificaron. No cargar clientes reales hasta esa fase.
+Implementada en fase 1: ver `docs/operations-auth.md`. Cookie httpOnly host-only vía proxy limitado Netlify (`/api/ops/*`, `/api/payments/admin/*`). JWT de pagos en dual-run (`OPS_LEGACY_JWT_LOGIN`). No cargar clientes reales todavía.
 
 ## Portal de guías
 
-Tablas `ops.users`, `guides.user_id`, `departure_assignments.assignment_status` (default `proposed`), `guide_settlements` y `notifications` están listas. No hay UI ni login de guía en esta fase.
+Tablas `ops.users`, `guides.user_id`, `departure_assignments.assignment_status` (default `proposed`), `guide_settlements` y `notifications` están listas. El login de guía y el panel de espera existen en fase 1; el portal operativo se implementa después.
 
 ## Endpoints actuales
 

@@ -8,9 +8,12 @@
     "dev": "node --watch server.js",
     "check:mock-filter": "node scripts/verify-mock-filter.mjs",
     "ops:migrate": "node ops/migrate.js",
-    "ops:test": "node --test ops/ops.test.mjs load-env.test.mjs"
+    "ops:bootstrap": "node ops/bootstrap-admin.mjs",
+    "ops:seed-dev": "node ops/seed-dev-users.mjs",
+    "ops:test": "node --test ops/ops.test.mjs ops/auth.test.mjs ops/client-ip.test.mjs load-env.test.mjs"
   },
   "dependencies": {
+    "argon2": "^0.45.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",

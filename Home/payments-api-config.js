@@ -25,6 +25,24 @@
     return PRODUCTION_BASE;
   }
 
+  /**
+   * Admin/ops API. Production uses same-origin `/api/ops/*` and `/api/payments/admin/*`
+   * (Netlify 200 proxy) so session cookies stay host-only. Checkout still uses Render.
+   */
+  function resolveAdminApiBase() {
+    if (typeof window !== "undefined" && window.SACRAMENTO_ADMIN_API_BASE) {
+      return String(window.SACRAMENTO_ADMIN_API_BASE).replace(/\/+$/, "");
+    }
+    if (typeof window !== "undefined" && window.SACRAMENTO_PAYMENTS_API_BASE) {
+      return String(window.SACRAMENTO_PAYMENTS_API_BASE).replace(/\/+$/, "");
+    }
+    if (isLocalDevHost()) {
+      const host = String(window.location?.hostname || "localhost");
+      return `http://${host}:8787`;
+    }
+    return "";
+  }
+
   /** Candidate URLs for POST /api/payments/resolve (and similar). */
   function buildResolveEndpointCandidates(endpointRaw) {
     const endpoint = String(endpointRaw || "/api/payments/resolve").trim();
@@ -111,6 +129,7 @@
     LOCAL_BASE,
     isLocalDevHost,
     resolvePaymentsApiBase,
+    resolveAdminApiBase,
     buildResolveEndpointCandidates,
     prewarmPaymentsBackend
   };

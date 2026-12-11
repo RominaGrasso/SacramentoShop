@@ -57,7 +57,7 @@ Requires `RESEND_API_KEY`. Optional `AGENCIES_INQUIRY_EMAIL` (defaults to `NOTIF
 
 ## Operations module (Neon)
 
-See `docs/operations-foundation.md`. Schema lives in `ops` and is migrated with `npm run ops:migrate` from `backend/`. Do not put `DATABASE_URL` in the frontend. Tests: `npm run ops:test`.
+See `docs/operations-foundation.md` and `docs/operations-auth.md`. Schema lives in `ops` and is migrated with `npm run ops:migrate` from `backend/`. First local admin: `npm run ops:bootstrap`. Do not put `DATABASE_URL` in the frontend. Tests: `npm run ops:test`.
 
 ## Post-deploy checklist — Área de Agencias (`agencies.html`)
 

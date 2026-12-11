@@ -5,85 +5,24 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
 <meta content="noindex, nofollow, noarchive, nosnippet" name="robots"/>
-<title>Admin — Pagos | Sacramento</title>
+<title>Admin | Sacramento Adventures</title>
 <link href="/Assets/images/favicon.png?v=2" rel="icon" type="image/png"/>
-<link href="../Styles/styles.css?v=20260522perf" rel="stylesheet"/>
-<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
-<style>
-    :root {
-      --admin-salmon-050: #fff6f3;
-      --admin-salmon-100: #ffe4dd;
-      --admin-salmon-200: #ffc9ba;
-      --admin-salmon-300: #f6a18c;
-      --admin-salmon-400: #ed8169;
-      --admin-salmon-700: #9b4a3f;
-      --admin-ink: #3d2f2a;
-    }
-    body { background: linear-gradient(180deg, var(--admin-salmon-050) 0%, #fff 30%); color: var(--admin-ink); }
-    .admin-shell {
-      max-width: 1240px;
-      margin: 1.75rem auto;
-      padding: 1rem;
-      border-radius: 20px;
-      background: var(--admin-salmon-300);
-      box-shadow: 0 10px 24px rgba(237, 129, 105, 0.22);
-    }
-    .admin-wrap { max-width: 1200px; margin: 0 auto; padding: 0 0.5rem; }
-    .admin-wrap h1 { font-family: "Playfair Display", serif; margin-bottom: 0.5rem; color: #fff; text-shadow: 0 2px 8px rgba(89, 39, 31, 0.35); }
-    .admin-wrap a { color: var(--admin-salmon-700); }
-    .admin-meta { font-size: 0.85rem; color: #785b53; margin-bottom: 1.5rem; }
-    .admin-panel { background: #fff; border: 1px solid var(--admin-salmon-200); border-radius: 12px; box-shadow: 0 6px 18px rgba(237, 129, 105, 0.12); padding: 1.25rem; margin-bottom: 1rem; }
-    .admin-panel h2 { margin: 0 0 1rem; font-size: 1.1rem; color: var(--admin-salmon-700); }
-    .admin-form label { display: block; margin-bottom: 0.35rem; font-weight: 600; color: #68483f; }
-    .admin-form input, .admin-form select { width: 100%; max-width: 320px; padding: 0.5rem 0.6rem; margin-bottom: 0.75rem; border: 1px solid var(--admin-salmon-200); border-radius: 8px; background: #fffdfd; }
-    .admin-form input:focus, .admin-form select:focus, .admin-filters .field input:focus, .admin-filters .field select:focus { outline: none; border-color: var(--admin-salmon-400); box-shadow: 0 0 0 3px rgba(237, 129, 105, 0.18); }
-    .admin-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.75rem; align-items: end; }
-    .admin-filters .field label { font-size: 0.85rem; color: #68483f; }
-    .admin-filters .field input, .admin-filters .field select { max-width: none; width: 100%; margin-bottom: 0; border: 1px solid var(--admin-salmon-200); border-radius: 8px; background: #fffdfd; }
-    .admin-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; align-items: center; }
-    .admin-btn { padding: 0.5rem 1rem; border-radius: 999px; border: 1px solid var(--admin-salmon-400); background: var(--admin-salmon-400); color: #fff; cursor: pointer; font-size: 0.95rem; transition: all 0.2s ease; }
-    .admin-btn:hover { background: #e16d54; border-color: #e16d54; }
-    .admin-btn:disabled { opacity: 0.6; cursor: not-allowed; }
-    .admin-btn.secondary { background: #fff; color: var(--admin-salmon-700); }
-    .admin-btn.secondary:hover { background: var(--admin-salmon-100); }
-    #status-msg { padding: 0.75rem; border-radius: 8px; margin-bottom: 1rem; border: 1px solid var(--admin-salmon-200); background: var(--admin-salmon-050); color: var(--admin-salmon-700); }
-    #status-msg[data-kind="error"] { background: #fdecea; border: 1px solid #f5c6cb; color: #721c24; }
-    .admin-table-wrap { overflow-x: auto; border: 1px solid var(--admin-salmon-200); border-radius: 10px; }
-    .admin-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; background: #fff; }
-    .admin-table th, .admin-table td { padding: 0.5rem 0.6rem; text-align: left; border-bottom: 1px solid #f6ddd4; vertical-align: top; }
-    .admin-table th { background: var(--admin-salmon-100); position: sticky; top: 0; color: #6d4338; }
-    .admin-table .mono { font-family: ui-monospace, monospace; word-break: break-all; }
-    .admin-table .url-cell { max-width: 220px; word-break: break-all; }
-    .admin-empty { text-align: center; padding: 2rem !important; color: #8a6d64; }
-    .admin-badge { display: inline-block; padding: 0.15rem 0.45rem; background: var(--admin-salmon-050); border: 1px solid var(--admin-salmon-200); border-radius: 999px; font-size: 0.8rem; color: var(--admin-salmon-700); }
-    .admin-link-btn { border: 0; background: none; color: var(--admin-salmon-700); cursor: pointer; padding: 0; text-decoration: underline; }
-    .admin-detail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.7rem; margin-bottom: 1rem; }
-    .admin-detail-item { background: #fff; border: 1px solid var(--admin-salmon-200); border-radius: 8px; padding: 0.6rem; }
-    .admin-detail-item .k { color: #9a6d61; font-size: 0.8rem; display: block; margin-bottom: 0.2rem; }
-    .admin-panel--nested { margin-top: 0.75rem; padding: 1rem; background: var(--admin-salmon-050); }
-    .admin-panel--nested h3 { margin: 0 0 0.75rem; font-size: 0.95rem; color: var(--admin-salmon-700); }
-    .admin-raw-json { margin: 0.75rem 0 0; padding: 0.75rem; background: #fff; border: 1px solid var(--admin-salmon-200); border-radius: 8px; font-size: 0.75rem; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
-    .admin-detail-item .v { font-size: 0.9rem; word-break: break-word; }
-    .admin-report-wrap { margin-top: 1rem; }
-    .admin-report-summary { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.75rem; margin-bottom: 1rem; }
-    .admin-report-card { background: #fff; border: 1px solid var(--admin-salmon-200); border-radius: 10px; padding: 0.65rem; }
-    .admin-report-card h4 { margin: 0 0 0.35rem; font-size: 0.95rem; color: var(--admin-salmon-700); }
-    .admin-report-card p { margin: 0.2rem 0; font-size: 0.86rem; color: #614943; }
-    .ops-module-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1rem; }
-    .ops-module-nav button { padding: 0.4rem 0.8rem; border-radius: 999px; border: 1px solid var(--admin-salmon-200); background: #fff; color: var(--admin-salmon-700); cursor: pointer; font-size: 0.85rem; }
-    .ops-module-nav button.is-active { background: var(--admin-salmon-400); border-color: var(--admin-salmon-400); color: #fff; }
-    .ops-placeholder { color: #68483f; font-size: 0.95rem; line-height: 1.45; }
-    @media (max-width: 640px) {
-      .admin-shell { margin: 0.5rem; padding: 0.75rem; }
-      .ops-module-nav button { flex: 1 1 calc(50% - 0.4rem); }
-    }
-  </style>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="admin.css?v=20261210phase1ui3" rel="stylesheet"/>
+
 </head>
 <body>
 <div class="admin-shell">
 <div class="admin-wrap">
-<h1>Admin — Sacramento Adventures</h1>
-<p class="admin-meta">API base: <strong id="api-base-display">—</strong> · <a href="index.html">Volver al sitio</a></p>
+<header class="admin-topbar">
+<a class="admin-logo-link" href="index.html"><img alt="Sacramento Adventures" class="admin-logo" src="../Assets/images/sacramento-logo-new.svg"/></a>
+<h1 class="admin-page-title">Admin — Sacramento Adventures</h1>
+<div class="admin-topbar-actions">
+<p class="admin-user-meta" id="ops-user-label"></p>
+<button class="admin-btn secondary" hidden="" id="btn-logout" type="button">Cerrar sesión</button>
+<a href="index.html">Volver al sitio</a>
+</div>
+</header>
 <nav aria-label="Módulos del admin" class="ops-module-nav" hidden="" id="ops-module-nav">
 <button data-ops-module="dashboard" type="button">Dashboard</button>
 <button data-ops-module="reservations" type="button">Reservas</button>
@@ -96,15 +35,25 @@
 <button data-ops-module="settings" type="button">Configuración</button>
 </nav>
 <div hidden="" id="status-msg" role="alert"></div>
-<section class="admin-panel" id="view-login">
+<section class="admin-panel admin-login-stack" id="view-login">
 <h2>Iniciar sesión</h2>
 <form autocomplete="on" class="admin-form" id="login-form">
-<label for="login-user">Usuario</label>
-<input autocomplete="username" id="login-user" name="username" required="" type="text"/>
+<label for="login-user">Email</label>
+<input autocomplete="username" id="login-user" name="email" required="" type="email"/>
 <label for="login-pass">Contraseña</label>
 <input autocomplete="current-password" id="login-pass" name="password" required="" type="password"/>
 <button class="admin-btn" id="btn-login" type="submit">Entrar</button>
 </form>
+<p class="ops-placeholder">La sesión se guarda en una cookie HttpOnly. No se usan tokens en el navegador.</p>
+<form class="admin-form" id="login-forgot-form">
+<label for="login-forgot-email">¿Olvidaste la contraseña?</label>
+<input autocomplete="email" id="login-forgot-email" name="forgot-email" type="email" placeholder="tu@email"/>
+<button class="admin-btn secondary" id="btn-forgot" type="submit">Enviar enlace</button>
+</form>
+</section>
+<section class="admin-panel" hidden="" id="view-ops-guide-gate">
+<h2 class="admin-hello" id="ops-guide-hello">¡Hola!</h2>
+<p class="ops-placeholder">Tu cuenta de guía está activa. El portal propio se habilita en una fase siguiente. Este panel de pagos no está disponible para el rol guía.</p>
 </section>
 <section class="admin-panel" hidden="" id="view-payments">
 <h2>Listado de pagos</h2>
@@ -172,7 +121,6 @@
 <button class="admin-btn" id="btn-refresh" type="button">Actualizar</button>
 <button class="admin-btn secondary" id="btn-generate-report" type="button">Generar reporte</button>
 <button class="admin-btn secondary" disabled="" id="btn-download-report" type="button">Descargar CSV</button>
-<button class="admin-btn secondary" id="btn-logout" type="button">Cerrar sesión</button>
 <span class="admin-meta" id="payments-meta" style="margin:0"></span>
 </div>
 <div class="admin-table-wrap" style="margin-top:1rem">
@@ -219,7 +167,7 @@
 </div>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-dashboard">
-<h2>Dashboard</h2>
+<h2 class="admin-hello" id="ops-dashboard-hello">¡Hola!</h2>
 <p class="ops-placeholder">Cimientos listos. El tablero operativo se implementa en una fase siguiente. No hay datos de clientes en este entorno.</p>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-reservations">
@@ -247,8 +195,50 @@
 <p class="ops-placeholder">Importes históricos por reserva e ítem, independientes del catálogo. Informes: fase siguiente.</p>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-settings">
-<h2>Configuración</h2>
-<p class="ops-placeholder">Zona horaria America/Montevideo. Usuarios y roles se activan con la autenticación D (proxy + cookie).</p>
+<h2>Usuarios</h2>
+<p class="ops-placeholder">Zona horaria America/Montevideo. Roles: Administrador, Operaciones, Finanzas, Guía. Invitación sin contraseña en claro. Un usuario vinculado a un perfil de guía reutiliza el nombre de ese perfil.</p>
+<form class="admin-form" id="ops-user-create-form">
+<label for="ops-user-email">Email</label>
+<input id="ops-user-email" name="email" required="" type="email"/>
+<label for="ops-user-role">Rol</label>
+<select id="ops-user-role" name="role">
+<option value="operations">Operaciones</option>
+<option value="finance">Finanzas</option>
+<option value="guide">Guía</option>
+<option value="admin">Administrador</option>
+</select>
+<div class="admin-name-grid">
+<div>
+<label for="ops-user-first-name">Nombre</label>
+<input id="ops-user-first-name" name="firstName" type="text"/>
+</div>
+<div>
+<label for="ops-user-last-name">Apellido</label>
+<input id="ops-user-last-name" name="lastName" type="text"/>
+</div>
+</div>
+<p class="admin-name-hint" hidden="" id="ops-user-name-hint"></p>
+<label for="ops-user-guide">Perfil de guía (opcional)</label>
+<select id="ops-user-guide"><option value="">—</option></select>
+<button class="admin-btn" id="btn-ops-user-create" type="submit">Invitar</button>
+</form>
+<div class="admin-table-wrap" style="margin-top:1rem">
+<table class="admin-table">
+<thead>
+<tr>
+<th>Email</th>
+<th>Nombre</th>
+<th>Apellido</th>
+<th>Rol</th>
+<th>Cambiar rol</th>
+<th>Activo</th>
+<th>Guía</th>
+<th></th>
+</tr>
+</thead>
+<tbody id="ops-users-tbody"></tbody>
+</table>
+</div>
 </section>
 <section class="admin-panel" hidden="" id="view-detail">
 <h2>Detalle de pago</h2>
@@ -279,11 +269,9 @@
 </section>
 </div>
 </div>
-<script src="payments-api-config.js?v=20260522perf"></script>
-<script src="admin.js?v=20260701plexdiag"></script>
-<script src="admin-ops-nav.js?v=20261210ops0"></script>
-<a aria-label="WhatsApp" class="whatsapp-float" href="https://wa.me/59898945542?text=Hello!%20I'm%20interested%20in%20your%20experiences%20in%20Colonia." rel="noopener noreferrer" target="_blank">
-<svg aria-hidden="true" fill="currentColor" height="34" viewbox="0 0 448 512" width="34" xmlns="http://www.w3.org/2000/svg"><path d="M380.9 97.1C339 55.1 283.2 32 223.9 32c-122.4 0-222 99.6-222 222 0 39.1 10.2 77.3 29.6 111L0 480l117.7-30.9c32.4 17.7 68.9 27 106.1 27h.1c122.3 0 223.1-99.6 223.1-222 0-59.3-25.2-115-67.1-157zm-157 341.5c-33.2 0-65.7-8.9-94-25.7l-6.7-4-69.8 18.3L72 359.2l-4.4-7c-18.5-29.4-28.2-63.3-28.2-98.2 0-101.7 82.8-184.5 184.6-184.5 49.3 0 95.6 19.2 130.4 54.1s54 81.2 54 130.5c0 101.8-82.8 184.6-184.5 184.6zm101.2-138.2c-5.5-2.8-32.8-16.2-37.9-18-5.1-1.9-8.8-2.8-12.5 2.8s-14.4 18-17.6 21.7c-3.2 3.7-6.5 4.2-12 1.4-32.6-16.3-54-29.1-75.5-66-5.7-9.8 5.7-9.1 16.3-30.3 1.8-3.7.9-6.9-.5-9.7s-12.5-30.1-17.1-41.2c-4.5-10.8-9.1-9.3-12.5-9.5-3.2-.2-6.9-.2-10.6-.2s-9.7 1.4-14.8 6.9c-5.1 5.6-19.4 18-19.4 43.8s19.9 50.8 22.6 54.3c2.8 3.5 39.1 59.7 94.8 83.8 13.2 5.7 23.5 9.1 31.5 11.2 13.2 4.2 25.2 3.2 34.6 3.8 10.6 1.4 32.8-1.3 37.4-8.4 4.6-7.1 4.6-13.1 3.2-14.4-1.3-1.3-5.1-2.8-10.6-4.5z"></path></svg>
-</a>
+<script src="payments-api-config.js?v=20261210phase1ui"></script>
+<script src="admin.js?v=20261210phase1ui"></script>
+<script src="admin-ops-nav.js?v=20261210phase1ui"></script>
+<script src="admin-ops-users.js?v=20261210phase1ui"></script>
 </body>
 </html>

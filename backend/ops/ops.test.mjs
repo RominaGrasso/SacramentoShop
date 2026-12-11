@@ -7,6 +7,7 @@ import { customerWriteModel, reservationItemWriteModel } from "./incomplete.js";
 import { listMigrationFiles } from "./migrate.js";
 import { redactConnectionString } from "./redact.js";
 import { createOpsRouter } from "./router.js";
+import { namesFromUserRow, splitPersonName } from "./person-name.js";
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 
@@ -39,6 +40,11 @@ test("pending customer stays unidentified without a fabricated name", () => {
 test("migration 001 defines core ops tables and business rules", () => {
   const files = listMigrationFiles();
   assert.equal(files[0].id, "001_init");
+  assert.ok(files.some((f) => f.id === "002_auth_sessions"));
+  assert.ok(files.some((f) => f.id === "003_user_names"));
+  const sql003 = fs.readFileSync(path.join(DIR, "migrations", "003_user_names.sql"), "utf8");
+  assert.match(sql003, /first_name/);
+  assert.match(sql003, /last_name/);
   const sql = fs.readFileSync(path.join(DIR, "migrations", "001_init.sql"), "utf8");
   for (const table of [
     "ops.customers",
@@ -120,4 +126,22 @@ test("GET /api/ops/ready unauthenticated payload has no connection details", asy
   for (const key of Object.keys(body)) {
     assert.ok(["ok", "module", "db", "pii", "timezone"].includes(key), key);
   }
+});
+
+test("person names reuse the guide profile when linked", () => {
+  const linked = namesFromUserRow({
+    first_name: "X",
+    last_name: "Y",
+    role: "guide",
+    guide_id: "g1",
+    guide_name: "Adrián Guía"
+  });
+  assert.equal(linked.firstName, "Adrián");
+  assert.equal(linked.lastName, "Guía");
+  assert.equal(linked.fullName, "Adrián Guía");
+  assert.equal(linked.nameFromGuide, true);
+  assert.equal(linked.roleLabel, "Guía");
+  const split = splitPersonName("Lucía Colonia Extra");
+  assert.equal(split.firstName, "Lucía");
+  assert.equal(split.lastName, "Colonia Extra");
 });
