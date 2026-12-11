@@ -96,3 +96,15 @@ Tablas `ops.users`, `guides.user_id`, `departure_assignments.assignment_status` 
 | GET | `/api/ops/ready` | No | 503 si hay URL y el ping falla |
 
 No hay CRUD de reservas todavía.
+
+## Resultados de la fase 0 (10–11 dic 2026)
+
+Rama: `feature/operations-foundation`. Sin merge ni deploy. Migraciones aplicadas **solo** en Neon development (`001_init`, idempotente al repetir). 22 tablas en schema `ops`.
+
+- `backend/.env` se carga con `loadBackendEnv()` desde la ruta del archivo `backend/load-env.js`, tanto si el proceso arranca en la raíz del repo como en `backend/`.
+- `backend/.env` está en `.gitignore` y se elimina del índice de Git; el archivo local se conserva. El historial antiguo de `.env` no contenía `DATABASE_URL` ni tokens de Handy con valor.
+- Endpoints públicos de ops: `{ ok, module, db, timezone, pii }`. `db` es `unconfigured` | `configured` | `connected` | `error`. Sin hosts, usuarios ni URLs.
+- Autenticación de pagos y `admin.js` sin cambios. Auth D (proxy + cookie) pendiente de aprobación aparte **antes** de PII reales.
+- Playwright de pagos: interceptores mock, sin cobros reales. Chromium se instala con `npx playwright install chromium` en el entorno de desarrollo.
+
+Pendiente fuera de esta fase: CRUD de reservas, rate limit del login de pagos, portal de guías, migraciones en testing/production, Render/Netlify.

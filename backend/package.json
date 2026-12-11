@@ -8,7 +8,7 @@
     "dev": "node --watch server.js",
     "check:mock-filter": "node scripts/verify-mock-filter.mjs",
     "ops:migrate": "node ops/migrate.js",
-    "ops:test": "node --test ops/ops.test.mjs"
+    "ops:test": "node --test ops/ops.test.mjs load-env.test.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",

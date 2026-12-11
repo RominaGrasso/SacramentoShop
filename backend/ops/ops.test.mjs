@@ -89,4 +89,35 @@ test("GET /api/ops/health does not require a database and leaks no secrets", asy
   assert.equal(body.timezone, "America/Montevideo");
   const dumped = JSON.stringify(body);
   assert.equal(dumped.includes("postgresql://"), false);
+  assert.deepEqual(Object.keys(body).sort(), ["db", "module", "ok", "pii", "timezone"]);
+  assert.equal(JSON.stringify(body).includes("neon.tech"), false);
+  assert.equal(JSON.stringify(body).includes("floral-firefly"), false);
+});
+
+test("GET /api/ops/ready unauthenticated payload has no connection details", async () => {
+  const router = createOpsRouter();
+  const layer = router.stack.find((l) => l.route?.path === "/ready");
+  assert.ok(layer);
+  const req = { method: "GET" };
+  let status = 0;
+  let body = null;
+  const res = {
+    status(code) {
+      status = code;
+      return this;
+    },
+    json(payload) {
+      body = payload;
+      return this;
+    }
+  };
+  await layer.route.stack[0].handle(req, res, () => {});
+  assert.ok(status === 200 || status === 503);
+  const dumped = JSON.stringify(body);
+  assert.equal(dumped.includes("postgresql://"), false);
+  assert.equal(dumped.includes("Password"), false);
+  assert.equal(dumped.includes("neon.tech"), false);
+  for (const key of Object.keys(body)) {
+    assert.ok(["ok", "module", "db", "pii", "timezone"].includes(key), key);
+  }
 });

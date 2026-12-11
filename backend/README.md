@@ -11,6 +11,8 @@ cp .env.example .env
 npm run dev
 ```
 
+`loadBackendEnv()` (en `backend/load-env.js`) carga siempre `backend/.env` según la ubicación del archivo, tanto si el proceso se inicia en la raíz del repo como dentro de `backend/`.
+
 By default it runs in `mock` mode and returns deterministic Handy-like URLs.
 
 ## CORS (browser clients)

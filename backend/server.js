@@ -3,13 +3,13 @@ import fs from "node:fs";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
-import dotenv from "dotenv";
 import forge from "node-forge";
 import { findReusableLink, upsertLink, updateStatusBySessionId, updatePaymentByFingerprint, updatePaymentBySessionId, findPaymentByFingerprint, listPayments, getPaymentBySessionId, canApplyPaymentStatusTransition, listActiveFingerprints } from "./store.js";
 import { createAgenciesInquiryHandler } from "./agenciesInquiryRoute.js";
 import { createOpsRouter } from "./ops/router.js";
+import { loadBackendEnv } from "./load-env.js";
 
-dotenv.config({ path: "backend/.env" });
+loadBackendEnv();
 
 const PORT = Number(process.env.PORT || 8787);
 const LINK_TTL_MINUTES = Number(process.env.LINK_TTL_MINUTES || 1440);

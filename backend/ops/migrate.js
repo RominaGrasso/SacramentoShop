@@ -1,11 +1,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import dotenv from "dotenv";
 import { createOpsPool } from "./db.js";
 import { redactConnectionString } from "./redact.js";
+import { loadBackendEnv } from "../load-env.js";
 
-dotenv.config();
+loadBackendEnv();
 
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(MODULE_DIR, "migrations");

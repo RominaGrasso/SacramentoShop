@@ -1,5 +1,4 @@
 import pg from "pg";
-import { redactConnectionString } from "./redact.js";
 
 const APP_TZ = "America/Montevideo";
 
@@ -48,10 +47,7 @@ export async function pingOpsDatabase(pool = getOpsPool()) {
 export function describeOpsEnv() {
   return {
     timezone: APP_TZ,
-    database: opsDatabaseStatus(),
-    connectionHint: process.env.DATABASE_URL
-      ? redactConnectionString(process.env.DATABASE_URL).replace(/\?.*$/, "")
-      : ""
+    database: opsDatabaseStatus()
   };
 }
 
