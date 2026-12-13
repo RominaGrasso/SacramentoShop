@@ -1,9 +1,11 @@
 import { loadBackendEnv } from "../load-env.js";
 import { applyOpsMigrations } from "./migrate.js";
 import { createOpsPool } from "./db.js";
+import { assertDevSeedAllowed } from "./dev-seed-guard.js";
 import { hashPassword, normalizeEmail, passwordMeetsPolicy } from "./passwords.js";
 
 loadBackendEnv();
+assertDevSeedAllowed();
 
 const adminEmail = normalizeEmail(process.env.OPS_BOOTSTRAP_EMAIL);
 const adminPassword = String(process.env.OPS_BOOTSTRAP_PASSWORD || "");

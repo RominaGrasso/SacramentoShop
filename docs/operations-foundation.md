@@ -39,6 +39,29 @@ npm run ops:migrate
 
 Usa `DATABASE_URL_MIGRATE` si existe; si no, `DATABASE_URL`. Idempotentes vía `ops.schema_migrations`.
 
+## Catálogo operativo de production
+
+`npm run ops:seed-catalog` (dry-run) inserta las 38 experiencias de `PUBLIC_ACTIVITY_CATALOG` si el slug no existe. No toca filas existentes, no crea usuarios, guías, proveedores, clientes ni reservas, no copia development y no incluye alojamientos. `--apply` escribe. Neon exige `OPS_PROD_CATALOG=1`, `OPS_PRODUCTION_HOST` igual al hostname de la URL y `NODE_ENV=production`. El hostname de development (`floral-firefly`) está denegado.
+
+Probar solo con PostgreSQL local aislado (`OPS_TEST_DATABASE_URL`) vía `ops/seed-prod-catalog.test.mjs`. No ejecutar `ops:seed-dev`, `ops:seed-reservations` ni `seed-dev-partners.mjs` en production: requieren `OPS_DEV_SEED=1` y `OPS_INVITE_MOCK=1` y abortan si `NODE_ENV=production` o si la URL coincide con `OPS_PRODUCTION_HOST`.
+
+## Bootstrap del administrador real
+
+Tras migrar 001–014 en production, con `ops.users` vacío:
+
+```bash
+NODE_ENV=production OPS_BOOTSTRAP_PROD=1 OPS_INVITE_MOCK=0 \
+  OPS_BOOTSTRAP_EMAIL='correo-real' OPS_BOOTSTRAP_PASSWORD='…' \
+  DATABASE_URL='…ops_app pooled…' \
+  npm run ops:bootstrap
+```
+
+No aplica migraciones en production (eso es `ops:migrate` con `DATABASE_URL_MIGRATE`). Rechaza correos `@sacramentoshop.test` y `@example.test`.
+
+## Roles de privilegio mínimo
+
+Script manual (no es migración): `backend/ops/sql/least-privilege-roles.sql`. Crear `ops_migrate` y `ops_app` en la consola Neon y ejecutarlo como owner. Render usa solo la URL pooled de `ops_app`.
+
 ## Conexiones
 
 - App: URL **pooled** de Neon (PgBouncer). Pool pequeño (máx. 5) por el plan Free.

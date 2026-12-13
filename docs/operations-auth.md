@@ -122,6 +122,6 @@ Estos pendientes **siguen siendo requisitos obligatorios antes de producción** 
 - Headers de seguridad adicionales (CSP del Admin), rotación de secretos `ADMIN_JWT_SECRET`, y backups según `operations-foundation.md` (Neon Free no es DR).
 - No ramificar Neon production hacia development. Sin datos personales reales hasta que el módulo esté aprobado.
 
-## Least privilege (documentado, no aplicado)
+## Least privilege (script manual)
 
-Usuario de app (`DATABASE_URL` pooled): `CONNECT` + `USAGE` en schema `ops` + `SELECT, INSERT, UPDATE` en tablas de ops. **Sin** `DELETE` masivo ni `CREATE`. Usuario de migraciones (`DATABASE_URL_MIGRATE`): DDL. No ejecutar `GRANT`/`REVOKE` en production en esta fase.
+Usuario de app (`DATABASE_URL` pooled): `CONNECT` + `USAGE` en schema `ops` + `SELECT, INSERT, UPDATE` en tablas de ops. `DELETE` solo en `guide_availability`, `guide_activities`, `provider_activities`, `guide_capabilities` y `auth_attempts`. Usuario de migraciones (`DATABASE_URL_MIGRATE`): DDL. SQL: `backend/ops/sql/least-privilege-roles.sql`. No forma parte de `ops:migrate`.

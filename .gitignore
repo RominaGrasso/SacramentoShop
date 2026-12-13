@@ -8,3 +8,6 @@ playwright/.cache/
 en/
 es/
 pt/
+*.dump
+*.dump.gpg
+.vscode/

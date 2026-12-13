@@ -1,6 +1,7 @@
 import { loadBackendEnv } from "../load-env.js";
 import { applyOpsMigrations } from "./migrate.js";
 import { createOpsPool } from "./db.js";
+import { assertDevSeedAllowed } from "./dev-seed-guard.js";
 import { normalizeEmail } from "./passwords.js";
 import {
   createReservation,
@@ -11,6 +12,7 @@ import {
 import { DEFAULT_OPS_NOTICES, PUBLIC_ACTIVITY_CATALOG } from "./public-activity-catalog.js";
 
 loadBackendEnv();
+assertDevSeedAllowed();
 
 await applyOpsMigrations();
 const pool = createOpsPool(process.env.DATABASE_URL);
