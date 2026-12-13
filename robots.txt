@@ -1,4 +1,5 @@
 User-agent: *
 Disallow: /Home/admin.html
+Disallow: /Home/admin-set-password.html
 
 Sitemap: https://sacraadventures.com/sitemap.xml

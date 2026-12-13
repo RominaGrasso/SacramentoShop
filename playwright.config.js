@@ -25,6 +25,16 @@ module.exports = defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] }
+    },
+    {
+      name: "firefox",
+      testMatch: /ops-auth\.spec\.js/,
+      use: { ...devices["Desktop Firefox"] }
+    },
+    {
+      name: "webkit",
+      testMatch: /ops-auth\.spec\.js/,
+      use: { ...devices["Desktop Safari"] }
     }
   ],
   webServer: startLocalServer

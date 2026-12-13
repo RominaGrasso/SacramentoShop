@@ -6,13 +6,21 @@
   "scripts": {
     "start": "node server.js",
     "dev": "node --watch server.js",
-    "check:mock-filter": "node scripts/verify-mock-filter.mjs"
+    "check:mock-filter": "node scripts/verify-mock-filter.mjs",
+    "ops:migrate": "node ops/migrate.js",
+    "ops:bootstrap": "node ops/bootstrap-admin.mjs",
+    "ops:seed-catalog": "node ops/seed-prod-catalog.mjs",
+    "ops:seed-dev": "node ops/seed-dev-users.mjs",
+    "ops:seed-reservations": "node ops/seed-dev-reservations.mjs",
+    "ops:test": "node --test --test-concurrency=1 ops/ops.test.mjs ops/auth.test.mjs ops/client-ip.test.mjs ops/public-activity-catalog.test.mjs ops/reservations.test.mjs ops/notifications.test.mjs ops/import-csv.test.mjs ops/import-text.test.mjs ops/import-preview-analysis.test.mjs ops/import-commit.test.mjs ops/seed-prod-catalog.test.mjs ops/pending-channel.test.mjs load-env.test.mjs"
   },
   "dependencies": {
+    "argon2": "^0.45.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "helmet": "^8.1.0",
-    "node-forge": "^1.3.1"
+    "node-forge": "^1.3.1",
+    "pg": "^8.23.1"
   }
 }
