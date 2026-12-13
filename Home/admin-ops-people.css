@@ -1,0 +1,469 @@
+.ops-people-head,
+.ops-people-filters,
+.ops-people-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.6rem 0.9rem;
+}
+
+.ops-people-head {
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+}
+
+.ops-people-head h2 {
+  margin: 0;
+}
+
+.ops-people-filters label,
+.ops-people-field {
+  display: grid;
+  min-width: 0;
+  gap: 0.28rem;
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+.ops-people-filters label:first-child {
+  flex: 0 1 19rem;
+}
+
+.ops-people-filters input,
+.ops-people-filters select,
+.ops-people-field input,
+.ops-people-field select,
+.ops-people-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.3rem;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 8px;
+  background: var(--admin-white);
+  color: var(--admin-ink);
+  padding: 0.4rem 0.55rem;
+  font-size: 0.9rem;
+}
+
+.ops-people-field textarea {
+  resize: vertical;
+}
+
+.ops-people-panel :is(input, select):focus-visible,
+.ops-people-dialog :is(input, select, textarea):focus-visible {
+  outline: 2px solid var(--admin-blue, #2878c8);
+  outline-offset: 1px;
+}
+
+.ops-people-message {
+  margin: 0.6rem 0;
+  color: var(--admin-ink-muted);
+  font-size: 0.85rem;
+}
+
+.ops-people-table-wrap {
+  max-width: 100%;
+}
+
+.ops-people-table {
+  min-width: 28rem;
+}
+
+.ops-people-table :is(th, td) {
+  padding: 0.42rem 0.6rem;
+  overflow-wrap: anywhere;
+}
+
+.ops-people-table tr[data-people-id] {
+  cursor: pointer;
+}
+
+.ops-people-table tr[data-people-id]:hover {
+  background: var(--admin-blue-soft);
+}
+
+.ops-people-table .admin-link-btn {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.ops-people-logo {
+  display: block;
+  width: 2.5rem;
+  height: 2rem;
+  object-fit: contain;
+  object-position: center;
+}
+
+.ops-people-badge {
+  display: inline-block;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 99px;
+  padding: 0.13rem 0.48rem;
+  color: var(--admin-ink-muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.ops-people-badge.is-active {
+  background: var(--admin-blue-soft);
+  color: var(--admin-blue-active);
+}
+
+.ops-people-dialog {
+  position: fixed;
+  width: min(760px, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: calc(100dvh - 1.5rem);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 14px;
+  background: var(--admin-page);
+  color: var(--admin-ink);
+}
+
+.ops-people-dialog.is-assigned {
+  width: min(1180px, calc(100% - 1.5rem));
+  height: min(760px, calc(100dvh - 1.5rem));
+}
+
+.ops-people-dialog::backdrop {
+  background: rgba(30, 58, 95, 0.45);
+}
+
+.ops-people-shell {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 1.5rem - 2px);
+  padding: 0.8rem 1rem;
+  box-sizing: border-box;
+}
+
+.ops-people-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  border-bottom: 1px solid var(--admin-blue-mid);
+  margin-bottom: 0.55rem;
+}
+
+.ops-people-tabs button {
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--admin-blue-active);
+  padding: 0.55rem 0.25rem;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  cursor: pointer;
+}
+
+.ops-people-tabs [aria-selected="true"] { border-color: currentColor; }
+.ops-people-dialog :is(button, a, summary):focus-visible {
+  outline: 2px solid var(--admin-blue-active);
+  outline-offset: -2px;
+}
+
+.ops-people-pane,
+.ops-people-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ops-people-scroll,
+#ops-people-read,
+.ops-people-confirm {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0.2rem;
+}
+
+.ops-people-footer {
+  flex: none;
+  border-top: 1px solid var(--admin-blue-mid);
+  padding-top: 0.65rem;
+  background: var(--admin-white);
+}
+
+.ops-people-dialog :is(.ops-people-block, #ops-people-read, .ops-people-confirm) {
+  background: var(--admin-white);
+}
+
+.ops-people-dialog #ops-people-read,
+.ops-people-dialog .ops-people-confirm {
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 8px;
+}
+
+.ops-people-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+}
+
+.ops-people-metrics div {
+  border-radius: 8px;
+  padding: 0.35rem 0.45rem;
+  background: var(--admin-blue-soft);
+  font-size: 0.76rem;
+}
+
+.ops-people-metrics strong { display: inline-block; margin-right: 0.35rem; font-size: 0.95rem; }
+.ops-people-assigned-table { min-width: 33rem; }
+.ops-people-assigned-table summary { cursor: pointer; color: var(--admin-blue-active); }
+.ops-people-assigned-table ul { margin: 0.25rem 0; padding-left: 1rem; }
+.ops-people-assigned-table td { vertical-align: top; }
+.ops-people-assigned-table :is(th, td) { padding-inline: 0.42rem; }
+.ops-people-selection { margin: 0.5rem 0; font-size: 0.82rem; }
+.ops-people-logo-field input[type="file"] { width: 100%; }
+
+.ops-people-assigned-controls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.65rem;
+  margin-bottom: 0.35rem;
+}
+
+.ops-people-assigned-controls .ops-people-filters {
+  margin: 0;
+  width: min(12rem, 100%);
+}
+
+.ops-people-assigned-controls .ops-dash-date {
+  margin: 0;
+}
+
+#ops-people-assigned-list {
+  flex: 1 1 auto;
+  min-height: 12rem;
+}
+
+.ops-people-dialog.is-assigned .ops-people-shell {
+  height: 100%;
+}
+
+.ops-people-dialog.is-assigned #ops-people-assigned {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.ops-people-assigned-controls .admin-btn {
+  min-height: 2rem;
+  padding: 0.28rem 0.5rem;
+  font-size: 0.78rem;
+}
+
+.ops-people-assigned-controls .ops-agenda-nav input[type="date"],
+.ops-people-assigned-controls select {
+  min-height: 2rem;
+  height: 2rem;
+  font-size: 0.78rem;
+}
+
+.ops-people-panel [hidden],
+.ops-people-dialog [hidden] {
+  display: none !important;
+}
+
+.ops-people-dialog h3,
+.ops-people-details dd {
+  overflow-wrap: anywhere;
+}
+
+.ops-people-details dd {
+  white-space: pre-line;
+}
+
+.ops-people-details ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.ops-people-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 0.85rem;
+  margin-bottom: 0.75rem;
+}
+
+.ops-people-grid > * {
+  min-width: 0;
+}
+
+.ops-people-active,
+.ops-people-logo-field {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.ops-people-logo-field .ops-people-field {
+  flex: 1;
+}
+
+.ops-people-block {
+  min-width: 0;
+  margin: 0.65rem 0;
+  padding: 0.56rem 0.65rem 0.65rem;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 8px;
+}
+
+.ops-people-portal {
+  margin: 0;
+  font-size: 0.86rem;
+}
+
+.ops-people-block legend {
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.ops-people-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.9rem;
+}
+
+.ops-people-activities {
+  max-height: 11rem;
+  overflow: auto;
+}
+
+.ops-people-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  font-size: 0.86rem;
+  overflow-wrap: anywhere;
+}
+
+.ops-people-check input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--admin-blue, #2878c8);
+}
+
+.ops-people-row {
+  display: grid;
+  min-width: 0;
+  align-items: end;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+
+.ops-people-rate-row {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 0.85fr) minmax(0, 0.75fr) minmax(0, 1.2fr) auto;
+}
+
+.ops-people-range-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+}
+
+.ops-people-row .admin-link-btn {
+  min-height: 2.3rem;
+}
+
+.ops-people-actions {
+  justify-content: flex-end;
+  margin-top: 0.75rem;
+}
+
+.ops-people-alert,
+.ops-people-confirm {
+  margin: 0.7rem 0;
+  padding: 0.65rem;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+
+.ops-people-alert {
+  background: var(--admin-error-bg);
+  border: 1px solid var(--admin-error-border);
+  color: var(--admin-error-text);
+}
+
+.ops-people-confirm {
+  background: var(--admin-blue-soft);
+  border: 1px solid var(--admin-blue-mid);
+}
+
+.ops-people-confirm h4 {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+}
+
+.ops-people-confirm p {
+  margin: 0;
+}
+
+@media (max-width: 640px) {
+  .ops-people-table {
+    min-width: 0;
+  }
+
+  .ops-people-table :is(th, td) {
+    padding: 0.38rem 0.26rem;
+  }
+
+  .ops-people-dialog {
+    width: calc(100% - 1rem);
+    max-height: calc(100dvh - 1rem);
+  }
+
+  .ops-people-dialog.is-assigned {
+    width: calc(100% - 1rem);
+    height: calc(100dvh - 1rem);
+  }
+
+  .ops-people-assigned-controls {
+    display: grid;
+  }
+
+  .ops-people-shell {
+    max-height: calc(100dvh - 1rem - 2px);
+    padding: 0.55rem;
+  }
+
+  .ops-people-rate-row,
+  .ops-people-range-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-bottom: 0.45rem;
+    border-bottom: 1px solid var(--admin-blue-soft);
+  }
+
+  .ops-people-row .admin-link-btn {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (max-width: 440px) {
+  .ops-people-table,
+  .ops-people-table .ops-people-badge {
+    font-size: 0.75rem;
+  }
+
+  .ops-people-table .ops-people-badge {
+    padding-inline: 0.26rem;
+  }
+
+  .ops-people-grid,
+  .ops-people-rate-row,
+  .ops-people-range-row {
+    grid-template-columns: 1fr;
+  }
+
+  .ops-people-filters label:first-child {
+    flex-basis: 100%;
+  }
+}

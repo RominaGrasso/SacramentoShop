@@ -4,6 +4,7 @@ import { requireAllowedOrigin } from "./origin.js";
 import { requireOpsSession, requireRole } from "./session.js";
 import { FINANCE_FIELDS, FINANCE_ITEM_FIELDS } from "./reservation-states.js";
 import { publicExperienceUrlEs } from "./public-activity-catalog.js";
+import { suggestResponsibleCost } from "./responsible-operations.js";
 import {
   addItem,
   cancelItem,
@@ -11,6 +12,8 @@ import {
   createDeparture,
   createOpsNotice,
   createReservation,
+  findCompatibleDepartures,
+  findGuideRecommendations,
   getOpsBoard,
   getReservationBundle,
   groupAgendaItems,
@@ -40,6 +43,12 @@ function sendError(res, err) {
     body.code = err.code;
     body.otherReservations = err.otherReservations || [];
   }
+  if (err.code === "GUIDE_WARNINGS_CONFIRM" || err.code === "GUIDE_INCOMPATIBLE") {
+    body.code = err.code;
+    body.warnings = err.warnings || [];
+  }
+  if (err.code === "DEPARTURE_NO_LONGER_COMPATIBLE") body.code = err.code;
+  if (Number.isInteger(err.itemIndex)) body.itemIndex = err.itemIndex;
   if (err.field) body.field = err.field;
   return res.status(status).json(body);
 }
@@ -122,8 +131,9 @@ export function createReservationsRouter() {
             createdAt: row.created_at,
             version: row.row_version,
             customerName: row.customer_full_name || [row.customer_first_name, row.customer_last_name].filter(Boolean).join(" ") || null,
-            channelCode: row.channel_code,
-            channelName: row.channel_name,
+            channelCode: row.channel_code || null,
+            channelName: row.channel_name || "Pendiente de identificar",
+            channelPending: !row.channel_id,
             itemCount: row.item_count,
             activityName: row.activity_name,
             language: row.language,
@@ -147,6 +157,41 @@ export function createReservationsRouter() {
     })
   );
 
+  router.post(
+    "/compatible-departures",
+    requireRole("admin", "operations"),
+    withTx(async (client, req) => {
+      const items = Array.isArray(req.body?.items) ? req.body.items : [];
+      if (!items.length) throw httpError(400, "Ingresá al menos una experiencia.");
+      const channelRef = req.body?.channelId || req.body?.channelCode;
+      let channel = null;
+      if (channelRef && channelRef !== "pending") {
+        const { rows } = await client.query(
+          `SELECT id, code FROM ops.channels WHERE id::text = $1 OR code = $1 LIMIT 1`,
+          [String(channelRef)]
+        );
+        channel = rows[0];
+        if (!channel) throw httpError(400, "Canal inválido.");
+      }
+      const matches = [];
+      const recommendations = [];
+      for (const [itemIndex, item] of items.entries()) {
+        const candidates = channel
+          ? await findCompatibleDepartures(client, { ...item, channelCode: channel.code }, {
+            exceptItemId: item.id || null
+          })
+          : [];
+        if (candidates.length) matches.push({ itemIndex, itemId: item.id || null, candidates });
+        recommendations.push({
+          itemIndex,
+          itemId: item.id || null,
+          ...(await findGuideRecommendations(client, item, { exceptItemId: item.id || null }))
+        });
+      }
+      return { body: { ok: true, matches, recommendations } };
+    })
+  );
+
   router.get(
     "/:id",
     withTx(async (client, req) => {
@@ -160,7 +205,10 @@ export function createReservationsRouter() {
     "/:id",
     withTx(async (client, req) => {
       const financeOnly = req.opsUser.role === "finance";
-      if (financeOnly) rejectUnknownFinanceKeys(req.body || {});
+      if (financeOnly) {
+        rejectUnknownFinanceKeys(req.body || {});
+        if (req.body?.items !== undefined) throw httpError(403, "No autorizado a modificar experiencias en esta operación.");
+      }
       const bundle = await updateReservation(client, req.opsUser, req.params.id, req.body || {}, { financeOnly });
       return { body: { ok: true, reservation: publicReservation(bundle) } };
     })
@@ -220,7 +268,11 @@ export function createReservationsRouter() {
         req.opsUser,
         req.params.id,
         req.params.itemId,
-        req.body?.opsStatus
+        req.body?.opsStatus,
+        {
+          observation: req.body?.observation,
+          version: req.body?.version
+        }
       );
       return { body: { ok: true, reservation: publicReservation(bundle) } };
     })
@@ -294,6 +346,10 @@ export function createCatalogRouter() {
     }
   });
 
+  router.post("/responsible-cost", requireRole("admin", "operations"), withTx(async (client, req) => ({
+    body: { suggestion: await suggestResponsibleCost(client, req.body || {}) }
+  })));
+
   router.get("/agenda", async (req, res, next) => {
     try {
       const pool = getOpsPool();
@@ -345,7 +401,7 @@ export function createCatalogRouter() {
     "/notices",
     requireRole("admin", "operations"),
     withTx(async (client, req) => {
-      const row = await createOpsNotice(client, req.body || {});
+      const row = await createOpsNotice(client, req.body || {}, req.opsUser);
       return { status: 201, body: { ok: true, notice: row } };
     })
   );
@@ -354,7 +410,7 @@ export function createCatalogRouter() {
     "/notices/:id",
     requireRole("admin", "operations"),
     withTx(async (client, req) => {
-      const row = await updateOpsNotice(client, req.params.id, req.body || {});
+      const row = await updateOpsNotice(client, req.params.id, req.body || {}, req.opsUser);
       return { body: { ok: true, notice: row } };
     })
   );

@@ -45,6 +45,8 @@ test("migration 001 defines core ops tables and business rules", () => {
   assert.ok(files.some((f) => f.id === "004_reservations_ops"));
   assert.ok(files.some((f) => f.id === "005_collection_and_guides"));
   assert.ok(files.some((f) => f.id === "006_sales_channels_and_payee"));
+  assert.ok(files.some((f) => f.id === "012_ops_notifications"));
+  assert.ok(files.some((f) => f.id === "013_optional_channel"));
   const sql003 = fs.readFileSync(path.join(DIR, "migrations", "003_user_names.sql"), "utf8");
   assert.match(sql003, /first_name/);
   assert.match(sql003, /last_name/);
@@ -58,7 +60,8 @@ test("migration 001 defines core ops tables and business rules", () => {
     "ops.users",
     "ops.guides",
     "ops.activity_rate_history",
-    "ops.reservation_events"
+    "ops.reservation_events",
+    "ops.import_jobs"
   ]) {
     assert.match(sql, new RegExp(table.replace(".", "\\.")));
   }

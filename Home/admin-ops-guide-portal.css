@@ -1,0 +1,538 @@
+.guide-portal {
+  display: grid;
+  gap: 0.8rem;
+  background: var(--admin-page);
+  border-color: var(--admin-blue);
+  color: var(--admin-ink);
+}
+
+.guide-portal[hidden] {
+  display: none;
+}
+
+.guide-portal-head,
+.guide-agenda {
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 12px;
+  padding: 0.8rem;
+  background: var(--admin-white);
+}
+
+.guide-portal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.guide-portal-head h2,
+.guide-portal-head p,
+.guide-agenda h3,
+.guide-agenda header p {
+  margin: 0;
+}
+
+.guide-portal-head p,
+.guide-agenda header p {
+  margin-top: 0.2rem;
+  color: var(--admin-ink-muted);
+  font-size: 0.86rem;
+}
+
+.guide-portal-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.guide-portal-nav > span,
+.guide-portal-nav > button {
+  min-height: 2.2rem;
+  box-sizing: border-box;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 999px;
+  padding: 0.42rem 0.7rem;
+  background: var(--admin-white);
+  color: var(--admin-ink);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.guide-portal-nav > span[aria-current="page"],
+.guide-portal-nav > button[aria-current="page"],
+.guide-portal-nav > #btn-guide-logout {
+  border-color: var(--admin-blue);
+  background: var(--admin-blue);
+  color: var(--admin-white);
+}
+
+.guide-portal-nav > span[aria-disabled="true"] {
+  color: var(--admin-ink-muted);
+}
+
+.guide-portal-nav small {
+  display: block;
+  font-size: 0.62rem;
+  font-weight: 500;
+}
+
+.guide-portal-nav > button {
+  cursor: pointer;
+}
+
+.guide-kpi {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.guide-kpi article {
+  min-width: 0;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 11px;
+  padding: 0.65rem 0.75rem;
+  background: var(--admin-white);
+}
+
+.guide-kpi p {
+  margin: 0;
+  color: var(--admin-ink-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.guide-kpi strong {
+  display: block;
+  margin-top: 0.18rem;
+  color: var(--admin-ink);
+  font-size: 1.35rem;
+}
+
+.guide-agenda > header {
+  margin-bottom: 0.65rem;
+}
+
+.guide-agenda-filters {
+  max-width: 18rem;
+}
+
+.guide-agenda .ops-calendar-wrap {
+  min-height: 12rem;
+  background: var(--admin-white);
+}
+
+.guide-agenda .ops-schedule-location,
+.guide-agenda .ops-schedule-note {
+  margin: 0.3rem 0 0;
+  font-size: 0.72rem;
+}
+
+.guide-agenda .ops-schedule-note {
+  border-radius: 6px;
+  padding: 0.3rem 0.4rem;
+  background: var(--admin-white);
+  color: var(--admin-ink);
+}
+
+body.is-guide-portal .admin-page-title {
+  color: var(--admin-ink);
+}
+
+body.is-guide-portal #ops-module-nav,
+body.is-guide-portal #btn-logout {
+  display: none !important;
+}
+
+.guide-activity-dialog {
+  width: min(52rem, calc(100vw - 2rem));
+  max-height: min(88vh, 52rem);
+  box-sizing: border-box;
+  border: 1px solid var(--admin-blue);
+  border-radius: 14px;
+  padding: 0;
+  background: var(--admin-white);
+  color: var(--admin-ink);
+}
+
+.guide-activity-dialog::backdrop {
+  background: rgb(30 58 95 / 55%);
+}
+
+.guide-activity-dialog-shell {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  max-height: min(88vh, 52rem);
+}
+
+.guide-activity-dialog-shell > header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  border-bottom: 1px solid var(--admin-blue-mid);
+  padding: 0.9rem 1rem;
+}
+
+.guide-activity-dialog h2,
+.guide-activity-dialog h3,
+.guide-activity-dialog h4,
+.guide-activity-dialog p,
+.guide-detail-eyebrow {
+  margin: 0;
+}
+
+.guide-detail-eyebrow {
+  color: var(--admin-blue);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.guide-activity-detail-body {
+  overflow: auto;
+  padding: 1rem;
+}
+
+.guide-detail-notice,
+.guide-collection {
+  border-radius: 10px;
+  padding: 0.75rem;
+}
+
+.guide-detail-notice {
+  margin-bottom: 0.8rem;
+  border: 1px solid #e6a700;
+  background: #fff7d6;
+}
+
+.guide-detail-notice p {
+  margin-top: 0.25rem;
+}
+
+.guide-detail-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0 0 0.85rem;
+}
+
+.guide-detail-summary > div {
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 9px;
+  padding: 0.6rem;
+}
+
+.guide-detail-summary dt {
+  color: var(--admin-ink-muted);
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.guide-detail-summary dd {
+  margin: 0.2rem 0 0;
+  font-weight: 600;
+}
+
+.guide-detail-reservations {
+  margin-top: 1rem;
+}
+
+.guide-detail-reservations > h3 {
+  margin-bottom: 0.55rem;
+}
+
+.guide-detail-reservation {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 11px;
+  padding: 0.75rem;
+}
+
+.guide-collection {
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.25rem;
+  border: 1px solid var(--admin-blue-mid);
+  background: #edf5fd;
+}
+
+.guide-collection-charge {
+  border-color: #e6a700;
+  background: #fff7d6;
+}
+
+.guide-collection-amount {
+  color: var(--admin-ink);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+
+.guide-collection small {
+  color: var(--admin-ink-muted);
+}
+
+.guide-detail-error {
+  border-radius: 9px;
+  padding: 0.75rem;
+  background: #fdecec;
+  color: #842029;
+}
+
+.guide-mixed-banner,
+.guide-result-disabled,
+.guide-result-note,
+.guide-result-feedback,
+.guide-result-confirm {
+  border-radius: 10px;
+  padding: 0.75rem;
+}
+
+.guide-mixed-banner {
+  margin-bottom: 0.8rem;
+  border: 1px solid #8a6bb8;
+  background: #f3ecfb;
+  color: var(--admin-ink);
+  font-weight: 600;
+}
+
+.guide-result-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+
+.guide-result-disabled,
+.guide-result-note {
+  margin: 0.4rem 0 0;
+  color: var(--admin-ink-muted);
+  font-size: 0.82rem;
+}
+
+.guide-detail-reservations > .admin-btn {
+  width: 100%;
+  margin-bottom: 0.55rem;
+}
+
+.guide-result-feedback.is-success {
+  background: #e7f6ec;
+  color: #0f5132;
+}
+
+.guide-result-feedback.is-error,
+.guide-result-feedback.is-pending {
+  margin-top: 0.7rem;
+}
+
+.guide-result-feedback.is-error {
+  background: #fdecec;
+  color: #842029;
+}
+
+.guide-result-feedback.is-pending {
+  background: #edf5fd;
+}
+
+.guide-result-confirm {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.8rem;
+  border: 1px solid var(--admin-blue);
+  background: #edf5fd;
+}
+
+.guide-result-confirm[hidden] {
+  display: none;
+}
+
+.guide-result-confirm textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 4.5rem;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 8px;
+  padding: 0.5rem;
+  font: inherit;
+}
+
+.guide-result-confirm-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+}
+
+.avail-week,
+.guide-exceptions,
+.avail-day,
+.guide-exception-form,
+.guide-exception-card {
+  display: grid;
+  gap: 0.55rem;
+}
+
+.avail-status,
+.avail-empty {
+  margin: 0;
+  color: var(--admin-ink-muted);
+  font-size: 0.82rem;
+}
+
+.avail-day,
+.guide-exception-card {
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 10px;
+  padding: 0.65rem;
+  background: var(--admin-white);
+}
+
+.avail-day header,
+.avail-slot,
+.guide-exception-grid,
+.guide-exception-card header {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.avail-slot,
+.guide-exception-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.avail-conflict,
+.guide-availability-form .admin-btn {
+  margin-top: 0.35rem;
+}
+
+.avail-conflict {
+  border-radius: 8px;
+  padding: 0.55rem 0.65rem;
+  background: #fff7d6;
+  color: var(--admin-ink);
+}
+
+.guide-exceptions {
+  margin-top: 1rem;
+}
+
+.guide-exception-form .admin-btn {
+  justify-self: start;
+}
+
+@media (max-width: 760px) {
+  body.is-guide-portal .admin-shell {
+    margin: 0.3rem;
+    padding: 0.55rem;
+  }
+
+  body.is-guide-portal .admin-topbar {
+    gap: 0.35rem;
+  }
+
+  body.is-guide-portal .admin-page-title,
+  body.is-guide-portal .admin-user-meta {
+    display: none;
+  }
+
+  .guide-portal {
+    gap: 0.6rem;
+    padding: 0.6rem;
+  }
+
+  .guide-portal-head {
+    display: grid;
+  }
+
+  .guide-portal-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .guide-portal-nav > span,
+  .guide-portal-nav > button {
+    width: 100%;
+    border-radius: 8px;
+    text-align: center;
+  }
+
+  .guide-kpi {
+    gap: 0.4rem;
+  }
+
+  .guide-kpi article {
+    padding: 0.55rem;
+  }
+
+  .guide-kpi p {
+    font-size: 0.68rem;
+  }
+
+  .guide-kpi strong {
+    font-size: 1.15rem;
+  }
+
+  .guide-agenda-controls,
+  .guide-agenda-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .guide-agenda-controls > .ops-agenda-views {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .guide-agenda-controls > .ops-agenda-views:nth-child(2) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .guide-agenda-controls .admin-btn {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 0.35rem;
+  }
+
+  .guide-agenda-nav input[type="date"] {
+    grid-column: 1 / -1;
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .guide-agenda-filters {
+    max-width: none;
+  }
+
+  .guide-agenda .ops-calendar,
+  .guide-agenda .ops-kanban {
+    min-width: 620px;
+  }
+
+  .guide-agenda .ops-schedule-day {
+    min-width: 0;
+  }
+
+  .guide-activity-dialog {
+    width: calc(100vw - 0.8rem);
+    max-height: calc(100vh - 0.8rem);
+  }
+
+  .guide-activity-dialog-shell {
+    max-height: calc(100vh - 0.8rem);
+  }
+
+  .guide-activity-dialog-shell > header,
+  .guide-activity-detail-body {
+    padding: 0.75rem;
+  }
+
+  .guide-detail-summary {
+    grid-template-columns: 1fr;
+  }
+}

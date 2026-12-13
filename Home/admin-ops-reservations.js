@@ -32,13 +32,6 @@
     cancelled: "Cancelada",
     pending_review: "Pendiente de revisión"
   };
-  const PAYEE = {
-    guide: "Guía asignado",
-    provider: "Proveedor",
-    sacramento: "Sacramento Adventures",
-    undecided: "Por definir"
-  };
-
   let role = "";
   let page = 1;
   let sort = "updatedAt";
@@ -52,8 +45,10 @@
   let saving = false;
   let dirtySeed = "";
   let modalEditing = false;
+  let modalParent = null;
   let modalFocusItemId = null;
-  const quick = { incomplete: false, pending: false, unassigned: false };
+  const CHANNEL_PENDING_LABEL = "Pendiente de identificar";
+  const quick = { incomplete: false, pending: false, unassigned: false, pendingChannel: false };
 
   function el(id) {
     return document.getElementById(id);
@@ -134,6 +129,8 @@
       err.code = data.code;
       err.field = data.field;
       err.otherReservations = data.otherReservations;
+      err.warnings = data.warnings;
+      err.itemIndex = data.itemIndex;
       throw err;
     }
     return data;
@@ -156,6 +153,7 @@
     if (el("res-payment")?.value) params.set("paymentStatus", el("res-payment").value);
     if (el("res-assignment")?.value) params.set("assignmentStatus", el("res-assignment").value);
     if (quick.incomplete) params.set("incomplete", "1");
+    if (quick.pendingChannel) params.set("pendingChannel", "1");
     if (quick.pending) params.set("pendingConfirmation", "1");
     if (quick.unassigned) params.set("unassigned", "1");
     return params.toString();
@@ -182,39 +180,7 @@
     return { ok: true, value: text.includes(".") ? text : `${text}.00` };
   }
 
-  function cents(value) {
-    const parsed = parseMoneyInput(value);
-    if (!parsed.ok || parsed.value == null) return null;
-    const [w, f = "00"] = parsed.value.split(".");
-    return Number(w) * 100 + Number((f + "00").slice(0, 2));
-  }
-
-  function fromCents(n) {
-    if (n == null) return "";
-    return `${Math.floor(n / 100)}.${String(n % 100).padStart(2, "0")}`;
-  }
-
-  function itemSaleCents(item) {
-    const unit = cents(item.unitAmount);
-    const disc = cents(item.discountAmount) || 0;
-    if (unit == null) return null;
-    if (item.pricingKind === "fixed") return unit - disc;
-    const pax = (item.adultCount || 0) + (item.childCount || 0);
-    if (!item.adultCount && !item.childCount && item.adultCount !== 0) return null;
-    return unit * pax - disc;
-  }
-
-  function paidUiFromStatus(status) {
-    if (status === "paid" || status === "invoiced") return "yes";
-    return "no";
-  }
-  function statusFromPaidUi(ui, currentStatus) {
-    if (ui === "yes") return currentStatus === "invoiced" ? "invoiced" : "paid";
-    if (currentStatus === "deposit" || currentStatus === "refunded") return currentStatus;
-    return "unpaid";
-  }
-
-  function guideOptions(selected) {
+  function guideOptions(selected, historicalName) {
     const opts = [
       `<option value="pending"${!selected || selected === "pending" ? " selected" : ""}>Pendiente de asignación</option>`,
       `<option value="none"${selected === "none" ? " selected" : ""}>No requiere responsable</option>`
@@ -228,25 +194,27 @@
       const val = `provider:${p.id}`;
       opts.push(`<option value="${esc(val)}"${String(selected) === val ? " selected" : ""}>${esc(p.name)}</option>`);
     });
+    if (selected === "provider") opts.push(`<option value="provider" selected>Proveedor (sin especificar)</option>`);
+    else if (selected && !["none", "pending"].includes(selected) &&
+      !guides.some((g) => g.id === selected) && !providers.some((p) => `provider:${p.id}` === selected)) {
+      opts.push(`<option value="${esc(selected)}" selected>${esc(historicalName || "Responsable histórico")} (no disponible para nuevas asignaciones)</option>`);
+    }
     return opts.join("");
   }
 
   function itemRowHtml(item, idx) {
     const id = item?.id || "";
     const act = item?.activityId || activities[0]?.id || "";
-    const kind = item?.pricingKind || activities.find((a) => a.id === act)?.pricingKind || "";
-    const priceLabel = kind === "fixed" ? "Precio total del grupo" : "Precio por persona";
     const date = String(item?.requestedDate || (item?.requestedStart ? String(item.requestedStart).slice(0, 10) : "")).slice(
       0,
       10
     );
     const time = toHm(item?.requestedTime) || timeFromIso(item?.requestedStart);
-    const cur = item?.currency || "USD";
-    const showCost =
-      String(item?.guideAssignment || "").startsWith("provider") || Boolean(item?.costAmount);
     const startKind = item?.startLocationKind || (item?.pickupPoint ? "pickup" : item?.meetingPoint ? "meeting" : "unset");
     const pickupOn = startKind === "pickup";
     const meetOn = startKind === "meeting";
+    const modality = effectiveModality(act);
+    const viatorWalking = isViatorWalking(act);
     return `<div class="res-item-card" data-item-id="${esc(id)}">
       <div class="res-item-head"><strong>Experiencia ${idx + 1}</strong>
         ${id ? `<button type="button" class="admin-link-btn js-cancel-item">Cancelar experiencia</button>` : `<button type="button" class="admin-link-btn js-remove-item">Quitar experiencia</button>`}
@@ -266,19 +234,42 @@
           <label class="res-check-label"><input class="js-start-meet" type="checkbox"${meetOn ? " checked" : ""}/> Punto de encuentro</label>
           <p class="res-help js-meet-help"${meetOn ? "" : " hidden"}>Plaza de Armas</p>
         </div>
-        <div><label>Responsable</label><select class="js-guide">${guideOptions(item?.guideAssignment)}</select></div>
-        <div><label>Moneda</label><select class="js-currency"><option value="USD"${cur === "USD" ? " selected" : ""}>USD</option><option value="UYU"${cur === "UYU" ? " selected" : ""}>UYU</option></select></div>
-        <div><label>Tipo de precio</label><select class="js-price-kind"><option value="">Pendiente</option><option value="per_person"${kind === "per_person" ? " selected" : ""}>Por persona</option><option value="fixed"${kind === "fixed" ? " selected" : ""}>Precio fijo por grupo</option></select></div>
-        <div><label class="js-price-label">${priceLabel}</label><div class="res-money"><input class="js-unit" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(item?.unitAmount || "")}"/><span class="js-cur">${esc(cur)}</span></div><p class="res-field-error"></p></div>
-        <div class="js-cost-wrap"${showCost ? "" : " hidden"}><label>Costo</label><div class="res-money"><input class="js-cost" type="number" min="0" step="0.01" inputmode="decimal" value="${esc(item?.costAmount || "")}"/><span class="js-cur">${esc(cur)}</span></div><p class="res-field-error"></p></div>
-        <div><label>Total</label><input class="js-total" type="text" readonly="" value=""/></div>
+        <div><label>Responsable</label><select class="js-guide">${guideOptions(item?.guideAssignment, item?.assignedGuideName || item?.assignedProviderName)}</select>
+          <p class="res-help js-guide-check" hidden>Si hay un conflicto de disponibilidad o capacidades, se te pedirá confirmar la excepción al guardar. Esto no confirma disponibilidad.</p></div>
+        <div><label>Modalidad</label><p class="res-help js-modality">${esc(modalityLabel(modality))}</p>
+          <p class="res-help js-modality-warning"${viatorWalking ? "" : " hidden"}>Las reservas de Walking Tour provenientes de Viator son privadas y no pueden agruparse con otras reservas.</p></div>
       </div>
     </div>`;
   }
 
-  function isWebChannel() {
+  function selectedChannelCode() {
     const selected = el("res-f-channel")?.value;
-    return channels.find((c) => c.id === selected)?.code === "web";
+    if (!selected) return "";
+    return channels.find((channel) => channel.id === selected)?.code || current?.channelCode || "";
+  }
+
+  function effectiveModality(activityId, channelCode = selectedChannelCode()) {
+    const activity = activities.find((entry) => entry.id === activityId);
+    if (!activity) return null;
+    if (activity.operationKind !== "regular") return activity.operationKind;
+    if (!channelCode) return null;
+    return activity.slug === "walking-tour" && channelCode === "viator" ? "private" : "regular";
+  }
+
+  function isViatorWalking(activityId) {
+    const activity = activities.find((entry) => entry.id === activityId);
+    return activity?.slug === "walking-tour" && activity.operationKind === "regular" && selectedChannelCode() === "viator";
+  }
+
+  function modalityLabel(kind) {
+    if (kind === "private") return "Privada";
+    if (kind === "exclusive") return "Exclusiva";
+    if (kind === "regular") return "Regular / Compartida";
+    return "Por definir";
+  }
+
+  function isWebChannel() {
+    return selectedChannelCode() === "web";
   }
 
   function publicLinkHtml(activityId) {
@@ -332,7 +323,7 @@
     if (!root) return;
     root.querySelectorAll("input, select, textarea, button").forEach((node) => {
       if (node.id === "btn-res-close" || node.id === "btn-res-save") return;
-      const financial = /res-pay-|js-unit|js-cost|js-price-kind|js-currency|js-price-label/.test(
+      const financial = /res-pay-|res-guide-collect/.test(
         node.id + " " + node.className
       );
       if (finance && !financial) {
@@ -348,6 +339,7 @@
     const date = card.querySelector(".js-date")?.value || "";
     const time = card.querySelector(".js-time")?.value || "";
     const requestedStart = date && time ? new Date(`${date}T${time}:00`).toISOString() : undefined;
+    const guideAssignment = card.querySelector(".js-guide")?.value || "pending";
     return {
       id: itemId || undefined,
       version: live?.version,
@@ -367,120 +359,67 @@
       })(),
       pickupPoint: card.querySelector(".js-start-pickup")?.checked ? card.querySelector(".js-pick")?.value : undefined,
       meetingPoint: card.querySelector(".js-start-meet")?.checked ? "Plaza de Armas" : undefined,
-      pricingKind: card.querySelector(".js-price-kind")?.value || undefined,
-      unitAmount: card.querySelector(".js-unit")?.value || undefined,
-      costAmount: card.querySelector(".js-cost")?.value || undefined,
-      guideAssignment: card.querySelector(".js-guide")?.value || "pending",
-      currency: card.querySelector(".js-currency")?.value || "USD"
+      guideAssignment
     };
   }
 
   function refreshItemUi(card) {
-    const kind = card.querySelector(".js-price-kind")?.value;
-    const label = card.querySelector(".js-price-label");
-    if (label) label.textContent = kind === "fixed" ? "Precio total del grupo" : "Precio por persona";
-    const cur = card.querySelector(".js-currency")?.value || "USD";
-    card.querySelectorAll(".js-cur").forEach((n) => {
-      n.textContent = cur;
-    });
-    const costWrap = card.querySelector(".js-cost-wrap");
-    if (costWrap) {
-      const guide = card.querySelector(".js-guide")?.value || "";
-      const hasCost = Boolean(card.querySelector(".js-cost")?.value);
-      costWrap.hidden = !guide.startsWith("provider") && !hasCost;
-    }
+    const guide = card.querySelector(".js-guide")?.value || "";
+    const help = card.querySelector(".js-guide-check");
+    if (help) help.hidden = !guides.some((entry) => entry.id === guide);
     const pickupOn = card.querySelector(".js-start-pickup")?.checked;
     const meetOn = card.querySelector(".js-start-meet")?.checked;
     const pick = card.querySelector(".js-pick");
     const meetHelp = card.querySelector(".js-meet-help");
     if (pick) pick.hidden = !pickupOn;
     if (meetHelp) meetHelp.hidden = !meetOn;
-    const total = itemSaleCents(readItemCard(card));
-    const totalEl = card.querySelector(".js-total");
-    if (totalEl) totalEl.value = total == null ? "—" : `${cur} ${fromCents(total)}`;
+    const activityId = card.querySelector(".js-act")?.value;
+    const modality = card.querySelector(".js-modality");
+    const warning = card.querySelector(".js-modality-warning");
+    if (modality) modality.textContent = modalityLabel(effectiveModality(activityId));
+    if (warning) warning.hidden = !isViatorWalking(activityId);
   }
 
   function refreshPayUi() {
-    const payload = collectPayload();
-    const sale = payload.items.reduce((sum, item) => {
-      const c = itemSaleCents(item);
-      return c == null || sum == null ? null : sum + c;
-    }, 0);
-    const collected = current?.collectedAmount != null ? cents(current.collectedAmount) : null;
-    const cur = payload.items[0]?.currency || current?.currency || "USD";
-    const paid = el("res-pay-paid")?.value;
-    const payee = el("res-pay-payee")?.value || "undecided";
-    let balance = null;
-    if (sale != null && collected != null) balance = Math.max(0, sale - collected);
-    else if (sale != null) balance = sale;
-    const pendingLabel = balance == null ? "pendiente desconocido" : `${cur} ${fromCents(balance)}`;
-    const whoWrap = el("res-pay-who-wrap");
-    if (whoWrap) whoWrap.hidden = paid === "yes";
+    const guideIds = assignedGuideIds();
+    const collect = el("res-guide-collect");
+    const canCollect = guideIds.length === 1;
+    if (collect?.querySelector('option[value="yes"]')) {
+      collect.querySelector('option[value="yes"]').disabled = !canCollect;
+    }
+    if (collect?.value === "yes" && !canCollect) collect.value = "no";
+    const shouldCollect = collect?.value === "yes" && canCollect;
     const amountWrap = el("res-pay-amount-wrap");
-    if (amountWrap) amountWrap.hidden = paid === "yes" || !payee.startsWith("guide:");
+    if (amountWrap) amountWrap.hidden = !shouldCollect;
     const hint = el("res-pay-hint");
     const cashDue = el("res-pay-cash-due")?.value;
-    const cashCur = el("res-pay-cash-currency")?.value || cur;
+    const cashCur = el("res-pay-cash-currency")?.value || "USD";
     if (hint) {
-      if (paid === "yes") hint.textContent = "La reserva está pagada. Nadie debe cobrar al pasajero.";
-      else if (payee.startsWith("guide:")) {
+      if (shouldCollect) {
         hint.textContent = cashDue
           ? `El guía asignado debe cobrar ${cashCur} ${cashDue} al pasajero.`
-          : "Indicá el importe que el guía debe cobrar. No se completa con el precio de venta.";
-      } else if (payee === "provider") hint.textContent = `El proveedor cobra al pasajero. Saldo comercial (solo Administración): ${pendingLabel}.`;
-      else if (payee === "sacramento") hint.textContent = `El pasajero paga a Sacramento Adventures. El guía no debe cobrar. Saldo comercial: ${pendingLabel}.`;
-      else hint.textContent = `Cobro por definir. Saldo comercial: ${pendingLabel}.`;
+          : "Indicá el importe total que el guía debe cobrar.";
+      } else if (!canCollect && collect) {
+        hint.textContent = guideIds.length > 1
+          ? "Hay más de un guía asignado. No se puede generar una única instrucción de cobro."
+          : "El guía no debe cobrarle al pasajero.";
+      } else hint.textContent = "El guía no debe cobrarle al pasajero.";
     }
     document.querySelectorAll("#res-items .res-item-card").forEach(refreshItemUi);
-    fillPayeeOptions();
   }
 
-  function fillPayeeOptions() {
-    const select = el("res-pay-payee");
-    if (!select) return;
-    const prev = select.value;
-    const guides = [];
-    let hasProvider = false;
-    document.querySelectorAll("#res-items .js-guide").forEach((g) => {
-      if (String(g.value).startsWith("provider")) hasProvider = true;
-      if (g.value && g.value !== "pending" && g.value !== "none" && !String(g.value).startsWith("provider")) {
-        const name = g.options[g.selectedIndex]?.textContent;
-        if (!guides.some((a) => a.id === g.value)) guides.push({ id: g.value, name });
-      }
-    });
-    const opts = [`<option value="undecided">Por definir</option>`, `<option value="sacramento">Sacramento Adventures</option>`];
-    if (hasProvider) opts.push(`<option value="provider">Proveedor</option>`);
-    if (guides.length === 1) {
-      opts.push(`<option value="guide:${esc(guides[0].id)}">Guía asignado</option>`);
-    } else {
-      guides.forEach((g) => {
-        opts.push(`<option value="guide:${esc(g.id)}">Guía — ${esc(g.name)}</option>`);
-      });
-    }
-    select.innerHTML = opts.join("");
-    if ([...select.options].some((o) => o.value === prev)) select.value = prev;
+  function assignedGuideIds() {
+    return [...new Set([...document.querySelectorAll("#res-items .js-guide")]
+      .map((select) => select.value)
+      .filter((value) => value && value !== "pending" && value !== "none" && !value.startsWith("provider")))];
   }
 
   function readPayee() {
-    const v = el("res-pay-payee")?.value || "undecided";
-    if (v.startsWith("guide:")) {
-      return { collectionPayee: "guide", collectionGuideId: v.slice(6), cashToGuide: "yes" };
+    const guides = assignedGuideIds();
+    if (el("res-guide-collect")?.value === "yes" && guides.length === 1) {
+      return { collectionPayee: "guide", collectionGuideId: guides[0], cashToGuide: "yes" };
     }
-    if (v === "provider") return { collectionPayee: "provider", collectionGuideId: null, cashToGuide: "no" };
-    if (v === "sacramento") return { collectionPayee: "sacramento", collectionGuideId: null, cashToGuide: "no" };
-    return { collectionPayee: "undecided", collectionGuideId: null, cashToGuide: "undecided" };
-  }
-
-  function payeeValueFromReservation(reservation) {
-    if (!reservation) return "undecided";
-    if (reservation.collectionPayee === "guide" && reservation.collectionGuideId) {
-      return `guide:${reservation.collectionGuideId}`;
-    }
-    if (reservation.collectionPayee === "provider") return "provider";
-    if (reservation.collectionPayee === "sacramento") return "sacramento";
-    if (reservation.cashToGuide === "yes" && reservation.collectionGuideId) return `guide:${reservation.collectionGuideId}`;
-    if (reservation.cashToGuide === "no") return "sacramento";
-    return reservation.collectionPayee || "undecided";
+    return { collectionPayee: "sacramento", collectionGuideId: null, cashToGuide: "no" };
   }
 
   function responsibleLabel(item) {
@@ -530,10 +469,26 @@
         ${detailPair("Hora", whenTime, { pending: true })}
         ${detailPair("Pasajeros", pax, { pending: true })}
         ${detailPair("Idioma", LANG[item.language] || item.language, { pending: true })}
+        ${detailPair("Modalidad", modalityLabel(item.operationKind), { pending: true })}
         ${detailPair("Responsable", responsibleLabel(item), { pending: true })}
         ${start ? detailPair(item.startLocationKind === "meeting" ? "Punto de encuentro" : "Lugar de recogida", start) : ""}
         ${detailPair("Estado operativo", ops)}
       </dl>
+      ${
+        (role === "admin" || role === "operations") && item.id
+          ? `<form class="res-ops-correct" data-item-id="${esc(item.id)}" data-version="${esc(item.version ?? "")}">
+              <label>Corregir resultado
+                <select name="opsStatus">${Object.entries(OPS).map(([value, label]) =>
+                  `<option value="${esc(value)}"${(item.opsStatus || item.derivedOpsStatus) === value ? " selected" : ""}>${esc(label)}</option>`
+                ).join("")}</select>
+              </label>
+              <label>Observación
+                <input maxlength="500" name="observation" type="text" placeholder="Opcional"/>
+              </label>
+              <button class="admin-btn secondary" type="submit">Aplicar corrección</button>
+            </form>`
+          : ""
+      }
       ${
         url
           ? `<p class="res-public-link-wrap"><a class="res-public-link" href="${esc(url)}" rel="noopener noreferrer" target="_blank">Ver experiencia en la web <span aria-hidden="true">↗</span></a></p>`
@@ -544,34 +499,19 @@
   }
 
   function financeHtml(reservation) {
-    const items = (reservation.items || []).filter((i) => !i.cancelledAt);
-    const payee =
-      reservation.collectionPayee === "guide" && reservation.collectionGuideId
-        ? `Guía — ${guides.find((g) => g.id === reservation.collectionGuideId)?.name || "asignado"}`
-        : PAYEE[reservation.collectionPayee] || null;
-    const paid = reservation.paymentOpsStatus === "paid" || reservation.paymentOpsStatus === "invoiced";
-    let body = items
-      .map((item) => {
-        const cost = defined(item.costAmount) ? `${item.currency || reservation.currency} ${item.costAmount}` : "";
-        return `<dl class="res-detail-grid">
-          ${detailPair("Experiencia", item.activityName)}
-          ${detailPair("Precio", defined(item.unitAmount) ? `${item.currency || ""} ${item.unitAmount}` : "", { pending: true })}
-          ${detailPair("Moneda", item.currency || reservation.currency)}
-          ${detailPair("Importe total", defined(item.saleAmount) ? `${item.currency || ""} ${item.saleAmount}` : "", { pending: true })}
-          ${cost ? detailPair("Costo", cost) : ""}
-        </dl>`;
-      })
-      .join("");
-    body += `<dl class="res-detail-grid">
-      ${detailPair("Estado del pago", PAYMENT[reservation.paymentOpsStatus] || reservation.paymentOpsStatus, { pending: true })}
-      ${!paid && payee ? detailPair("Responsable del cobro", payee) : ""}
-      ${
-        !paid && reservation.collectionPayee === "guide" && defined(reservation.passengerCashDue)
-          ? detailPair("Importe a cobrar al pasajero", `${reservation.passengerCashCurrency || reservation.currency} ${reservation.passengerCashDue}`)
-          : ""
-      }
-    </dl>`;
-    return `<section class="res-detail-block"><h4>Información económica</h4>${body}</section>`;
+    const pendingChannel = reservation.channelPending || !reservation.channelId;
+    const classification = pendingChannel
+      ? `<p class="ops-notice-banner">Pendiente de clasificación comercial. Canal: ${esc(CHANNEL_PENDING_LABEL)}.</p>`
+      : "";
+    const active = reservation.collectionPayee === "guide" || reservation.cashToGuide === "yes";
+    const instruction = active
+      ? defined(reservation.passengerCashDue)
+        ? `El guía debe cobrarle al pasajero ${reservation.passengerCashCurrency || "USD"} ${reservation.passengerCashDue}.`
+        : "El guía debe cobrarle al pasajero. Importe pendiente de definir."
+      : reservation.collectionPayee === "undecided" || reservation.cashToGuide === "undecided"
+        ? "Instrucción de cobro pendiente de definir."
+        : "El guía no debe cobrarle al pasajero.";
+    return `<section class="res-detail-block"><h4>Cobro operativo</h4>${classification}<p>${esc(instruction)}</p></section>`;
   }
 
   function renderReadView(reservation) {
@@ -603,7 +543,58 @@
       ops.textContent = focus?.opsStatusLabel || OPS[key] || key || "Por definir";
     }
     const ch = el("res-modal-channel");
-    if (ch) ch.textContent = reservation.channelName || "Por definir";
+    if (ch) ch.textContent = reservation.channelName || CHANNEL_PENDING_LABEL;
+    bindOpsCorrections(box, reservation);
+  }
+
+  function historyLabel(event) {
+    if (event.type === "ops_status_changed") return "Resultado operativo";
+    return event.type;
+  }
+
+  function historyDetail(event) {
+    if (event.type !== "ops_status_changed" || !event.payload) return "";
+    const from = OPS[event.payload.from] || event.payload.from || "";
+    const to = OPS[event.payload.to] || event.payload.to || "";
+    const observation = event.payload.observation ? ` · ${event.payload.observation}` : "";
+    return ` · ${esc(from)} → ${esc(to)}${esc(observation)}`;
+  }
+
+  function bindOpsCorrections(root, reservation) {
+    if (!root || !reservation) return;
+    root.querySelectorAll(".res-ops-correct").forEach((form) => {
+      form.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        const itemId = form.getAttribute("data-item-id");
+        const version = form.getAttribute("data-version");
+        const opsStatus = form.opsStatus?.value;
+        const observation = form.observation?.value;
+        if (!itemId || !opsStatus) return;
+        if (!window.confirm("¿Corregir el resultado operativo? El cambio queda en el historial.")) return;
+        try {
+          const data = await opsFetch(`/api/ops/reservations/${reservation.id}/items/${itemId}/ops-status`, {
+            method: "PATCH",
+            json: { opsStatus, observation, version: version ? Number(version) : undefined }
+          });
+          current = data.reservation;
+          renderReadView(data.reservation);
+          await loadList();
+          window.dispatchEvent(new CustomEvent("ops-reservation-changed"));
+          banner("Resultado operativo actualizado.", "ok");
+        } catch (error) {
+          banner(error.message, "error");
+          if (error.status === 409) {
+            try {
+              const fresh = await opsFetch(`/api/ops/reservations/${reservation.id}`);
+              current = fresh.reservation;
+              renderReadView(fresh.reservation);
+            } catch {
+              /* keep the conflict message */
+            }
+          }
+        }
+      });
+    });
   }
 
   function showModalRead(reservation) {
@@ -620,8 +611,11 @@
     document.body.style.overflow = "hidden";
   }
 
-  function enterModalEdit() {
+  async function enterModalEdit() {
     if (!current) return;
+    const opened = current;
+    try { await loadResponsibles(); } catch (error) { banner(error.message, "error"); }
+    if (opened !== current || !isModalOpen() || modalEditing) return;
     modalEditing = true;
     el("res-detail-read").hidden = true;
     const pane = el("res-detail-edit");
@@ -661,6 +655,13 @@
     banner("", "");
     syncEditChrome();
     document.body.style.overflow = "";
+    if (modalParent) {
+      const { home, next, inertContent, onClose } = modalParent;
+      modalParent = null;
+      home.insertBefore(el("res-detail-modal"), next);
+      inertContent.inert = false;
+      if (!force) onClose?.();
+    }
   }
 
   function clearFieldErrors() {
@@ -683,39 +684,25 @@
   function validateForm(payload) {
     clearFieldErrors();
     const errors = [];
-    if (!payload.channelId) {
-      setError(el("res-f-channel"), "Elegí un canal.");
-      errors.push(el("res-f-channel"));
-    }
     payload.items.forEach((item, idx) => {
       const card = document.querySelectorAll("#res-items .res-item-card")[idx];
       if (!item.activityId) {
         setError(card.querySelector(".js-act"), "Elegí una experiencia.");
         errors.push(card.querySelector(".js-act"));
       }
-      ["unitAmount", "costAmount"].forEach((key) => {
-        const cls = key === "unitAmount" ? ".js-unit" : ".js-cost";
-        const node = card.querySelector(cls);
-        const parsed = parseMoneyInput(item[key]);
-        if (node && !parsed.ok) {
-          setError(node, "Importe inválido. Usá números, no texto.");
-          errors.push(node);
-        }
-      });
     });
     const parsedCash = parseMoneyInput(payload.passengerCashDue);
     if (el("res-pay-cash-due") && el("res-pay-cash-due").value && !parsedCash.ok) {
       setError(el("res-pay-cash-due"), "Importe inválido.");
       errors.push(el("res-pay-cash-due"));
     }
-    if (payload.paymentOpsStatus !== "paid") {
-      const unique = new Set(
-        payload.items.map((i) => i.guideAssignment).filter((g) => g && g !== "pending" && g !== "none")
-      );
-      if (unique.size > 1 && payload.collectionPayee === "undecided") {
-        setError(el("res-pay-payee"), "Hay más de un asignado. Elegí un solo responsable del cobro.");
-        errors.push(el("res-pay-payee"));
-      }
+    if (el("res-guide-collect")?.value === "yes" && assignedGuideIds().length !== 1) {
+      setError(el("res-guide-collect"), "Para indicar un cobro debe haber un único guía asignado.");
+      errors.push(el("res-guide-collect"));
+    }
+    if (el("res-guide-collect")?.value === "yes" && !el("res-pay-cash-due")?.value) {
+      setError(el("res-pay-cash-due"), "Ingresá el importe total que debe cobrar el guía.");
+      errors.push(el("res-pay-cash-due"));
     }
     if (errors[0]) errors[0].scrollIntoView({ block: "center", behavior: "instant" });
     return errors.length === 0;
@@ -724,18 +711,16 @@
   function collectPayload() {
     const items = [...document.querySelectorAll("#res-items .res-item-card")].map(readItemCard);
     const payee = readPayee();
-    const paidUi = el("res-pay-paid")?.value;
+    const guideCollects = payee.cashToGuide === "yes";
     return {
       version: current?.version,
       channelId: el("res-f-channel").value,
       bookingStatus: el("res-f-booking").value,
-      paymentOpsStatus: statusFromPaidUi(paidUi, current?.paymentOpsStatus),
-      currency: items[0]?.currency || current?.currency || "USD",
       cashToGuide: payee.cashToGuide,
       collectionPayee: payee.collectionPayee,
       collectionGuideId: payee.collectionGuideId,
-      passengerCashDue: el("res-pay-cash-due")?.value || undefined,
-      passengerCashCurrency: el("res-pay-cash-currency")?.value || undefined,
+      passengerCashDue: guideCollects ? el("res-pay-cash-due")?.value || undefined : null,
+      passengerCashCurrency: guideCollects ? el("res-pay-cash-currency")?.value || "USD" : undefined,
       customer: {
         id: current?.customer?.id,
         firstName: el("res-c-first").value,
@@ -749,6 +734,202 @@
 
   function snapshot() {
     return JSON.stringify(collectPayload());
+  }
+
+  function resetCreateEditor({ hide = true } = {}) {
+    if (modalEditing) return;
+    placeForm(el("res-editor"));
+    el("res-form")?.reset();
+    clearFieldErrors();
+    el("res-items")?.replaceChildren();
+    el("res-pending")?.replaceChildren();
+    el("res-history")?.replaceChildren();
+    if (el("res-history-wrap")) el("res-history-wrap").open = false;
+    if (el("res-form-banner")) {
+      el("res-form-banner").hidden = true;
+      el("res-form-banner").textContent = "";
+      el("res-form-banner").dataset.kind = "";
+    }
+    if (el("res-editor-title")) el("res-editor-title").textContent = "Nueva reserva";
+    if (el("res-editor")) el("res-editor").hidden = hide;
+    current = null;
+    dirtySeed = "";
+    modalFocusItemId = null;
+    syncEditChrome();
+  }
+
+  function needsCompatibilityCheck(item) {
+    return Boolean(item.activityId && item.language && item.requestedDate && item.requestedTime)
+      && effectiveModality(item.activityId) === "regular";
+  }
+
+  function shouldReconcileDeparture(item) {
+    if (!item.id) return true;
+    const original = current?.items?.find((candidate) => candidate.id === item.id);
+    if (!original || selectedChannelCode() !== current?.channelCode) return true;
+    const key = (entry) => JSON.stringify([
+      entry.activityId || "",
+      entry.requestedDate || dateFromIso(entry.requestedStart) || "",
+      toHm(entry.requestedTime) || timeFromIso(entry.requestedStart) || "",
+      entry.language || ""
+    ]);
+    return key(item) !== key(original);
+  }
+
+  function chooseCompatibleDeparture(match, item) {
+    return new Promise((resolve) => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "res-compatible-dialog";
+      dialog.setAttribute("aria-labelledby", "res-compatible-title");
+      const dateTime = new Intl.DateTimeFormat("es-UY", {
+        timeZone: "America/Montevideo", dateStyle: "short", timeStyle: "short"
+      });
+      dialog.innerHTML = `<form method="dialog">
+        <h3 id="res-compatible-title">Encontramos una salida compatible</h3>
+        <p>Ya existe una salida regular para esta experiencia en la misma fecha, horario e idioma.</p>
+        <fieldset><legend>${esc(activities.find((activity) => activity.id === item.activityId)?.name || "Experiencia")}</legend>
+          ${match.candidates.map((candidate, index) => `<label class="res-compatible-option">
+            <input ${index === 0 ? "checked" : ""} name="departure" type="radio" value="${esc(candidate.departureId)}">
+            <span><strong>${esc(dateTime.format(new Date(candidate.startsAt)))} · ${esc(LANG[candidate.language] || candidate.language)}</strong>
+              <span>Responsable: ${esc(candidate.responsibleName || "Pendiente")}</span>
+              <span>Pasajeros actuales: ${esc(candidate.currentPassengers)} · Nuevos: ${esc(candidate.newPassengers ?? "—")} · Total: ${esc(candidate.totalPassengers ?? "—")}</span>
+              ${candidate.warnings?.length ? `<em>${candidate.warnings.map(esc).join(" ")}</em>` : ""}
+            </span>
+          </label>`).join("")}
+        </fieldset>
+        <div class="admin-actions">
+          <button class="admin-btn secondary" data-compatible-cancel type="button">Volver al formulario</button>
+          <button class="admin-btn secondary" data-compatible-independent type="button">Crear salida independiente</button>
+          <button class="admin-btn" data-compatible-join type="button">Sumar a la salida existente</button>
+        </div>
+      </form>`;
+      const finish = (choice) => {
+        dialog.close();
+        dialog.remove();
+        resolve(choice);
+      };
+      dialog.querySelector("[data-compatible-cancel]").addEventListener("click", () => finish(null));
+      dialog.querySelector("[data-compatible-independent]").addEventListener("click", () => finish({ mode: "independent" }));
+      dialog.querySelector("[data-compatible-join]").addEventListener("click", () => finish({
+        mode: "join", departureId: dialog.querySelector('[name="departure"]:checked').value
+      }));
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        finish(null);
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+      dialog.querySelector('[name="departure"]:checked').focus();
+    });
+  }
+
+  function chooseGuideAlternative(advice, item) {
+    return new Promise((resolve) => {
+      const dialog = document.createElement("dialog");
+      dialog.className = "res-compatible-dialog";
+      dialog.setAttribute("aria-labelledby", "res-guide-recommendation-title");
+      const alternatives = advice.alternatives || [];
+      dialog.innerHTML = `<form method="dialog">
+        <h3 id="res-guide-recommendation-title">Revisá la asignación del guía</h3>
+        <p>${esc(activities.find((activity) => activity.id === item.activityId)?.name || "Experiencia")}</p>
+        <ul>${(advice.selectedIssues || []).map((issue) => `<li>${esc(issue)}</li>`).join("")}</ul>
+        ${alternatives.length ? `<fieldset><legend>Guías alternativos disponibles</legend>
+          ${alternatives.map((alternative, index) => `<label class="res-compatible-option">
+            <input ${index === 0 ? "checked" : ""} name="guide" type="radio" value="${esc(alternative.guideId)}">
+            <span><strong>${esc(alternative.name)}</strong>
+              <span>Idioma compatible: ${esc(LANG[alternative.language] || alternative.language)}</span>
+              <span>${esc(alternative.availability)}</span>
+              <em>${esc(alternative.reason)}</em>
+            </span>
+          </label>`).join("")}
+        </fieldset>` : "<p>No encontramos guías alternativos cuya disponibilidad pueda comprobarse para todo el intervalo.</p>"}
+        <div class="admin-actions">
+          ${advice.selectedGuideId && advice.selectedQualified
+            ? '<button class="admin-btn secondary" data-guide-keep type="button">Mantener guía y revisar excepción</button>'
+            : ""}
+          <button class="admin-btn secondary" data-guide-pending type="button">Dejar pendiente</button>
+          ${alternatives.length ? '<button class="admin-btn" data-guide-select type="button">Seleccionar alternativa</button>' : ""}
+        </div>
+      </form>`;
+      const finish = (choice) => {
+        dialog.close();
+        dialog.remove();
+        resolve(choice);
+      };
+      dialog.querySelector("[data-guide-keep]")?.addEventListener("click", () => finish({ mode: "keep" }));
+      dialog.querySelector("[data-guide-pending]").addEventListener("click", () => finish({ mode: "pending" }));
+      dialog.querySelector("[data-guide-select]")?.addEventListener("click", () => finish({
+        mode: "guide", guideId: dialog.querySelector('[name="guide"]:checked').value
+      }));
+      dialog.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        finish(null);
+      });
+      document.body.append(dialog);
+      dialog.showModal();
+      (dialog.querySelector('[name="guide"]:checked') || dialog.querySelector("[data-guide-pending]")).focus();
+    });
+  }
+
+  function applyGuideChoice(payload, payloadIndex, choice) {
+    if (!choice || choice.mode === "keep") return;
+    const guideAssignment = choice.mode === "guide" ? choice.guideId : "pending";
+    payload.items[payloadIndex].guideAssignment = guideAssignment;
+    const card = document.querySelectorAll("#res-items .res-item-card")[payloadIndex];
+    const select = card?.querySelector(".js-guide");
+    if (select && [...select.options].some((option) => option.value === guideAssignment)) {
+      select.value = guideAssignment;
+    }
+    refreshPayUi();
+  }
+
+  function syncCollectionPayload(payload) {
+    const payee = readPayee();
+    payload.cashToGuide = payee.cashToGuide;
+    payload.collectionPayee = payee.collectionPayee;
+    payload.collectionGuideId = payee.collectionGuideId;
+    if (payee.cashToGuide !== "yes") {
+      payload.passengerCashDue = null;
+      payload.passengerCashCurrency = undefined;
+    }
+  }
+
+  async function applyCompatibilityChoices(payload) {
+    const candidates = payload.items.map((item, index) => ({ item, index })).filter(({ item }) => needsCompatibilityCheck(item));
+    if (!candidates.length) return true;
+    for (const { item, index } of candidates) {
+      if (shouldReconcileDeparture(item)) payload.items[index].departureChoice = { mode: "independent" };
+    }
+    const result = await opsFetch("/api/ops/reservations/compatible-departures", {
+      method: "POST", json: { channelId: payload.channelId, items: candidates.map(({ item }) => item) }
+    });
+    const joined = new Set();
+    for (const match of result.matches || []) {
+      const target = candidates[match.itemIndex];
+      if (!target) continue;
+      const choice = await chooseCompatibleDeparture(match, target.item);
+      if (!choice) return false;
+      payload.items[target.index].departureChoice = choice;
+      if (choice.mode === "join") {
+        joined.add(target.index);
+        const selected = match.candidates.find((candidate) => candidate.departureId === choice.departureId);
+        if (selected?.responsibleKind === "guide" && selected.responsibleId) {
+          applyGuideChoice(payload, target.index, { mode: "guide", guideId: selected.responsibleId });
+        } else if (selected?.responsibleKind === "provider" && selected.responsibleId) {
+          applyGuideChoice(payload, target.index, { mode: "guide", guideId: `provider:${selected.responsibleId}` });
+        }
+      }
+    }
+    for (const advice of result.recommendations || []) {
+      const target = candidates[advice.itemIndex];
+      if (!target || joined.has(target.index) || advice.selectedCompatible ||
+          advice.responsibleKind === "provider" || advice.responsibleKind === "none") continue;
+      const choice = await chooseGuideAlternative(advice, target.item);
+      if (!choice) return false;
+      applyGuideChoice(payload, target.index, choice);
+    }
+    syncCollectionPayload(payload);
+    return true;
   }
 
   function renderEditor(reservation, { inModal = false } = {}) {
@@ -770,7 +951,8 @@
       ? [reservation.customer?.firstName, reservation.customer?.lastName].filter(Boolean).join(" ") || "Reserva"
       : "";
     el("res-editor-title").textContent = reservation ? customerLabel : "Nueva reserva";
-    fillSelect(el("res-f-channel"), channels, "id", (c) => c.name, false);
+    fillSelect(el("res-f-channel"), channels, "id", (c) => c.name, true);
+    if (el("res-f-channel")?.options[0]) el("res-f-channel").options[0].textContent = CHANNEL_PENDING_LABEL;
     if (reservation?.channelId && ![...el("res-f-channel").options].some((o) => o.value === reservation.channelId)) {
       const opt = document.createElement("option");
       opt.value = reservation.channelId;
@@ -778,10 +960,11 @@
       el("res-f-channel").appendChild(opt);
     }
     if (reservation) {
-      el("res-f-channel").value = reservation.channelId;
+      el("res-f-channel").value = reservation.channelId || "";
       el("res-f-booking").value = reservation.bookingStatus;
-      el("res-pay-paid").value = paidUiFromStatus(reservation.paymentOpsStatus);
-      if (el("res-pay-cash-due")) el("res-pay-cash-due").value = reservation.passengerCashDue || "";
+      const guideCollects = reservation.collectionPayee === "guide" || reservation.cashToGuide === "yes";
+      if (el("res-guide-collect")) el("res-guide-collect").value = guideCollects ? "yes" : "no";
+      if (el("res-pay-cash-due")) el("res-pay-cash-due").value = guideCollects ? reservation.passengerCashDue || "" : "";
       if (el("res-pay-cash-currency")) el("res-pay-cash-currency").value = reservation.passengerCashCurrency || reservation.currency || "USD";
       el("res-c-first").value = reservation.customer?.firstName || "";
       el("res-c-last").value = reservation.customer?.lastName || "";
@@ -790,10 +973,10 @@
     } else {
       el("res-form").reset();
       el("res-f-booking").value = "draft";
-      el("res-pay-paid").value = "no";
+      if (el("res-guide-collect")) el("res-guide-collect").value = "no";
       if (el("res-pay-cash-due")) el("res-pay-cash-due").value = "";
       if (el("res-pay-cash-currency")) el("res-pay-cash-currency").value = "USD";
-      if (channels[0]) el("res-f-channel").value = channels[0].id;
+      if (el("res-f-channel")) el("res-f-channel").value = "";
     }
     const pending = el("res-pending");
     pending.innerHTML = (reservation?.pendingFields || []).map((p) => `<span>${esc(p)}</span>`).join("");
@@ -811,12 +994,10 @@
       )
       .join("");
     bindItemButtons();
-    fillPayeeOptions();
-    if (el("res-pay-payee")) el("res-pay-payee").value = payeeValueFromReservation(reservation);
     const hist = el("res-history");
     hist.innerHTML =
       (reservation?.history || [])
-        .map((h) => `<p><strong>${esc(h.type)}</strong> · ${esc(h.at)} · ${esc(h.actor || "sistema")}</p>`)
+        .map((h) => `<p><strong>${esc(historyLabel(h))}</strong> · ${esc(h.at)} · ${esc(h.actor || "sistema")}${historyDetail(h)}</p>`)
         .join("") || "<p class='ops-placeholder'>Sin movimientos.</p>";
     const canOps = role === "admin" || role === "operations";
     el("btn-res-cancel").hidden = !canOps || !reservation;
@@ -868,14 +1049,11 @@
         refreshItemUi(card);
       });
     });
-    el("res-items").querySelectorAll(".js-act, .js-price-kind, .js-adults, .js-children, .js-unit, .js-guide, .js-currency").forEach((node) => {
+    el("res-items").querySelectorAll(".js-act, .js-adults, .js-children, .js-guide").forEach((node) => {
       node.addEventListener("input", () => refreshPayUi());
       node.addEventListener("change", () => refreshPayUi());
       node.addEventListener("change", () => {
         if (node.classList.contains("js-act")) {
-          const act = activities.find((a) => a.id === node.value);
-          const card = node.closest(".res-item-card");
-          if (act?.pricingKind && card.querySelector(".js-price-kind")) card.querySelector(".js-price-kind").value = act.pricingKind;
           refreshPublicLinks();
         }
         refreshPayUi();
@@ -897,8 +1075,21 @@
     providers = p.items || [];
     notices = n.items || [];
     fillSelect(el("res-channel"), channels, "code", (c) => c.name, true);
+    if (el("res-channel") && ![...el("res-channel").options].some((o) => o.value === "pending")) {
+      const pending = document.createElement("option");
+      pending.value = "pending";
+      pending.textContent = CHANNEL_PENDING_LABEL;
+      el("res-channel").insertBefore(pending, el("res-channel").options[1] || null);
+    }
     fillSelect(el("res-activity"), activities, "id", (a) => a.name, true);
-    fillSelect(el("res-f-channel"), channels, "id", (c) => c.name, false);
+    fillSelect(el("res-f-channel"), channels, "id", (c) => c.name, true);
+    if (el("res-f-channel")?.options[0]) el("res-f-channel").options[0].textContent = CHANNEL_PENDING_LABEL;
+  }
+
+  async function loadResponsibles() {
+    const [g, p] = await Promise.all([opsFetch("/api/ops/catalog/guides"), opsFetch("/api/ops/catalog/providers")]);
+    guides = g.items || [];
+    providers = p.items || [];
   }
 
   async function loadList() {
@@ -923,7 +1114,7 @@
               <td>${esc(when || "—")}</td>
               <td>${esc(pax)}</td>
               <td>${esc(LANG[row.language] || row.language || "—")}</td>
-              <td>${esc(row.channelName)}</td>
+              <td>${esc(row.channelName || CHANNEL_PENDING_LABEL)}</td>
               <td>${esc(row.assigneeName || "Pendiente")}</td>
               <td><span class="admin-badge">${esc(BOOKING[row.bookingStatus] || row.bookingStatus)}</span></td>
               <td><span class="admin-badge">${esc(PAYMENT[row.paymentOpsStatus] || row.paymentOpsStatus)}</span></td>
@@ -954,7 +1145,7 @@
     }
   }
 
-  async function openDetail(id, itemId) {
+  async function openDetail(id, itemId, options) {
     if (el("res-editor") && !el("res-editor").hidden && dirtySeed && snapshot() !== dirtySeed) {
       if (!window.confirm("Hay cambios sin guardar. ¿Cerrar la ficha actual?")) return;
     }
@@ -964,37 +1155,54 @@
     try {
       if (!activities.length) await loadCatalog();
       const data = await opsFetch(`/api/ops/reservations/${id}`);
+      if (options?.parentDialog) {
+        if (!options.parentDialog.open) return;
+        const modal = el("res-detail-modal");
+        modalParent = { home: modal.parentNode, next: modal.nextSibling, ...options };
+        options.parentDialog.append(modal);
+        options.inertContent.inert = true;
+      }
       current = data.reservation;
       modalFocusItemId = data.reservation.items?.find((i) => i.id === itemId)?.id ||
         data.reservation.items?.find((i) => !i.cancelledAt)?.id || null;
       banner("", "");
       showModalRead(data.reservation);
+      if (options?.parentDialog) el("res-modal-title").focus();
     } catch (e) {
-      status(e.message, "error");
+      if (modalParent && options?.parentDialog) await closeModal({ force: true });
+      if (options?.onError) options.onError(e.message);
+      else status(e.message, "error");
     }
   }
 
-  async function saveReservation(confirmSharedGuide) {
+  async function saveReservation() {
     if (saving) return;
+    const wasCreating = !current;
     const payload = collectPayload();
-    payload.confirmSharedGuide = Boolean(confirmSharedGuide);
     if (!validateForm(payload)) {
       banner("Revisá los campos marcados. Los datos ingresados se conservan.", "error");
       return;
+    }
+    if (role !== "finance") {
+      try {
+        if (!(await applyCompatibilityChoices(payload))) {
+          banner("Los datos ingresados se conservan. Podés continuar editando.", "");
+          return;
+        }
+      } catch (error) {
+        banner(error.message, "error");
+        return;
+      }
     }
     saving = true;
     el("btn-res-save").disabled = true;
     try {
       let data;
-      if (!current) {
-        data = await opsFetch("/api/ops/reservations", { method: "POST", json: payload });
-      } else if (role === "finance") {
+      if (current && role === "finance") {
         data = await opsFetch(`/api/ops/reservations/${current.id}`, {
           method: "PATCH",
           json: {
             version: payload.version,
-            paymentOpsStatus: payload.paymentOpsStatus,
-            currency: payload.currency,
             cashToGuide: payload.cashToGuide,
             collectionPayee: payload.collectionPayee,
             collectionGuideId: payload.collectionGuideId,
@@ -1003,40 +1211,51 @@
           }
         });
       } else {
-        const header = { ...payload };
-        delete header.items;
-        for (const item of payload.items) {
-          const itemBody = { ...item, confirmSharedGuide: payload.confirmSharedGuide };
-          if (item.id) {
-            data = await opsFetch(`/api/ops/reservations/${current.id}/items/${item.id}`, { method: "PATCH", json: itemBody });
-          } else {
-            data = await opsFetch(`/api/ops/reservations/${current.id}/items`, { method: "POST", json: itemBody });
+        payload.assignmentConfirmations = {};
+        while (true) {
+          try {
+            data = await opsFetch(current ? `/api/ops/reservations/${current.id}` : "/api/ops/reservations", {
+              method: current ? "PATCH" : "POST", json: payload
+            });
+            break;
+          } catch (e) {
+            const index = Number.isInteger(e.itemIndex) ? e.itemIndex : 0;
+            const flags = payload.assignmentConfirmations[index] ||= {};
+            const name = activities.find((a) => a.id === payload.items[index]?.activityId)?.name || "Experiencia";
+            if (e.code === "SHARED_GUIDE_CONFIRM" && !flags.shared) {
+              const others = (e.otherReservations || []).join(", ");
+              if (!window.confirm(`${name}: ${e.message} Otras reservas: ${others || "sí"}. ¿Aplicar el cambio a toda la salida?`)) return;
+              flags.shared = true;
+            } else if (e.code === "GUIDE_WARNINGS_CONFIRM" && !flags.warnings) {
+              if (!window.confirm(`${name}:\n${(e.warnings || [e.message]).join("\n")}\n\n¿Confirmar esta excepción?`)) return;
+              flags.warnings = true;
+            } else throw e;
           }
         }
-        header.version = data?.reservation?.version ?? payload.version;
-        data = await opsFetch(`/api/ops/reservations/${current.id}`, { method: "PATCH", json: header });
       }
-      current = data.reservation;
       await loadList();
       window.dispatchEvent(new CustomEvent("ops-reservation-changed"));
-      if (isModalOpen() || modalEditing) {
+      if (wasCreating) {
+        resetCreateEditor();
+        status("Reserva guardada correctamente", "ok");
+      } else if (isModalOpen() || modalEditing) {
+        current = data.reservation;
         showModalRead(data.reservation);
         banner("Cambios guardados.", "ok");
       } else {
+        current = data.reservation;
         renderEditor(data.reservation);
         banner("Reserva guardada.", "ok");
+        status("Reserva guardada.", "ok");
       }
-      status("Reserva guardada.", "ok");
     } catch (e) {
-      if (e.code === "SHARED_GUIDE_CONFIRM") {
-        const others = (e.otherReservations || []).join(", ");
-        if (window.confirm(`${e.message} Otras reservas: ${others || "sí"}. ¿Aplicar el mismo guía a toda la salida?`)) {
-          saving = false;
-          el("btn-res-save").disabled = false;
-          return saveReservation(true);
-        }
+      if (e.code === "DEPARTURE_NO_LONGER_COMPATIBLE") {
+        const index = Number.isInteger(e.itemIndex) ? e.itemIndex : 0;
+        const name = activities.find((activity) => activity.id === payload.items[index]?.activityId)?.name || "Experiencia";
+        banner(`${name}: ${e.message} Los datos ingresados se conservaron; guardá nuevamente para elegir otra salida.`, "error");
+      } else {
+        banner(e.message, "error");
       }
-      banner(e.message, "error");
       status(e.message, "error");
     } finally {
       saving = false;
@@ -1067,7 +1286,7 @@
           if (el(id)) el(id).value = "";
         }
       );
-      quick.incomplete = quick.pending = quick.unassigned = false;
+      quick.incomplete = quick.pending = quick.unassigned = quick.pendingChannel = false;
       document.querySelectorAll("[data-res-quick]").forEach((b) => b.classList.remove("is-on"));
       page = 1;
       loadList();
@@ -1075,7 +1294,7 @@
     document.querySelectorAll("[data-res-quick]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const key = btn.getAttribute("data-res-quick");
-        const map = { incomplete: "incomplete", pending: "pending", unassigned: "unassigned" };
+        const map = { incomplete: "incomplete", pending: "pending", unassigned: "unassigned", pendingChannel: "pendingChannel" };
         quick[map[key]] = !quick[map[key]];
         btn.classList.toggle("is-on", quick[map[key]]);
         page = 1;
@@ -1112,12 +1331,12 @@
       }
       current = null;
       banner("", "");
-      if (!activities.length || !guides.length) {
-        try {
-          await loadCatalog();
-        } catch (e) {
-          status(e.message, "error");
-        }
+      status("", "");
+      clearFieldErrors();
+      try {
+        await (activities.length ? loadResponsibles() : loadCatalog());
+      } catch (e) {
+        status(e.message, "error");
       }
       placeForm(el("res-editor"));
       renderEditor(null);
@@ -1136,22 +1355,31 @@
       refreshPayUi();
       refreshPublicLinks();
     });
-    el("res-f-channel")?.addEventListener("change", refreshPublicLinks);
-    ["res-pay-paid", "res-pay-payee", "res-pay-cash-due", "res-pay-cash-currency"].forEach((id) => {
+    el("res-f-channel")?.addEventListener("change", () => {
+      refreshPublicLinks();
+      refreshPayUi();
+    });
+    ["res-guide-collect", "res-pay-cash-due", "res-pay-cash-currency"].forEach((id) => {
       el(id)?.addEventListener("input", refreshPayUi);
       el(id)?.addEventListener("change", refreshPayUi);
     });
     el("res-form")?.addEventListener("submit", (ev) => {
       ev.preventDefault();
-      saveReservation(false);
+      saveReservation();
     });
     el("btn-res-discard-edit")?.addEventListener("click", () => discardModalEdit());
     el("btn-res-modal-edit")?.addEventListener("click", () => enterModalEdit());
+    window.addEventListener("ops-people-changed", () => {
+      if (["admin", "operations"].includes(role)) loadResponsibles().catch(() => {});
+    });
     document.querySelectorAll("[data-res-modal-close]").forEach((node) => {
       node.addEventListener("click", () => closeModal());
     });
     document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape" && isModalOpen()) closeModal();
+      if (ev.key === "Escape" && isModalOpen()) {
+        ev.preventDefault();
+        void closeModal();
+      }
     });
     el("btn-res-cancel")?.addEventListener("click", async () => {
       if (!current || !window.confirm("¿Cancelar la reserva completa? No se borra el historial.")) return;
@@ -1169,6 +1397,7 @@
     });
     document.querySelectorAll('[data-ops-module="reservations"]').forEach((btn) => {
       btn.addEventListener("click", () => {
+        if (!isModalOpen()) resetCreateEditor();
         loadCatalog().then(loadList).catch((e) => status(e.message, "error"));
       });
     });

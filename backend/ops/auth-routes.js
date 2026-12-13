@@ -15,6 +15,7 @@ import {
   clearSessionCookies,
   createSession,
   csrfIsValid,
+  isInactiveGuideAccount,
   loadSession,
   publicUser,
   requireOpsSession,
@@ -31,7 +32,7 @@ const INVALID = () => ({ error: GENERIC_CREDENTIALS_ERROR });
 async function findUserByEmail(email) {
   const pool = getOpsPool();
   const result = await pool.query(
-    `SELECT u.*, g.id AS guide_id, g.display_name AS guide_name
+    `SELECT u.*, g.id AS guide_id, g.display_name AS guide_name, g.is_active AS guide_is_active
      FROM ops.users u
      LEFT JOIN ops.guides g ON g.user_id = u.id
      WHERE u.email = $1
@@ -73,24 +74,27 @@ export function createAuthRouter() {
 
       const user = email ? await findUserByEmail(email) : null;
       const passwordOk = user ? await verifyPassword(user.password_hash, password) : false;
-      if (!user || !passwordOk || !user.is_active) {
+      const inactive = Boolean(user && (!user.is_active || isInactiveGuideAccount(user)));
+      const session = user && passwordOk && !inactive ? await createSession(user.id, req) : null;
+      if (!session) {
+        const reason = !user ? "unknown" : inactive || passwordOk ? "inactive" : "bad_password";
         await recordAuthAttempt({
           ip,
           emailNorm: email || null,
           outcome: "failure",
-          reason: !user ? "unknown" : !user.is_active ? "inactive" : "bad_password"
+          reason
         });
         await logSecurityEvent({
           eventType: "login_failed",
           userId: user?.id || null,
           ip,
           userAgent: ua,
-          metadata: { ipSource: source, inactive: Boolean(user && !user.is_active) }
+          metadata: { ipSource: source, inactive: reason === "inactive" }
         });
         return res.status(401).json(INVALID());
       }
 
-      const { sid, csrf } = await createSession(user.id, req);
+      const { sid, csrf } = session;
       setSessionCookies(res, { sid, csrf });
       await pool.query(`UPDATE ops.users SET last_login_at = now(), updated_at = now() WHERE id = $1`, [user.id]);
       await recordAuthAttempt({ ip, emailNorm: email, outcome: "success", reason: null });
@@ -164,7 +168,7 @@ export function createAuthRouter() {
         return res.status(429).json({ error: GENERIC_RATE_LIMIT_ERROR });
       }
       const user = email ? await findUserByEmail(email) : null;
-      if (user && user.is_active) {
+      if (user && user.is_active && !isInactiveGuideAccount(user)) {
         const token = randomToken(32);
         await pool.query(
           `INSERT INTO ops.password_reset_tokens (user_id, token_hash, expires_at)

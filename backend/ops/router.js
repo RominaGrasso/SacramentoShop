@@ -4,6 +4,9 @@ import { cookiesMiddleware } from "./parse-cookies.js";
 import { createAuthRouter } from "./auth-routes.js";
 import { createUsersRouter } from "./users-routes.js";
 import { createGuideRouter } from "./guide-routes.js";
+import { createPeopleRouter } from "./people-routes.js";
+import { createNotificationRouter } from "./notification-routes.js";
+import { createImportRouter } from "./import-routes.js";
 import { createCatalogRouter, createReservationsRouter } from "./reservations-routes.js";
 
 function publicHealthBody(dbStatus) {
@@ -43,8 +46,11 @@ export function createOpsRouter() {
   router.use("/auth", createAuthRouter());
   router.use("/users", createUsersRouter());
   router.use("/guide", createGuideRouter());
+  router.use("/people", createPeopleRouter());
   router.use("/reservations", createReservationsRouter());
+  router.use("/notifications", createNotificationRouter());
   router.use("/catalog", createCatalogRouter());
+  router.use("/imports", createImportRouter());
 
   router.use((err, _req, res, _next) => {
     return res.status(500).json({ error: "Error interno." });

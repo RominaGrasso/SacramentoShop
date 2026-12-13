@@ -10,6 +10,7 @@
   let agendaRequest = 0;
   let dashboardRequest = 0;
   let agendaMode = "week";
+  let agendaView = "calendar";
   let agendaItems = [];
 
   function el(id) {
@@ -157,21 +158,7 @@
   }
 
   function agendaPeriod(ymd) {
-    if (agendaMode === "month") {
-      const from = `${ymd.slice(0, 7)}-01`;
-      const to = addYmd(shiftMonth(from, 1), -1);
-      const month = new Intl.DateTimeFormat("es-UY", { timeZone: "UTC", month: "long", year: "numeric" })
-        .format(new Date(`${from}T00:00:00Z`));
-      return { from, to, label: month.charAt(0).toUpperCase() + month.slice(1) };
-    }
-    if (agendaMode === "week") {
-      const from = mondayOf(ymd);
-      const to = addYmd(from, 6);
-      const label = new Intl.DateTimeFormat("es-UY", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })
-        .formatRange(new Date(`${from}T00:00:00Z`), new Date(`${to}T00:00:00Z`));
-      return { from, to, label };
-    }
-    return { from: ymd, to: ymd, label: formatLongDate(ymd) };
+    return window.SacramentoOpsSchedule.period(ymd, agendaMode);
   }
 
   function syncAgendaFilters() {
@@ -186,52 +173,17 @@
     }
   }
 
-  function renderCalendar(items, { from, to }) {
-    const calendar = el("ops-agenda-calendar");
-    const today = ymdToday();
-    const byDate = new Map();
-    for (const item of items) {
-      if (!byDate.has(item.requestedDate)) byDate.set(item.requestedDate, []);
-      byDate.get(item.requestedDate).push(item);
-    }
-    const first = mondayOf(from);
-    const last = addYmd(mondayOf(to), 6);
-    const weeks = [];
-    for (let week = first; week <= last; week = addYmd(week, 7)) {
-      const cells = WEEKDAYS.map((_, idx) => {
-        const day = addYmd(week, idx);
-        const outside = day < from || day > to;
-        const isToday = day === today;
-        const activities = outside ? [] : byDate.get(day) || [];
-        return `<td class="${outside ? "ops-calendar-outside" : isToday ? "ops-calendar-today" : ""}"${outside ? "" : ` data-agenda-day="${day}"`}>
-          <time class="ops-calendar-day" datetime="${day}"${isToday ? ' aria-current="date"' : ""}>${Number(day.slice(8))}</time>
-          ${activities.length ? `<ul class="ops-calendar-items">${activities.map((item) =>
-            `<li class="ops-calendar-item" style="--ops-event-color:${statusColor(item)}">
-              <span>${timeCell(item)}</span> ${activityLink(item, { calendar: true })}<small>${esc(item.opsStatusLabel)}</small>
-            </li>`).join("")}</ul>` : ""}
-        </td>`;
-      });
-      weeks.push(`<tr>${cells.join("")}</tr>`);
-    }
-    calendar.innerHTML = `<table aria-labelledby="ops-agenda-date-label" class="ops-calendar">
-      <thead><tr>${WEEKDAYS.map((day) => `<th scope="col">${day}</th>`).join("")}</tr></thead>
-      <tbody>${weeks.join("")}</tbody>
-    </table>`;
-    bindRows(calendar);
-  }
-
   function renderAgenda() {
     const items = agendaItems.filter((item) => AGENDA_FILTERS.every(({ id, key }) => !el(id).value || el(id).value === item[key]));
     const message = el("ops-agenda-message");
-    const body = el("ops-agenda-body");
     message.textContent = items.length ? `${items.length} ${items.length === 1 ? "actividad" : "actividades"}` :
       "No hay actividades para este período con los filtros seleccionados.";
-    if (agendaMode === "day") {
-      body.innerHTML = items.map(rowHtml).join("");
-      bindRows(body);
-    } else {
-      renderCalendar(items, agendaPeriod(el("ops-agenda-date").value));
-    }
+    window.SacramentoOpsSchedule.render(el("ops-agenda-calendar"), items, {
+      range: agendaPeriod(el("ops-agenda-date").value),
+      mode: agendaMode,
+      view: agendaView,
+      onOpen: (reservationId, itemId) => openItem({ reservationId, itemId })
+    });
   }
 
   async function loadAgenda(date) {
@@ -243,12 +195,11 @@
     const singular = { day: "Día", week: "Semana", month: "Mes" }[agendaMode];
     el("btn-agenda-prev").textContent = `${singular} anterior`;
     el("btn-agenda-next").textContent = `${singular} siguiente`;
-    el("ops-agenda-daily").hidden = agendaMode !== "day";
-    el("ops-agenda-calendar").hidden = agendaMode === "day";
     agendaItems = [];
-    el("ops-agenda-body").replaceChildren();
     el("ops-agenda-calendar").replaceChildren();
-    if (agendaMode !== "day") renderCalendar([], { from, to });
+    window.SacramentoOpsSchedule.render(el("ops-agenda-calendar"), [], {
+      range: { from, to }, mode: agendaMode, view: agendaView
+    });
     const message = el("ops-agenda-message");
     message.textContent = "Cargando actividades…";
     const request = ++agendaRequest;
@@ -266,8 +217,7 @@
 
   function stepAgenda(direction) {
     const date = el("ops-agenda-date").value || ymdToday();
-    return loadAgenda(agendaMode === "month" ? shiftMonth(date, direction) :
-      addYmd(date, direction * (agendaMode === "week" ? 7 : 1)));
+    return loadAgenda(window.SacramentoOpsSchedule.step(date, agendaMode, direction));
   }
 
   function bind() {
@@ -289,6 +239,14 @@
         loadAgenda();
       });
     });
+    const views = document.querySelectorAll("[data-agenda-view]");
+    views.forEach((button) => {
+      button.addEventListener("click", () => {
+        agendaView = button.dataset.agendaView;
+        views.forEach((choice) => choice.setAttribute("aria-pressed", String(choice === button)));
+        renderAgenda();
+      });
+    });
     AGENDA_FILTERS.forEach(({ id }) => el(id).addEventListener("change", renderAgenda));
     el("btn-agenda-prev")?.addEventListener("click", () => stepAgenda(-1));
     el("btn-agenda-next")?.addEventListener("click", () => stepAgenda(1));
@@ -302,6 +260,10 @@
       if (el("view-ops-dashboard") && !el("view-ops-dashboard").hidden) loadDashboard().catch(() => {});
       if (el("view-ops-agenda") && !el("view-ops-agenda").hidden) loadAgenda().catch(() => {});
     });
+    window.addEventListener("ops-notifications-sync", () => {
+      if (el("view-ops-agenda") && !el("view-ops-agenda").hidden) loadAgenda().catch(() => {});
+      if (el("view-ops-dashboard") && !el("view-ops-dashboard").hidden) loadDashboard().catch(() => {});
+    });
     window.addEventListener("ops-auth-ready", (ev) => {
       const role = ev.detail?.role;
       el("btn-agenda-new").hidden = !["admin", "operations"].includes(role);
@@ -313,7 +275,7 @@
         agendaItems = [];
         for (const { id } of AGENDA_FILTERS) el(id).value = "";
         syncAgendaFilters();
-        for (const id of ["ops-dash-today", "ops-dash-tomorrow", "ops-agenda-body", "ops-agenda-calendar", "ops-agenda-message"]) {
+        for (const id of ["ops-dash-today", "ops-dash-tomorrow", "ops-agenda-calendar", "ops-agenda-message"]) {
           el(id).textContent = "";
         }
         for (const id of ["kpi-exp", "kpi-pax", "kpi-done", "kpi-open"]) el(id).textContent = "—";

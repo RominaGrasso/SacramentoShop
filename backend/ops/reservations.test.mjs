@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import test from "node:test";
 import express from "express";
-import { loadBackendEnv } from "../load-env.js";
+import { useIsolatedOpsDatabase } from "./test-database.mjs";
 import { applyOpsMigrations } from "./migrate.js";
 import { getOpsPool } from "./db.js";
 import { hashPassword } from "./passwords.js";
@@ -14,10 +14,8 @@ import { assertTransition } from "./reservation-states.js";
 import { DEFAULT_OPS_NOTICES, PUBLIC_ACTIVITY_CATALOG, publicExperienceUrlEs } from "./public-activity-catalog.js";
 import { addYmd, derivedOpsStatus, ymdInOpsTz } from "./reservation-service.js";
 
-loadBackendEnv();
-
 const ORIGIN = "http://127.0.0.1:4173";
-const hasDb = Boolean(String(process.env.DATABASE_URL || "").trim());
+const hasDb = useIsolatedOpsDatabase();
 
 function listen(app) {
   return new Promise((resolve) => {
@@ -103,12 +101,149 @@ test("booking transitions reject paid-as-confirmed coupling", () => {
   assert.doesNotThrow(() => assertTransition("payment", "unpaid", "paid"));
 });
 
+test("phase 4 UAT: profiles, canonical activities, access and historical costs", { skip: !hasDb }, async (t) => {
+  const { pool, url, financeEmail, guideEmail, walking, login, adminEmail } = await setupReservationsIntegration(t);
+  const admin = await login(adminEmail);
+  const finance = await login(financeEmail);
+  const call = (path, method = "GET", body, cookies = admin) =>
+    jsonFetch(`${url}/api/ops${path}`, { method, body, cookies });
+  const activityId = walking.rows[0].id;
+  const rate = (amount, unit, currency = "USD") => ({ activityId, unit, amount, currency });
+  const guide = (await call("/people/guides", "POST", {
+    firstName: "Guiador", languages: ["es"], activityIds: [activityId], rates: [rate(70, "activity")]
+  })).data.item;
+  const nextGuide = (await call("/people/guides", "POST", {
+    firstName: "Nuevo", languages: ["es"], activityIds: [activityId]
+  })).data.item;
+  await pool.query("UPDATE ops.guides SET user_id=(SELECT id FROM ops.users WHERE email=$2) WHERE id=$1", [guide.id, guideEmail]);
+  const portal = await login(guideEmail);
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a41sAAAAASUVORK5CYII=";
+  const logo = { contentType: "image/png", base64: png };
+  const profile = await call("/people/providers", "POST", {
+    name: "Proveedor UAT", address: "Calle 123", internalNotes: "Acuerdo interno", phone: "+598 99 123 456",
+    logoUpload: logo, rates: [rate(1200, "passenger", "UYU")], activityIds: [activityId]
+  });
+  assert.equal(profile.status, 201);
+  const provider = profile.data.item;
+  const replacement = (await call("/people/providers", "POST", { name: "Proveedor nuevo" })).data.item;
+  const providerPath = `/people/providers/${provider.id}`;
+  assert.deepEqual((await call(providerPath)).data.item, provider);
+  assert.equal(provider.address, "Calle 123");
+  assert.equal(provider.internalNotes, "Acuerdo interno");
+  assert.equal(provider.hasUploadedLogo, true);
+  assert.equal(provider.rates[0].amount, "1200.00");
+  assert.equal((await call(providerPath, "PATCH", { logoUpload: { ...logo, contentType: "image/jpeg" } })).status, 400);
+  assert.equal((await call(providerPath, "PATCH", { logoUpload: { ...logo, base64: "A".repeat(700000) } })).status, 400);
+  assert.equal((await call(providerPath, "PATCH", { rates: [rate(20, "group")] })).status, 400);
+  assert.equal((await call(providerPath, "PATCH", { rates: [rate(20, "service", "EUR")] })).status, 400);
+  const imageURL = `${url}/api/ops${providerPath}/logo`;
+  const fetchImage = (cookies) => fetch(imageURL, { headers: {
+    Origin: ORIGIN, Cookie: Object.entries(cookies).map(([key, value]) => `${key}=${value}`).join("; ")
+  } });
+  const image = await fetchImage(admin);
+  assert.equal(image.headers.get("content-type"), "image/png");
+  assert.equal(Buffer.from(await image.arrayBuffer()).toString("base64"), png);
+  assert.equal((await fetchImage(portal)).status, 403);
+
+  const at = (hours) => new Date(Date.now() + hours * 3600000).toISOString();
+  const future = at(240);
+  const create = async (item, reservation = {}) => {
+    const result = await call("/reservations", "POST", { channelCode: "web", ...reservation, items: [{
+      activityId, language: "es", requestedStart: future, durationMinutes: 45, adultCount: 2,
+      unitAmount: "9.50", pricingKind: "per_person", ...item
+    }] });
+    assert.equal(result.status, 201, JSON.stringify(result.data));
+    return result.data.reservation;
+  };
+  const a = await create(
+    { guideAssignment: guide.id, departureCost: { amount: "70", currency: "USD" } },
+    { customer: { firstName: "Cliente", lastName: "Privado", phone: "+59899123456", email: "cliente.privado@example.test" } }
+  );
+  const departureId = a.items[0].departureId;
+  const b = await create({
+    guideAssignment: guide.id, adultCount: 3,
+    departureChoice: { mode: "join", departureId }
+  });
+  assert.equal(departureId, b.items[0].departureId);
+  // This is the existing complementary relation used by departure creation.
+  await pool.query("INSERT INTO ops.departure_providers (departure_id,provider_id) VALUES ($1,$2)", [departureId, provider.id]);
+  const primary = await create({ guideAssignment: `provider:${provider.id}`, requestedStart: at(288),
+    departureCost: { amount: "1300", currency: "UYU" } });
+  const both = await create({ guideAssignment: `provider:${provider.id}`, requestedStart: at(336) });
+  await pool.query("UPDATE ops.departure_providers SET is_complementary=true WHERE departure_id=$1 AND provider_id=$2", [
+    both.items[0].departureId, provider.id
+  ]);
+  const past = await create({ guideAssignment: guide.id, requestedStart: at(-51), opsStatus: "confirmed" });
+  const done = await create({ guideAssignment: guide.id, requestedStart: at(-77), opsStatus: "completed" });
+  const activities = (kind, id, query = "", cookies = admin) => call(`/people/${kind}/${id}/activities${query}`, "GET", undefined, cookies);
+  const upcoming = (await activities("guides", guide.id)).data;
+  assert.deepEqual(upcoming.summary, { upcoming: 1, completed: 1, upcomingPassengers: 5, pendingReview: 1 });
+  assert.equal(upcoming.items[0].passengerCount, 5);
+  assert.deepEqual(new Set(upcoming.items[0].reservations.map((r) => r.reservationId)), new Set([a.id, b.id]));
+  assert.equal((await activities("guides", guide.id, "?period=past&status=pending_review")).data.items[0].departureId, past.items[0].departureId);
+  assert.equal((await activities("guides", guide.id, "?period=past&status=completed")).data.items[0].departureId, done.items[0].departureId);
+  assert.equal((await activities("guides", guide.id, "?from=2027-02-31")).status, 400);
+  assert.equal((await activities("guides", nextGuide.id, "", portal)).status, 403);
+  assert.equal((await activities("providers", provider.id, "", finance)).status, 403);
+  assert.equal((await call(`/reservations/${a.id}`, "GET", undefined, portal)).status, 403);
+  const adminReservation = (await call(`/reservations/${a.id}`)).data.reservation;
+  assert.equal(adminReservation.customer.phone, "+59899123456");
+  assert.equal(adminReservation.customer.email, "cliente.privado@example.test");
+  const forbiddenGuideKeys = new Set([
+    "phone", "email", "channelCode", "channelName", "channelLabel", "unitAmount", "saleAmount",
+    "costAmount", "departureCost", "paymentOpsStatus", "collectedAmount", "balanceDue", "commissionAmount"
+  ]);
+  const assertGuideProjection = (value) => {
+    if (Array.isArray(value)) return value.forEach(assertGuideProjection);
+    if (!value || typeof value !== "object") return;
+    for (const [key, nested] of Object.entries(value)) {
+      assert.equal(forbiddenGuideKeys.has(key), false, `guide response exposed ${key}`);
+      assertGuideProjection(nested);
+    }
+  };
+  const guideAssignments = (await call("/guide/assignments", "GET", undefined, portal)).data;
+  const namedAssignment = guideAssignments.items.find((item) => item.customerFirstName === "Cliente");
+  assert.ok(namedAssignment, JSON.stringify(guideAssignments.items.map((item) => item.customerFirstName)));
+  assert.equal(namedAssignment.customerLastName, "Privado");
+  assertGuideProjection(guideAssignments);
+  const self = (await call(`/guide/activities?guideId=${nextGuide.id}`, "GET", undefined, portal)).data.items;
+  assert.equal(self[0].departureId, departureId);
+  assert.equal(self[0].reservations, undefined);
+  assert.equal(self[0].departureCost, undefined);
+  assert.deepEqual(self[0].customers, ["Cliente Privado"]);
+  assertGuideProjection(self);
+  const assignedProvider = (await activities("providers", provider.id)).data;
+  assert.equal(assignedProvider.summary.upcoming, 3);
+  assert.equal(assignedProvider.summary.upcomingPassengers, 9);
+  assert.equal(assignedProvider.items.find((item) => item.departureId === departureId).reservations.length, 2);
+  assert.equal(assignedProvider.items.filter((item) => item.departureId === both.items[0].departureId).length, 1);
+  assert.equal((await call(`/people/guides/${guide.id}`, "PATCH", { rates: [rate(95, "activity")] })).status, 200);
+  assert.equal((await call(providerPath, "PATCH", { rates: [rate(1500, "service", "UYU")] })).data.item.rates[0].amount, "1500.00");
+  assert.equal((await call(`/reservations/${primary.id}`)).data.reservation.items[0].departureCost.amount, "1300.00");
+  const unchanged = (await call(`/reservations/${a.id}`)).data.reservation;
+  assert.equal(unchanged.items[0].departureCost.amount, "70.00");
+  assert.equal(unchanged.items[0].saleAmount, "19.00");
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM ops.departure_assignments WHERE departure_id=$1 AND fee_amount IS NOT NULL", [departureId])).rows[0].n, 1);
+  const patchAssignment = (reservation, owner, extra) => call(`/reservations/${reservation.id}/items/${reservation.items[0].id}`, "PATCH", {
+    version: reservation.items[0].version, guideAssignment: owner, ...extra
+  });
+  assert.equal((await patchAssignment(b, nextGuide.id)).status, 409);
+  assert.equal((await patchAssignment(b, nextGuide.id, { confirmSharedGuide: true })).status, 200);
+  assert.equal((await activities("guides", guide.id)).data.items.length, 0);
+  assert.equal((await activities("guides", nextGuide.id)).data.items[0].passengerCount, 5);
+  assert.equal((await call("/guide/activities", "GET", undefined, portal)).data.items.length, 0);
+  assert.equal((await patchAssignment(primary, `provider:${replacement.id}`)).status, 200);
+  assert.equal((await activities("providers", provider.id)).data.items.length, 2);
+  assert.equal((await activities("providers", replacement.id)).data.items[0].departureId, primary.items[0].departureId);
+  assert.equal((await call(providerPath, "PATCH", { logoPath: null })).data.item.hasUploadedLogo, false);
+});
+
 async function setupReservationsIntegration(t) {
   await applyOpsMigrations();
   const pool = getOpsPool();
   const app = express();
   app.set("trust proxy", 1);
-  app.use(express.json());
+  app.use(express.json({ limit: "1mb" }));
   app.use(cookiesMiddleware);
   app.use("/api/ops", createOpsRouter());
   const { server, url } = await listen(app);
@@ -124,8 +259,8 @@ async function setupReservationsIntegration(t) {
     [adminEmail, financeEmail, guideEmail, hash]
   );
   const walking = await pool.query(
-    `INSERT INTO ops.activities (slug, name, operation_kind, default_capacity, pricing_kind, is_public_catalog)
-     VALUES ($1, 'Walking fake', 'regular', 2, 'per_person', true)
+    `INSERT INTO ops.activities (slug, name, operation_kind, default_capacity, default_duration_minutes, pricing_kind, is_public_catalog)
+     VALUES ($1, 'Walking fake', 'regular', 8, 90, 'per_person', true)
      RETURNING id`,
     [`walking-${suffix}`]
   );
@@ -139,11 +274,19 @@ async function setupReservationsIntegration(t) {
     server.close();
   });
 
-  return { pool, url, suffix, financeEmail, guideEmail, walking, login, adminEmail };
+  async function qualifyGuide(guideId, activityId, languages = ["es"]) {
+    await pool.query(`UPDATE ops.guides SET languages = $2::text[] WHERE id = $1`, [guideId, languages]);
+    await pool.query(
+      `INSERT INTO ops.guide_activities (guide_id, activity_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+      [guideId, activityId]
+    );
+  }
+
+  return { pool, url, suffix, financeEmail, guideEmail, walking, login, adminEmail, qualifyGuide };
 }
 
 test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
-  const { pool, url, suffix, financeEmail, guideEmail, walking, login, adminEmail } = await setupReservationsIntegration(t);
+  const { pool, url, suffix, financeEmail, guideEmail, walking, login, adminEmail, qualifyGuide } = await setupReservationsIntegration(t);
   const adminCookies = await login(adminEmail);
   const peerCookies = await login(adminEmail);
 
@@ -183,6 +326,188 @@ test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
     });
     assert.equal(b.status, 409);
     assert.equal(b.data.existingCode, a.data.reservation.publicCode);
+  });
+
+  await t.test("compatible departures require an explicit, transactionally revalidated choice", async () => {
+    const catalogWalking = await pool.query(
+      `INSERT INTO ops.activities (slug, name, operation_kind, default_capacity, default_duration_minutes, pricing_kind, is_public_catalog)
+       VALUES ('walking-tour', 'Tour a pie guiado — Barrio Histórico', 'regular', 2, 120, 'per_person', true)
+       ON CONFLICT (slug) DO UPDATE SET
+         operation_kind = EXCLUDED.operation_kind,
+         default_capacity = EXCLUDED.default_capacity,
+         default_duration_minutes = EXCLUDED.default_duration_minutes
+       RETURNING id`
+    );
+    const walkingId = catalogWalking.rows[0].id;
+    const guide = await pool.query(
+      `INSERT INTO ops.guides (display_name, is_active) VALUES ($1, true) RETURNING id`,
+      [`Compatible ${suffix}`]
+    );
+    const alternateGuide = await pool.query(
+      `INSERT INTO ops.guides (display_name, languages, is_active) VALUES ($1, ARRAY['es'], true) RETURNING id`,
+      [`Alternativo ${suffix}`]
+    );
+    await pool.query(`UPDATE ops.guides SET languages=ARRAY['es'] WHERE id=$1`, [guide.rows[0].id]);
+    await pool.query(
+      `INSERT INTO ops.guide_activities (guide_id, activity_id) VALUES ($1,$3),($2,$3)`,
+      [guide.rows[0].id, alternateGuide.rows[0].id, walkingId]
+    );
+    const start = new Date(Date.now() + 8 * 86400000).toISOString().replace(/\.\d{3}Z$/, ".000Z");
+    const item = (extra = {}) => ({
+      activityId: walkingId, language: "es", requestedStart: start,
+      adultCount: 1, unitAmount: "10.00", pricingKind: "per_person",
+      guideAssignment: guide.rows[0].id, ...extra
+    });
+    const create = (channelCode, entry, cookies = adminCookies) => jsonFetch(`${url}/api/ops/reservations`, {
+      method: "POST", cookies, body: { channelCode, items: [entry] }
+    });
+    const first = await create("web", item({ departureCost: { amount: "50", currency: "USD" } }));
+    assert.equal(first.status, 201);
+    const departureId = first.data.reservation.items[0].departureId;
+
+    const suggestions = await jsonFetch(`${url}/api/ops/reservations/compatible-departures`, {
+      method: "POST", cookies: adminCookies, body: {
+        channelCode: "getyourguide", items: [item({ guideAssignment: alternateGuide.rows[0].id })]
+      }
+    });
+    assert.equal(suggestions.status, 200);
+    assert.equal(suggestions.data.matches[0].candidates[0].departureId, departureId);
+    assert.equal(suggestions.data.matches[0].candidates[0].totalPassengers, 2);
+    const viatorSuggestions = await jsonFetch(`${url}/api/ops/reservations/compatible-departures`, {
+      method: "POST", cookies: adminCookies, body: { channelCode: "viator", items: [item()] }
+    });
+    assert.deepEqual(viatorSuggestions.data.matches, []);
+    const rejectedViatorJoin = await create("viator", item({ departureChoice: { mode: "join", departureId } }));
+    assert.equal(rejectedViatorJoin.status, 409);
+    const viatorPrivate = await create("viator", item({
+      requestedStart: new Date(Date.parse(start) + 2 * 3600000).toISOString(),
+      departureChoice: { mode: "independent" }
+    }));
+    assert.equal(viatorPrivate.status, 201);
+    assert.equal(viatorPrivate.data.reservation.items[0].operationKind, "private");
+
+    const independent = await create("getyourguide", item({
+      requestedStart: new Date(Date.parse(start) + 3 * 3600000).toISOString(),
+      departureChoice: { mode: "independent" },
+      confirmGuideWarnings: true
+    }));
+    assert.equal(independent.status, 201);
+    assert.notEqual(independent.data.reservation.items[0].departureId, departureId);
+
+    const joined = await create("getyourguide", item({
+      guideAssignment: alternateGuide.rows[0].id,
+      departureChoice: { mode: "join", departureId },
+      departureCost: { amount: "999", currency: "USD" }
+    }));
+    assert.equal(joined.status, 201, JSON.stringify(joined.data));
+    assert.equal(joined.data.reservation.items[0].departureId, departureId);
+    assert.equal(joined.data.reservation.items[0].assignedGuideId, guide.rows[0].id);
+    const grouped = await pool.query(
+      `SELECT count(DISTINCT r.id)::int AS reservations,
+              count(DISTINCT r.channel_id)::int AS channels,
+              sum(COALESCE(i.adult_count,0)+COALESCE(i.child_count,0))::int AS passengers
+       FROM ops.reservation_items i JOIN ops.reservations r ON r.id=i.reservation_id
+       WHERE i.departure_id=$1 AND i.cancelled_at IS NULL`,
+      [departureId]
+    );
+    assert.deepEqual(grouped.rows[0], { reservations: 2, channels: 2, passengers: 2 });
+    assert.equal((await pool.query(
+      `SELECT count(*)::int AS count FROM ops.departure_assignments
+       WHERE departure_id=$1 AND superseded_at IS NULL AND fee_amount IS NOT NULL`,
+      [departureId]
+    )).rows[0].count, 1);
+
+    const privateActivity = await pool.query(
+      `INSERT INTO ops.activities (slug,name,operation_kind,default_capacity,pricing_kind,is_active)
+       VALUES ($1,'Privada compatible','private',8,'per_person',true) RETURNING id`,
+      [`private-compatible-${suffix}`]
+    );
+    const privateReservation = await create("web", item({
+      activityId: privateActivity.rows[0].id,
+      requestedStart: new Date(Date.parse(start) + 5 * 3600000).toISOString(),
+      departureChoice: { mode: "independent" },
+      guideAssignment: "pending"
+    }));
+    assert.equal(privateReservation.status, 201);
+    const excluded = await jsonFetch(`${url}/api/ops/reservations/compatible-departures`, {
+      method: "POST", cookies: adminCookies, body: { channelCode: "web", items: [
+        item({ activityId: privateActivity.rows[0].id }),
+        item({ language: "en" }),
+        item({ requestedStart: new Date(Date.parse(start) + 3600000).toISOString() })
+      ] }
+    });
+    assert.deepEqual(excluded.data.matches, []);
+
+    const raceStart = new Date(Date.parse(start) + 86400000).toISOString();
+    const raceBase = await create("web", item({ requestedStart: raceStart }));
+    const raceDeparture = raceBase.data.reservation.items[0].departureId;
+    const raceChoice = item({
+      requestedStart: raceStart,
+      departureChoice: { mode: "join", departureId: raceDeparture }
+    });
+    const race = await Promise.all([
+      create("web", raceChoice, adminCookies),
+      create("buquebus", raceChoice, peerCookies)
+    ]);
+    assert.deepEqual(race.map((response) => response.status).sort(), [201, 409]);
+    assert.ok(race.find((response) => response.status === 409).data.code === "DEPARTURE_NO_LONGER_COMPATIBLE");
+  });
+
+  await t.test("guide conflicts use full intervals, exclude the same departure and allow consecutive work", async () => {
+    const { rows: [guide] } = await pool.query(
+      `INSERT INTO ops.guides (display_name, languages, is_active) VALUES ($1, ARRAY['es'], true) RETURNING id`,
+      [`Interval ${suffix}`]
+    );
+    await pool.query(
+      `INSERT INTO ops.guide_activities (guide_id, activity_id) VALUES ($1,$2)`,
+      [guide.id, walking.rows[0].id]
+    );
+    const startsAt = new Date(Date.now() + 12 * 86400000);
+    const create = (offsetMinutes, extra = {}) => jsonFetch(`${url}/api/ops/reservations`, {
+      method: "POST",
+      cookies: adminCookies,
+      body: {
+        channelCode: "web",
+        items: [{
+          activityId: walking.rows[0].id,
+          language: "es",
+          requestedStart: new Date(startsAt.getTime() + offsetMinutes * 60000).toISOString(),
+          durationMinutes: 90,
+          adultCount: 1,
+          guideAssignment: guide.id,
+          departureChoice: { mode: "independent" },
+          ...extra
+        }]
+      }
+    });
+    const first = await create(0);
+    assert.equal(first.status, 201);
+    const joinSameDeparture = await jsonFetch(`${url}/api/ops/reservations`, {
+      method: "POST",
+      cookies: adminCookies,
+      body: {
+        channelCode: "getyourguide",
+        items: [{
+          activityId: walking.rows[0].id,
+          language: "es",
+          requestedStart: startsAt.toISOString(),
+          durationMinutes: 90,
+          adultCount: 1,
+          guideAssignment: guide.id,
+          departureChoice: { mode: "join", departureId: first.data.reservation.items[0].departureId }
+        }]
+      }
+    });
+    assert.equal(joinSameDeparture.status, 201, JSON.stringify(joinSameDeparture.data));
+    const overlap = await create(30);
+    assert.equal(overlap.status, 409);
+    assert.equal(overlap.data.code, "GUIDE_WARNINGS_CONFIRM");
+    assert.match(overlap.data.warnings.join(" "), /Interval .*Walking fake.*–/);
+    const confirmed = await create(30, { confirmGuideWarnings: true });
+    assert.equal(confirmed.status, 201);
+    const consecutive = await create(120);
+    assert.equal(consecutive.status, 201);
+
   });
 
   await t.test("guide cannot access reservations; finance cannot cancel", async () => {
@@ -352,6 +677,8 @@ test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
     const g2 = await pool.query(`INSERT INTO ops.guides (display_name, is_active) VALUES ($1, true) RETURNING id`, [
       `Selena ${suffix}`
     ]);
+    await qualifyGuide(g1.rows[0].id, walking.rows[0].id);
+    await qualifyGuide(g2.rows[0].id, walking.rows[0].id);
     const catalog = await jsonFetch(`${url}/api/ops/catalog/guides`, { cookies: adminCookies });
     assert.equal(catalog.status, 200);
     assert.ok(catalog.data.items.some((g) => g.id === g1.rows[0].id));
@@ -388,7 +715,8 @@ test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
             adultCount: 1,
             unitAmount: "10.00",
             pricingKind: "per_person",
-            guideAssignment: g1.rows[0].id
+            guideAssignment: g1.rows[0].id,
+            departureChoice: { mode: "join", departureId: a.data.reservation.items[0].departureId }
           }
         ]
       }
@@ -440,6 +768,7 @@ test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
     const g = await pool.query(`INSERT INTO ops.guides (display_name, is_active) VALUES ($1, true) RETURNING id`, [
       `Carlos ${suffix}`
     ]);
+    await qualifyGuide(g.rows[0].id, walking.rows[0].id, ["es", "en"]);
     const created = await jsonFetch(`${url}/api/ops/reservations`, {
       method: "POST",
       cookies: adminCookies,
@@ -635,6 +964,8 @@ test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
       `Otro ${suffix}`
     ]);
     const night = await pool.query(`SELECT id FROM ops.activities WHERE slug = 'night-walking-tour'`);
+    await qualifyGuide(g.rows[0].id, night.rows[0].id);
+    await qualifyGuide(other.rows[0].id, walking.rows[0].id);
     const mine = await jsonFetch(`${url}/api/ops/reservations`, {
       method: "POST",
       cookies: adminCookies,
@@ -734,6 +1065,8 @@ test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
     const next = await pool.query(`INSERT INTO ops.guides (display_name, is_active) VALUES ($1, true) RETURNING id`, [
       `Guía nueva ${suffix}`
     ]);
+    await qualifyGuide(g.rows[0].id, walking.rows[0].id);
+    await qualifyGuide(next.rows[0].id, walking.rows[0].id);
     const created = await jsonFetch(`${url}/api/ops/reservations`, {
       method: "POST",
       cookies: adminCookies,
@@ -775,7 +1108,7 @@ test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
 });
 
 test("ops board counts unique departures and skips cancelled or no-guide-needed", { skip: !hasDb }, async (t) => {
-    const { pool, url, suffix, guideEmail, walking, login, adminEmail } = await setupReservationsIntegration(t);
+    const { pool, url, suffix, guideEmail, walking, login, adminEmail, qualifyGuide } = await setupReservationsIntegration(t);
     const adminCookies = await login(adminEmail);
     const today = ymdInOpsTz();
     const tomorrow = addYmd(today, 1);
@@ -785,6 +1118,7 @@ test("ops board counts unique departures and skips cancelled or no-guide-needed"
     const before = await jsonFetch(boardUrl, { cookies: adminCookies });
     assert.equal(before.status, 200);
     const guide = await pool.query(`INSERT INTO ops.guides (display_name) VALUES ($1) RETURNING id`, [`Board ${suffix}`]);
+    await qualifyGuide(guide.rows[0].id, walking.rows[0].id);
     const provider = await pool.query(`INSERT INTO ops.providers (name) VALUES ($1) RETURNING id`, [`Board ${suffix}`]);
     const create = (item) => jsonFetch(`${url}/api/ops/reservations`, {
       method: "POST",
@@ -803,7 +1137,10 @@ test("ops board counts unique departures and skips cancelled or no-guide-needed"
       guideAssignment: guide.rows[0].id
     };
     const a = await create(sharedBody);
-    const b = await create(sharedBody);
+    const b = await create({
+      ...sharedBody,
+      departureChoice: { mode: "join", departureId: a.data.reservation.items[0].departureId }
+    });
     assert.equal(a.status, 201);
     assert.equal(b.status, 201);
     const sharedSlot = a.data.reservation.items[0].departureId;

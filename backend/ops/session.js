@@ -56,9 +56,16 @@ export async function createSession(userId, req) {
   const sid = randomToken(32);
   const csrf = randomToken(32);
   const now = Date.now();
-  await pool.query(
+  // Serialize session issuance against deactivation of the linked guide account.
+  const result = await pool.query(
     `INSERT INTO ops.sessions (user_id, token_hash, csrf_hash, expires_at, max_expires_at, last_seen_at, user_agent)
-     VALUES ($1, $2, $3, $4, $5, now(), $6)`,
+     SELECT u.id, $2, $3, $4, $5, now(), $6 FROM ops.users u
+     WHERE u.id = $1 AND u.is_active AND (
+       u.role <> 'guide' OR NOT EXISTS (
+         SELECT 1 FROM ops.guides g WHERE g.user_id = u.id AND NOT g.is_active
+       )
+     )
+     FOR SHARE OF u`,
     [
       userId,
       hashToken(sid),
@@ -68,13 +75,12 @@ export async function createSession(userId, req) {
       String(req.headers?.["user-agent"] || "").slice(0, 400)
     ]
   );
-  return { sid, csrf };
+  return result.rowCount ? { sid, csrf } : null;
 }
 
-export async function revokeAllSessionsForUser(userId) {
-  const pool = getOpsPool();
-  if (!pool || !userId) return;
-  await pool.query(
+export async function revokeAllSessionsForUser(userId, db = getOpsPool()) {
+  if (!db || !userId) return;
+  await db.query(
     `UPDATE ops.sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`,
     [userId]
   );
@@ -89,9 +95,13 @@ export async function revokeSessionByHash(tokenHash) {
   );
 }
 
+export function isInactiveGuideAccount(row) {
+  return row?.role === "guide" && row.guide_is_active === false;
+}
+
 function sessionIsLive(row, now = Date.now()) {
   if (!row || row.revoked_at) return false;
-  if (!row.user_is_active) return false;
+  if (!row.user_is_active || isInactiveGuideAccount(row)) return false;
   if (new Date(row.max_expires_at).getTime() <= now) return false;
   if (new Date(row.last_seen_at).getTime() + IDLE_MS <= now) return false;
   if (new Date(row.expires_at).getTime() <= now) return false;
@@ -108,7 +118,7 @@ export async function loadSession(req) {
     `SELECT s.id AS session_id, s.user_id, s.token_hash, s.csrf_hash, s.expires_at, s.max_expires_at,
             s.last_seen_at, s.revoked_at, s.created_at,
             u.email, u.role, u.is_active AS user_is_active, u.display_name, u.first_name, u.last_name,
-            u.must_change_password, u.id, g.id AS guide_id, g.display_name AS guide_name
+            u.must_change_password, u.id, g.id AS guide_id, g.display_name AS guide_name, g.is_active AS guide_is_active
      FROM ops.sessions s
      JOIN ops.users u ON u.id = s.user_id
      LEFT JOIN ops.guides g ON g.user_id = u.id

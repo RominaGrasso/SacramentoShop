@@ -5,8 +5,6 @@ import { createOpsPool } from "./db.js";
 import { redactConnectionString } from "./redact.js";
 import { loadBackendEnv } from "../load-env.js";
 
-loadBackendEnv();
-
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
 const MIGRATIONS_DIR = path.join(MODULE_DIR, "migrations");
 
@@ -68,6 +66,7 @@ export async function applyOpsMigrations(connectionString) {
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
 if (isMain) {
+  loadBackendEnv();
   applyOpsMigrations()
     .then((result) => {
       // eslint-disable-next-line no-console

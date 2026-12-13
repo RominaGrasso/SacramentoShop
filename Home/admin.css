@@ -115,6 +115,142 @@ body *:not(.mono) {
   color: var(--admin-ink);
 }
 
+.ops-bell {
+  position: relative;
+}
+
+.ops-bell > button {
+  position: relative;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #2878C8;
+  border-radius: 999px;
+  background: #fff;
+  color: #1E3A5F;
+  cursor: pointer;
+}
+
+.ops-bell-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0 auto;
+  background: currentColor;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm8-6V11a8 8 0 1 0-16 0v5L2 18v1h20v-1l-2-2Z'/></svg>") center / contain no-repeat;
+}
+
+.ops-bell-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 1.25rem;
+  padding: 0.05rem 0.28rem;
+  border-radius: 999px;
+  background: #2878C8;
+  color: #fff;
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.ops-bell-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.45rem);
+  z-index: 40;
+  width: min(22.5rem, calc(100vw - 2.4rem));
+  max-height: min(28rem, 70vh);
+  overflow: auto;
+  padding: 0.75rem;
+  border: 1px solid #2878C8;
+  border-radius: 12px;
+  background: #fff;
+  color: #1E3A5F;
+  box-shadow: 0 10px 28px rgba(30, 58, 95, 0.16);
+}
+
+.ops-bell-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+}
+
+.ops-bell-panel strong {
+  font-size: 0.95rem;
+}
+
+.ops-bell-panel header .admin-btn {
+  padding: 0.28rem 0.55rem;
+  font-size: 0.72rem;
+}
+
+#ops-notifications-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.ops-bell-item {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.65rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid #d7e6f5;
+  background: #f7fbff;
+}
+
+.ops-bell-item.is-read {
+  background: #fff;
+  opacity: 0.78;
+}
+
+.ops-bell-item.is-highlight {
+  border-color: #2878C8;
+  box-shadow: inset 3px 0 0 #2878C8;
+}
+
+.ops-bell-title,
+.ops-bell-body {
+  margin: 0;
+}
+
+.ops-bell-title {
+  font-weight: 700;
+  font-size: 0.88rem;
+}
+
+.ops-bell-body {
+  font-size: 0.8rem;
+}
+
+.ops-bell-item time,
+.ops-bell-empty {
+  color: #1E3A5F;
+  font-size: 0.74rem;
+  opacity: 0.8;
+}
+
+.ops-bell-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ops-bell-actions button {
+  border: 0;
+  background: transparent;
+  color: #2878C8;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+}
+
 .admin-meta {
   font-size: 0.85rem;
   color: var(--admin-ink-muted);
@@ -592,6 +728,20 @@ body *:not(.mono) {
   margin-bottom: 0.85rem;
 }
 
+#view-ops-reservations,
+#view-ops-guides,
+#view-ops-providers,
+#res-editor {
+  background: var(--admin-page);
+  border-color: var(--admin-blue);
+  color: var(--admin-ink);
+}
+
+#res-editor .res-section,
+#res-editor .res-item-card {
+  background: var(--admin-white);
+}
+
 .res-quick {
   display: flex;
   flex-wrap: wrap;
@@ -993,6 +1143,17 @@ body *:not(.mono) {
   font-size: 0.92rem;
 }
 
+.res-ops-correct {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.55rem;
+}
+
+.res-ops-correct label {
+  display: grid;
+  gap: 0.2rem;
+}
+
 #res-tbody tr {
   cursor: pointer;
 }
@@ -1195,7 +1356,7 @@ body *:not(.mono) {
 
 .ops-calendar {
   width: 100%;
-  min-width: 770px;
+  min-width: 700px;
   table-layout: fixed;
   border-collapse: collapse;
 }
@@ -1259,8 +1420,196 @@ body *:not(.mono) {
   margin-top: 0.15rem;
 }
 
+.ops-schedule-cell,
+.ops-schedule-day,
+.ops-kanban-column > div {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.ops-schedule-day {
+  grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+  padding: 0.65rem;
+}
+
+.ops-schedule-card {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border-left: 4px solid var(--ops-event-color, var(--admin-blue-active));
+  border-radius: 7px;
+  padding: 0.42rem 0.48rem;
+  background: color-mix(in srgb, var(--ops-event-color, var(--admin-blue-soft)) 45%, white);
+  font-size: 0.76rem;
+  overflow-wrap: anywhere;
+}
+
+.ops-schedule-card > .admin-link-btn {
+  max-width: 100%;
+  display: block;
+  margin: 0.18rem 0;
+  color: var(--admin-ink);
+  text-align: left;
+  font-size: inherit;
+  font-weight: 700;
+}
+
+.ops-schedule-card-head,
+.ops-schedule-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.2rem 0.45rem;
+}
+
+.ops-schedule-card-meta {
+  justify-content: flex-start;
+  color: var(--admin-ink-muted);
+}
+
+.ops-schedule-card-meta span:not(:last-child)::after {
+  content: " ·";
+}
+
+.ops-schedule-card .ops-status-pill {
+  display: inline-block;
+  margin-top: 0.3rem;
+  padding: 0.12rem 0.38rem;
+  border-radius: 99px;
+  font-size: 0.7rem;
+}
+
+.ops-schedule-card details {
+  margin: 0.2rem 0;
+}
+
+.ops-schedule-card details ul {
+  margin: 0.2rem 0;
+  padding-left: 1rem;
+}
+
+.ops-kanban {
+  display: grid;
+  grid-template-columns: repeat(var(--ops-kanban-columns, 1), minmax(0, 1fr));
+  gap: 0.6rem;
+  padding: 0.65rem;
+  align-items: start;
+}
+
+.ops-kanban-column {
+  min-width: 0;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 9px;
+  background: #f8fbff;
+}
+
+.ops-kanban-column h4 {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.5rem 0.6rem;
+  border-bottom: 1px solid var(--admin-blue-mid);
+  background: var(--admin-blue-soft);
+  font-size: 0.78rem;
+}
+
+.ops-kanban-column h4 > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ops-kanban-column h4 > b {
+  flex: none;
+  min-width: 1.35rem;
+  border-radius: 99px;
+  padding: 0.08rem 0.3rem;
+  background: var(--admin-white);
+  text-align: center;
+  font-size: 0.7rem;
+}
+
+.ops-kanban-column > div {
+  padding: 0.5rem;
+}
+
+.ops-kanban-column .ops-placeholder {
+  margin: 0;
+  font-size: 0.76rem;
+}
+
+.res-compatible-dialog {
+  width: min(660px, calc(100% - 1.25rem));
+  max-height: calc(100dvh - 1.25rem);
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 12px;
+  padding: 1rem;
+  color: var(--admin-ink);
+  background: var(--admin-white);
+  font-family: inherit;
+}
+
+.res-compatible-dialog::backdrop {
+  background: rgba(30, 58, 95, 0.48);
+}
+
+.res-compatible-dialog h3 {
+  margin: 0 0 0.35rem;
+}
+
+.res-compatible-dialog fieldset {
+  display: grid;
+  gap: 0.5rem;
+  max-height: min(24rem, 55dvh);
+  margin: 0.75rem 0;
+  overflow: auto;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 8px;
+}
+
+.res-compatible-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 8px;
+  padding: 0.55rem;
+  background: var(--admin-white);
+  cursor: pointer;
+}
+
+.res-compatible-option:has(input:checked) {
+  background: var(--admin-blue-soft);
+  border-color: var(--admin-blue-active);
+}
+
+.res-compatible-option > span,
+.res-compatible-option > span > span,
+.res-compatible-option em {
+  display: block;
+}
+
+.res-compatible-option > span {
+  min-width: 0;
+}
+
+.res-compatible-option > span > span {
+  margin-top: 0.18rem;
+  font-size: 0.84rem;
+}
+
+.res-compatible-option em {
+  margin-top: 0.3rem;
+  color: var(--admin-error-text);
+  font-size: 0.8rem;
+}
+
 @media (max-width: 800px) {
   .ops-kpi {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ops-kanban {
+    min-width: 700px;
   }
 }

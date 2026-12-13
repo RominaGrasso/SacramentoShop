@@ -52,6 +52,9 @@
     if (!nav) return;
     const loggedIn = login ? login.hidden : true;
     nav.hidden = !loggedIn || currentRole === "guide";
+    document.querySelectorAll('[data-ops-module="imports"]').forEach((btn) => {
+      btn.hidden = !loggedIn || !["admin", "operations"].includes(currentRole);
+    });
     if (loggedIn && $("view-payments") && !$("view-payments").hidden) {
       setModule("payments");
     } else if (loggedIn && $("view-ops-dashboard") && !$("view-ops-dashboard").hidden) {

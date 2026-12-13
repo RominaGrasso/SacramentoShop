@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import test from "node:test";
 import express from "express";
-import { loadBackendEnv } from "../load-env.js";
+import { useIsolatedOpsDatabase } from "./test-database.mjs";
 import { applyOpsMigrations } from "./migrate.js";
 import { getOpsPool } from "./db.js";
 import { hashPassword } from "./passwords.js";
@@ -13,10 +13,8 @@ import { hashToken } from "./token-crypto.js";
 import { requirePaymentsAdmin } from "./payments-admin-auth.js";
 import { randomToken } from "./token-crypto.js";
 
-loadBackendEnv();
-
 const ORIGIN = "http://127.0.0.1:4173";
-const hasDb = Boolean(String(process.env.DATABASE_URL || "").trim());
+const hasDb = useIsolatedOpsDatabase();
 
 function listen(app) {
   return new Promise((resolve) => {

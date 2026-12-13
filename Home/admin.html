@@ -8,7 +8,10 @@
 <title>Admin | Sacramento Adventures</title>
 <link href="/Assets/images/favicon.png?v=2" rel="icon" type="image/png"/>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
-<link href="admin.css?v=20261211agenda1" rel="stylesheet"/>
+<link href="admin.css?v=20261213imports" rel="stylesheet"/>
+<link href="admin-ops-people.css?v=20261213admin-contrast" rel="stylesheet"/>
+<link href="admin-ops-imports.css?v=20261213imports-65" rel="stylesheet"/>
+<link href="admin-ops-guide-portal.css?v=20261213guide-availability" rel="stylesheet"/>
 
 </head>
 <body>
@@ -19,6 +22,19 @@
 <h1 class="admin-page-title">Admin — Sacramento Adventures</h1>
 <div class="admin-topbar-actions">
 <p class="admin-user-meta" id="ops-user-label"></p>
+<div class="ops-bell" hidden="" id="ops-notifications">
+<button aria-expanded="false" aria-haspopup="dialog" aria-label="Notificaciones" id="ops-notifications-toggle" type="button">
+<span aria-hidden="true" class="ops-bell-icon"></span>
+<span class="ops-bell-count" hidden="" id="ops-notifications-count">0</span>
+</button>
+<div class="ops-bell-panel" hidden="" id="ops-notifications-panel" role="dialog" aria-label="Notificaciones">
+<header>
+<strong>Notificaciones</strong>
+<button class="admin-btn secondary" id="ops-notifications-read-all" type="button">Marcar todas como leídas</button>
+</header>
+<ul id="ops-notifications-list"></ul>
+</div>
+</div>
 <button class="admin-btn secondary" hidden="" id="btn-logout" type="button">Cerrar sesión</button>
 </div>
 </header>
@@ -28,6 +44,7 @@
 <button data-ops-module="agenda" type="button">Agenda</button>
 <button data-ops-module="guides" type="button">Guías</button>
 <button data-ops-module="providers" type="button">Proveedores</button>
+<button data-ops-module="imports" type="button">Importaciones</button>
 <button data-ops-module="payments" type="button">Pagos</button>
 <button data-ops-module="settings" type="button">Configuración</button>
 </nav>
@@ -48,10 +65,90 @@
 <button class="admin-btn secondary" id="btn-forgot" type="submit">Enviar enlace</button>
 </form>
 </section>
-<section class="admin-panel" hidden="" id="view-ops-guide-gate">
-<h2 class="admin-hello" id="ops-guide-hello">¡Hola!</h2>
-<p class="ops-placeholder">Tu cuenta de guía está activa. El portal con actividades asignadas, cobro al pasajero y avisos operativos se habilita en una fase siguiente. Este panel de pagos no está disponible para el rol guía.</p>
+<section class="admin-panel guide-portal" hidden="" id="view-ops-guide-gate">
+<header class="guide-portal-head">
+<div><h2 class="admin-hello" id="ops-guide-hello">¡Hola!</h2><p>Estas son tus actividades asignadas.</p></div>
+<nav aria-label="Portal del guía" class="guide-portal-nav">
+<button aria-current="page" data-guide-section="agenda" type="button">Mi agenda</button>
+<button data-guide-section="availability" type="button">Mi disponibilidad</button>
+<span aria-disabled="true">Mi perfil <small>Próximamente</small></span>
+<button id="btn-guide-logout" type="button">Cerrar sesión</button>
+</nav>
+</header>
+<div class="guide-kpi" aria-label="Resumen de actividades" id="guide-kpi">
+<article><p>Próximas actividades</p><strong id="guide-kpi-upcoming">—</strong></article>
+<article><p>Realizadas</p><strong id="guide-kpi-completed">—</strong></article>
+<article><p>Pasajeros próximos</p><strong id="guide-kpi-passengers">—</strong></article>
+</div>
+<section aria-labelledby="guide-agenda-title" class="guide-agenda" id="guide-agenda-panel">
+<header><div><h3 id="guide-agenda-title">Mi agenda</h3><p aria-live="polite" id="guide-agenda-date-label"></p></div></header>
+<div class="ops-agenda-controls guide-agenda-controls">
+<div aria-label="Período" class="ops-agenda-views" role="group">
+<button aria-pressed="false" class="admin-btn secondary" data-guide-agenda-mode="day" type="button">Día</button>
+<button aria-pressed="true" class="admin-btn secondary" data-guide-agenda-mode="week" type="button">Semana</button>
+<button aria-pressed="false" class="admin-btn secondary" data-guide-agenda-mode="month" type="button">Mes</button>
+</div>
+<div aria-label="Presentación" class="ops-agenda-views" role="group">
+<button aria-pressed="true" class="admin-btn secondary" data-guide-agenda-view="calendar" type="button">Calendario</button>
+<button aria-pressed="false" class="admin-btn secondary" data-guide-agenda-view="board" type="button">Tablero</button>
+</div>
+<div class="ops-agenda-nav guide-agenda-nav">
+<button aria-label="Período anterior" class="admin-btn secondary" id="btn-guide-agenda-prev" type="button">Anterior</button>
+<button class="admin-btn secondary" id="btn-guide-agenda-today" type="button">Hoy</button>
+<button aria-label="Período siguiente" class="admin-btn secondary" id="btn-guide-agenda-next" type="button">Siguiente</button>
+<input aria-label="Fecha de la agenda" id="guide-agenda-date" type="date"/>
+</div>
+</div>
+<div class="ops-agenda-filters guide-agenda-filters">
+<label for="guide-agenda-status">Estado operativo<select id="guide-agenda-status"><option value="">Todos</option><option value="pending_confirmation">Pendiente de confirmación</option><option value="confirmed">Confirmada</option><option value="pending_review">Pendiente de revisión</option><option value="completed">Realizada</option><option value="no_show">No show</option><option value="cancelled">Cancelada</option><option value="mixed">Estados mixtos</option></select></label>
+</div>
+<p aria-live="polite" class="admin-meta ops-agenda-message" id="guide-agenda-message"></p>
+<div aria-label="Mi calendario de actividades" class="ops-calendar-wrap" id="guide-agenda-calendar" role="region" tabindex="0"></div>
 </section>
+<section aria-labelledby="guide-availability-title" class="guide-agenda" hidden="" id="guide-availability-panel">
+<header>
+<div>
+<h3 id="guide-availability-title">Mi disponibilidad</h3>
+<p>Horarios en America/Montevideo, formato 24 horas. Las excepciones tienen prioridad sobre el horario habitual.</p>
+</div>
+</header>
+<p aria-live="polite" class="admin-meta" id="guide-availability-message"></p>
+<form class="guide-availability-form" id="guide-usual-form">
+<div id="guide-usual-week"></div>
+<button class="admin-btn" id="btn-guide-usual-save" type="submit">Guardar horario habitual</button>
+</form>
+<section class="guide-exceptions" aria-labelledby="guide-exceptions-title">
+<h3 id="guide-exceptions-title">Excepciones</h3>
+<form class="guide-exception-form" id="guide-exception-form">
+<input id="guide-exception-id" type="hidden"/>
+<div class="guide-exception-grid">
+<label>Tipo
+<select id="guide-exception-kind">
+<option value="blocked">No disponible</option>
+<option value="available">Disponible (excepción)</option>
+</select></label>
+<label>Desde <input id="guide-exception-start" required="" step="60" type="datetime-local"/></label>
+<label>Hasta <input id="guide-exception-end" required="" step="60" type="datetime-local"/></label>
+<label>Motivo (opcional) <input id="guide-exception-notes" maxlength="500" type="text"/></label>
+</div>
+<button class="admin-btn" id="btn-guide-exception-save" type="submit">Guardar excepción</button>
+<button class="admin-btn secondary" id="btn-guide-exception-cancel" type="button">Cancelar edición</button>
+</form>
+<div id="guide-exception-list"></div>
+</section>
+</section>
+</section>
+<dialog aria-labelledby="guide-activity-detail-title" class="guide-activity-dialog" id="guide-activity-detail">
+<div class="guide-activity-dialog-shell">
+<header>
+<div><p class="guide-detail-eyebrow">Detalle operativo</p><h2 id="guide-activity-detail-title">Actividad</h2></div>
+<button aria-label="Cerrar detalle" class="admin-btn secondary" data-guide-detail-close="" type="button">Cerrar</button>
+</header>
+<div aria-live="polite" class="guide-activity-detail-body" id="guide-activity-detail-body">
+<p class="ops-placeholder">Cargando actividad…</p>
+</div>
+</div>
+</dialog>
 <section class="admin-panel" hidden="" id="view-payments">
 <h2>Listado de pagos</h2>
 <div class="admin-filters">
@@ -204,6 +301,7 @@
 <button class="admin-btn secondary" id="btn-res-search" type="button">Buscar</button>
 <div class="res-quick">
 <button class="admin-btn secondary" data-res-quick="incomplete" type="button">Incompletas</button>
+<button class="admin-btn secondary" data-res-quick="pendingChannel" type="button">Canal pendiente de identificar</button>
 <button class="admin-btn secondary" data-res-quick="pending" type="button">Pendiente de confirmación</button>
 <button class="admin-btn secondary" data-res-quick="unassigned" type="button">Sin asignación</button>
 </div>
@@ -231,15 +329,14 @@
 <button class="admin-btn secondary" id="btn-res-add-item" type="button">Añadir experiencia</button>
 </section>
 <section class="res-section res-pay-block" id="res-pay-block">
-<h3>Pago de la reserva</h3>
+<h3>Cobro operativo</h3>
 <p class="res-pay-hint" id="res-pay-hint"></p>
 <div class="res-grid-2">
-<div><label for="res-pay-paid">¿Está pagada?</label><select id="res-pay-paid"><option value="no">No</option><option value="yes">Sí</option></select></div>
-<div id="res-pay-who-wrap"><label for="res-pay-payee">¿A quién le paga el pasajero?</label><select id="res-pay-payee"></select><p class="res-field-error" data-for="res-pay-payee"></p></div>
+<div><label for="res-guide-collect">¿El guía debe cobrarle al pasajero?</label><select id="res-guide-collect"><option value="no">No</option><option value="yes">Sí</option></select><p class="res-field-error" data-for="res-guide-collect"></p></div>
 <div id="res-pay-amount-wrap" hidden="">
-<label for="res-pay-cash-due">Importe a cobrar al pasajero</label>
+<label for="res-pay-cash-due">Importe total a cobrar</label>
 <div class="res-money"><input id="res-pay-cash-due" inputmode="decimal" min="0" step="0.01" type="number"/><select id="res-pay-cash-currency"><option value="USD">USD</option><option value="UYU">UYU</option></select></div>
-<p class="res-help">Importe indicado por Administración. No se completa con el precio de venta ni con el honorario del guía.</p>
+<p class="res-help">Instrucción operativa independiente del precio de venta y de los honorarios del guía.</p>
 <p class="res-field-error" data-for="res-pay-cash-due"></p>
 </div>
 </div>
@@ -257,7 +354,7 @@
 <div class="admin-filters" id="res-filters">
 <div class="field"><label for="res-from">Desde</label><input id="res-from" type="date"/></div>
 <div class="field"><label for="res-to">Hasta</label><input id="res-to" type="date"/></div>
-<div class="field"><label for="res-channel">Canal</label><select id="res-channel"><option value="">Todos</option></select></div>
+<div class="field"><label for="res-channel">Canal</label><select id="res-channel"><option value="">Todos</option><option value="pending">Pendiente de identificar</option></select></div>
 <div class="field"><label for="res-language">Idioma</label><select id="res-language"><option value="">Todos</option><option value="es">Español</option><option value="en">Inglés</option><option value="pt">Portugués</option></select></div>
 <div class="field"><label for="res-activity">Actividad</label><select id="res-activity"><option value="">Todas</option></select></div>
 <div class="field"><label for="res-booking">Estado reserva</label><select id="res-booking"><option value="">Todos</option><option value="draft">Borrador</option><option value="pending_confirmation">Pendiente de confirmación</option><option value="confirmed">Confirmada</option><option value="completed">Realizada</option><option value="cancelled">Cancelada</option><option value="no_show">No-show</option></select></div>
@@ -307,6 +404,10 @@
 <button aria-pressed="true" class="admin-btn secondary" data-agenda-mode="week" type="button">Semana</button>
 <button aria-pressed="false" class="admin-btn secondary" data-agenda-mode="month" type="button">Mes</button>
 </div>
+<div aria-label="Presentación de la agenda" class="ops-agenda-views" role="group">
+<button aria-pressed="true" class="admin-btn secondary" data-agenda-view="calendar" type="button">Calendario</button>
+<button aria-pressed="false" class="admin-btn secondary" data-agenda-view="board" type="button">Tablero</button>
+</div>
 <div class="ops-agenda-nav">
 <button class="admin-btn secondary" id="btn-agenda-prev" type="button">Semana anterior</button>
 <button class="admin-btn secondary" id="btn-agenda-today" type="button">Hoy</button>
@@ -320,34 +421,119 @@
 <label for="ops-agenda-status">Estado operativo<select id="ops-agenda-status"><option value="">Todos</option></select></label>
 </div>
 <p aria-live="polite" class="admin-meta ops-agenda-message" id="ops-agenda-message"></p>
-<div class="admin-table-wrap" hidden="" id="ops-agenda-daily">
-<table class="admin-table ops-board-table">
-<thead>
-<tr>
-<th>Hora</th>
-<th>Experiencia</th>
-<th>Pasajeros</th>
-<th>Idioma</th>
-<th>Responsable</th>
-<th>Estado operativo</th>
-</tr>
-</thead>
-<tbody id="ops-agenda-body"></tbody>
-</table>
-</div>
 <div aria-label="Calendario de actividades" class="ops-calendar-wrap" id="ops-agenda-calendar" role="region" tabindex="0"></div>
 </section>
-<section class="admin-panel" hidden="" id="view-ops-guides">
-<h2>Guías</h2>
-<p class="ops-placeholder">El modelo ya contempla cuenta individual, asignación proposed y portal futuro. Alta de guías: fase siguiente.</p>
+<section aria-labelledby="ops-people-guides-title" class="admin-panel ops-people-panel" hidden="" id="view-ops-guides">
+<header class="ops-people-head">
+<h2 id="ops-people-guides-title">Guías</h2>
+<button class="admin-btn" data-people-new="guides" hidden="" type="button">Nuevo guía</button>
+</header>
+<p class="ops-people-message" data-people-access hidden="">Solo Administrador y Operaciones pueden gestionar guías.</p>
+<div data-people-content hidden="">
+<div class="ops-people-filters">
+<label for="ops-people-guides-search">Buscar por nombre<input id="ops-people-guides-search" data-people-search placeholder="Nombre o apellido" type="search"/></label>
+<label for="ops-people-guides-status">Estado<select id="ops-people-guides-status" data-people-status><option value="">Todos</option><option value="active">Activos</option><option value="inactive">Inactivos</option></select></label>
+</div>
+<p aria-live="polite" class="ops-people-message" data-people-message></p>
+<button class="admin-btn secondary" data-people-retry hidden="" type="button">Reintentar</button>
+<div aria-label="Listado de guías" class="admin-table-wrap ops-people-table-wrap" data-people-table hidden="" role="region" tabindex="0">
+<table class="admin-table ops-people-table">
+<thead><tr><th scope="col">Nombre</th><th scope="col">Apellido</th><th scope="col">Idiomas</th><th scope="col">Teléfono</th><th scope="col">Estado</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+</div>
 </section>
-<section class="admin-panel" hidden="" id="view-ops-providers">
-<h2>Proveedores</h2>
-<p class="ops-placeholder">Actividades gestionadas por proveedores y costos por salida: fase siguiente.</p>
+<section aria-labelledby="ops-people-providers-title" class="admin-panel ops-people-panel" hidden="" id="view-ops-providers">
+<header class="ops-people-head">
+<h2 id="ops-people-providers-title">Proveedores</h2>
+<button class="admin-btn" data-people-new="providers" hidden="" type="button">Nuevo proveedor</button>
+</header>
+<p class="ops-people-message" data-people-access hidden="">Solo Administrador y Operaciones pueden gestionar proveedores.</p>
+<div data-people-content hidden="">
+<div class="ops-people-filters">
+<label for="ops-people-providers-search">Buscar por nombre<input id="ops-people-providers-search" data-people-search placeholder="Nombre del proveedor" type="search"/></label>
+<label for="ops-people-providers-status">Estado<select id="ops-people-providers-status" data-people-status><option value="">Todos</option><option value="active">Activos</option><option value="inactive">Inactivos</option></select></label>
+</div>
+<p aria-live="polite" class="ops-people-message" data-people-message></p>
+<button class="admin-btn secondary" data-people-retry hidden="" type="button">Reintentar</button>
+<div aria-label="Listado de proveedores" class="admin-table-wrap ops-people-table-wrap" data-people-table hidden="" role="region" tabindex="0">
+<table class="admin-table ops-people-table">
+<thead><tr><th scope="col">Logo</th><th scope="col">Nombre</th><th scope="col">Contacto</th><th scope="col">Teléfono</th><th scope="col">Estado</th></tr></thead>
+<tbody></tbody>
+</table>
+</div>
+</div>
 </section>
-<section class="admin-panel" hidden="" id="view-ops-imports">
+<section class="admin-panel ops-import-panel" hidden="" id="view-ops-imports">
+<header class="ops-import-head">
 <h2>Importaciones</h2>
-<p class="ops-placeholder">CSV y texto con previsualización: fase siguiente. Sin importación de datos reales ahora.</p>
+<button class="admin-btn" id="btn-ops-import-new" type="button">Nueva importación</button>
+</header>
+<p class="ops-import-message" id="ops-import-access" hidden="">Solo Administrador y Operaciones pueden importar reservas.</p>
+<div id="ops-import-content" hidden="">
+<p class="ops-placeholder">Cargá un CSV o pegá una confirmación. En este paso no se crean reservas, clientes, salidas ni notificaciones.</p>
+<div class="ops-import-filters">
+<label for="ops-import-channel">Canal comercial
+<select id="ops-import-channel"><option value="">Pendiente de identificar</option></select>
+</label>
+<div class="ops-import-source" role="group" aria-label="Origen">
+<button aria-pressed="true" class="admin-btn secondary" data-import-source="csv" id="btn-ops-import-source-csv" type="button">Archivo CSV</button>
+<button aria-pressed="false" class="admin-btn secondary" data-import-source="text" id="btn-ops-import-source-text" type="button">Pegar texto</button>
+</div>
+<label for="ops-import-file" id="ops-import-file-label">Archivo CSV
+<input accept=".csv,text/csv,text/plain" id="ops-import-file" type="file"/>
+</label>
+<label for="ops-import-text" hidden="" id="ops-import-text-label">Texto de la confirmación
+<textarea id="ops-import-text" rows="8" placeholder="Pegá acá el mensaje de WhatsApp, correo o portal."></textarea>
+</label>
+<button class="admin-btn" id="btn-ops-import-upload" type="button">Cargar CSV</button>
+<button class="admin-btn secondary" hidden="" id="btn-ops-import-discard" type="button">Descartar importación</button>
+</div>
+<p aria-live="polite" class="ops-import-message" id="ops-import-message"></p>
+<div hidden="" id="ops-import-workspace">
+<div id="ops-import-mapping-block">
+<h3>Mapeo de columnas</h3>
+<div class="ops-import-mapping" id="ops-import-mapping"></div>
+</div>
+<div class="ops-import-counts" hidden="" id="ops-import-counts"></div>
+<div class="ops-import-toolbar" hidden="" id="ops-import-toolbar">
+<button class="admin-btn secondary" id="btn-ops-import-select-valid" type="button">Seleccionar válidos</button>
+<button class="admin-btn secondary" id="btn-ops-import-omit-selected" type="button">Omitir seleccionados</button>
+<button class="admin-btn secondary" id="btn-ops-import-approve-suggested" type="button">Aprobar sugeridos</button>
+</div>
+<div hidden="" class="ops-import-groups" id="ops-import-groups"></div>
+<div hidden="" class="ops-import-edit" id="ops-import-edit"></div>
+<div aria-label="Vista previa de importación" class="admin-table-wrap ops-import-table-wrap" hidden="" id="ops-import-preview-wrap" role="region" tabindex="0">
+<table class="admin-table ops-import-table">
+<thead>
+<tr>
+<th>Incluir</th>
+<th>Fila</th>
+<th>Estado</th>
+<th>Clasificación</th>
+<th>Cliente</th>
+<th>Canal</th>
+<th>Email</th>
+<th>Experiencia</th>
+<th>Actividad</th>
+<th>Pax</th>
+<th>Referencia</th>
+<th>Responsable</th>
+<th>Importe</th>
+<th>Detalle</th>
+</tr>
+</thead>
+<tbody id="ops-import-preview-body"></tbody>
+</table>
+</div>
+<div hidden="" class="ops-import-summary" id="ops-import-summary"></div>
+<div class="ops-import-confirm" hidden="" id="ops-import-confirm-wrap">
+<button class="admin-btn" id="btn-ops-import-commit" type="button">Confirmar importación</button>
+</div>
+<div hidden="" class="ops-import-result" id="ops-import-result"></div>
+</div>
+</div>
 </section>
 <section class="admin-panel" hidden="" id="view-ops-profitability">
 <h2>Rentabilidad</h2>
@@ -431,7 +617,7 @@
 <div aria-labelledby="res-modal-title" aria-modal="true" class="res-modal-dialog" role="dialog">
 <header class="res-modal-head">
 <div>
-<h3 id="res-modal-title"></h3>
+<h3 id="res-modal-title" tabindex="-1"></h3>
 <p class="res-modal-meta"><span class="admin-badge" id="res-modal-ops"></span> <span id="res-modal-channel"></span></p>
 </div>
 <div class="res-modal-head-actions">
@@ -446,6 +632,71 @@
 <div hidden="" id="res-detail-edit"></div>
 </div>
 </div>
+<dialog aria-labelledby="ops-people-dialog-title" class="ops-people-dialog" id="ops-people-dialog">
+<div class="ops-people-shell" id="ops-people-shell">
+<header class="res-modal-head">
+<div>
+<h3 id="ops-people-dialog-title" tabindex="-1"></h3>
+<p class="res-modal-meta" id="ops-people-dialog-meta"></p>
+</div>
+<div class="res-modal-head-actions">
+<button aria-label="Editar ficha" class="res-icon-btn" hidden="" id="ops-people-edit" title="Editar ficha" type="button">
+<svg aria-hidden="true" fill="none" height="18" viewBox="0 0 24 24" width="18"><path d="M4 20h4l10.5-10.5a1.5 1.5 0 0 0 0-2.12l-1.88-1.88a1.5 1.5 0 0 0-2.12 0L4 16v4z" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"/><path d="M13.5 6.5l4 4" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"/></svg>
+</button>
+<button aria-label="Cerrar" class="res-icon-btn" id="ops-people-close" title="Cerrar" type="button">×</button>
+</div>
+</header>
+<div aria-label="Secciones de la ficha" class="ops-people-tabs" hidden="" id="ops-people-tabs" role="tablist">
+<button aria-controls="ops-people-general" aria-selected="true" id="ops-people-tab-general" role="tab" type="button">Información general</button>
+<button aria-controls="ops-people-assigned" aria-selected="false" id="ops-people-tab-assigned" role="tab" tabindex="-1" type="button">Actividades asignadas</button>
+</div>
+<div aria-labelledby="ops-people-tab-general" class="ops-people-pane" id="ops-people-general" role="tabpanel">
+<p class="ops-people-alert" hidden="" id="ops-people-error" role="alert"></p>
+<div id="ops-people-read"></div>
+<form class="ops-people-form" hidden="" id="ops-people-form">
+<div class="ops-people-scroll" id="ops-people-fields"></div>
+<div class="ops-people-actions ops-people-footer">
+<button class="admin-btn secondary" id="ops-people-cancel" type="button">Cancelar</button>
+<button class="admin-btn" id="ops-people-save" type="submit">Guardar</button>
+</div>
+</form>
+<section aria-labelledby="ops-people-confirm-title" class="ops-people-confirm" hidden="" id="ops-people-confirm">
+<h4 id="ops-people-confirm-title" tabindex="-1"></h4>
+<p id="ops-people-confirm-message"></p>
+<div class="ops-people-actions">
+<button class="admin-btn secondary" id="ops-people-confirm-back" type="button">Seguir editando</button>
+<button class="admin-btn" id="ops-people-confirm-accept" type="button"></button>
+</div>
+</section>
+</div>
+<section aria-labelledby="ops-people-tab-assigned" class="ops-people-pane ops-people-scroll" hidden="" id="ops-people-assigned" role="tabpanel">
+<div class="ops-people-metrics" id="ops-people-assigned-metrics"></div>
+<form class="ops-people-assigned-controls" id="ops-people-assigned-filters">
+<div aria-label="Período de actividades" class="ops-agenda-views" role="group">
+<button aria-pressed="false" class="admin-btn secondary" data-people-schedule-mode="day" type="button">Día</button>
+<button aria-pressed="true" class="admin-btn secondary" data-people-schedule-mode="week" type="button">Semana</button>
+<button aria-pressed="false" class="admin-btn secondary" data-people-schedule-mode="month" type="button">Mes</button>
+</div>
+<div aria-label="Presentación de actividades" class="ops-agenda-views" role="group">
+<button aria-pressed="true" class="admin-btn secondary" data-people-schedule-view="calendar" type="button">Calendario</button>
+<button aria-pressed="false" class="admin-btn secondary" data-people-schedule-view="board" type="button">Tablero</button>
+</div>
+<div class="ops-agenda-nav">
+<button class="admin-btn secondary" data-people-schedule-prev type="button">Semana anterior</button>
+<button class="admin-btn secondary" data-people-schedule-today type="button">Hoy</button>
+<button class="admin-btn secondary" data-people-schedule-next type="button">Semana siguiente</button>
+<input aria-label="Fecha de actividades" data-people-schedule-date type="date"/>
+</div>
+<p aria-live="polite" class="ops-dash-date" data-people-schedule-label></p>
+<div class="ops-people-filters">
+<label>Estado operativo<select name="status"><option value="">Todos</option><option value="pending_confirmation">Pendiente de confirmación</option><option value="confirmed">Confirmada</option><option value="pending_review">Pendiente de revisión</option><option value="completed">Realizada</option><option value="no_show">No show</option><option value="cancelled">Cancelada</option><option value="mixed">Estados mixtos</option></select></label>
+</div>
+</form>
+<p class="ops-people-message" id="ops-people-assigned-message" role="status"></p>
+<div aria-label="Actividades asignadas" class="ops-calendar-wrap" hidden="" id="ops-people-assigned-list" role="region" tabindex="0"></div>
+</section>
+</div>
+</dialog>
 <section class="admin-panel" hidden="" id="view-detail">
 <h2>Detalle de pago</h2>
 <div class="admin-detail-grid" id="detail-summary"></div>
@@ -477,10 +728,16 @@
 </div>
 <script src="payments-api-config.js?v=20261210phase1ui"></script>
 <script src="admin.js?v=20261211dash2"></script>
-<script src="admin-ops-nav.js?v=20261211dash2"></script>
+<script src="admin-ops-nav.js?v=20261213imports"></script>
 <script src="admin-ops-users.js?v=20261210phase1ui"></script>
-<script src="admin-ops-reservations.js?v=20261211dash2"></script>
-<script src="admin-ops-board.js?v=20261211agenda1"></script>
+<script src="admin-ops-reservations.js?v=20261213guide-results"></script>
+<script src="admin-ops-schedule.js?v=20261213guide-detail"></script>
+<script src="admin-ops-availability.js?v=20261213guide-availability"></script>
+<script src="admin-ops-guide-portal.js?v=20261213guide-audit"></script>
+<script src="admin-ops-board.js?v=20261213people-schedule2"></script>
 <script src="admin-ops-notices.js?v=20261211res11"></script>
+<script src="admin-ops-people.js?v=20261213guide-availability"></script>
+<script src="admin-ops-notifications.js?v=20261213notifications"></script>
+<script src="admin-ops-imports.js?v=20261213imports-65"></script>
 </body>
 </html>
