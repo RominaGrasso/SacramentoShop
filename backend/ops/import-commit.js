@@ -5,7 +5,7 @@ import {
   isPrivateLike,
   isProviderExclusive
 } from "./import-preview-analysis.js";
-import { formatImportAssignmentError, importGuidePolicy } from "./import-guide-policy.js";
+import { formatImportAssignmentError, importGuidePolicy, importOpsStatus } from "./import-guide-policy.js";
 import { splitPersonName } from "./person-name.js";
 import { addItem, createReservation } from "./reservation-service.js";
 import { originalImportPayload, resolveOperationalActivity } from "./import-operational-activity.js";
@@ -143,7 +143,6 @@ function cancelledImportOriginal(record, cancelled) {
 
 function itemPayload(row, { departureChoice, skipAmount }) {
   const record = row.record;
-  const historical = isHistoricalRecord(record);
   const cancelled = isCancelledRecord(record);
   const policy = importGuidePolicy(record);
   return {
@@ -152,7 +151,7 @@ function itemPayload(row, { departureChoice, skipAmount }) {
     requestedDate: record.activityDate,
     requestedTime: record.activityTime,
     passengerCount: record.passengerCount,
-    opsStatus: record.opsStatus || (cancelled ? "cancelled" : undefined),
+    opsStatus: importOpsStatus(record, policy),
     cancelledAt: record.cancelledAt,
     notes: record.notes,
     ...locationFields(record),
@@ -228,7 +227,10 @@ export function buildCommitPlan(rows, groups, groupDecisions = {}) {
 
   const additions = included.filter((item) => item.decision.action === "add_experience");
   const passengers = included.reduce((sum, row) => sum + Number(row.record.passengerCount || 0), 0);
-  const historical = included.filter((row) => isHistoricalRecord(row.record)).length;
+  const historical = included.filter((row) => {
+    const policy = importGuidePolicy(row.record);
+    return policy.skipCompatibility && !isCancelledRecord(row.record);
+  }).length;
   const assigned = included.filter((row) => guideAssignment(row) !== "pending").length;
   const pendingAssignment = included.length - assigned;
   const existingDepartures = [...approvedGroups].filter((id) => id.startsWith("dep-")).length;
@@ -334,6 +336,8 @@ async function attachOperationalActivities(client, rows) {
     if (!row.record.activityName) row.record.activityName = activity.name;
     row.record.isPublicCatalog = activity.is_public_catalog === true;
     if (activity.is_public_catalog === false) row.record.pendingOperational = true;
+    const duration = Number(activity.default_duration_minutes);
+    if (Number.isSafeInteger(duration) && duration > 0) row.record.durationMinutes = duration;
   }
 }
 

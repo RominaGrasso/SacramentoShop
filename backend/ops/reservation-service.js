@@ -15,7 +15,7 @@ import { addMoney, multiplyMoney, parseMoney, parseNonNegativeMoney, subtractMon
 import { sanitizeEventPayload } from "./sanitize-ops-payload.js";
 import { guideAssignmentWarnings, guideQualification, parseDepartureCost, persistDepartureCost } from "./responsible-operations.js";
 import { publicExperienceUrlEs } from "./public-activity-catalog.js";
-import { availabilityForInterval } from "./guide-availability.js";
+import { availabilityForInterval, classifyActivitySchedule, parseOpsDateTime } from "./guide-availability.js";
 import {
   completeNotificationWatch,
   departureIdsForReservation,
@@ -240,9 +240,9 @@ function optionalDate(value, field) {
 
 function optionalDateTime(value, field) {
   if (value == null || value === "") return null;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) throw httpError(400, `${field} no es un horario válido.`);
-  return d.toISOString();
+  const iso = parseOpsDateTime(value);
+  if (!iso) throw httpError(400, `${field} no es un horario válido.`);
+  return iso;
 }
 
 export function paxFromItem(item) {
@@ -3059,6 +3059,20 @@ async function resolveItemResponsible(client, item) {
   return parseResponsible(item.responsible_kind === "none" || item.responsible_kind === "provider" ? item.responsible_kind : "pending");
 }
 
+function itemScheduleState(item, departure, now = Date.now()) {
+  const tentative = Boolean(departure?.starts_at_is_tentative || item.requested_start_is_tentative);
+  const startIso = tentative
+    ? null
+    : departure?.starts_at || item.requested_start || item.requestedStart || null;
+  return classifyActivitySchedule({
+    startIso,
+    activityDate: item.requested_date || item.requestedDate || item.activityDate,
+    activityTime: toHm(item.requested_time || item.requestedTime || item.activityTime),
+    durationMinutes: departure?.duration_minutes ?? item.duration_minutes ?? item.durationMinutes,
+    tentative
+  }, now);
+}
+
 async function checkGuideWarnings(client, guide, departure, item, confirmed, policy = null) {
   const rules = policy || {
     skipCompatibility: false,
@@ -3066,7 +3080,9 @@ async function checkGuideWarnings(client, guide, departure, item, confirmed, pol
     requireLanguage: true,
     requireSchedule: true
   };
-  if (rules.skipCompatibility) return [];
+  const timeline = itemScheduleState(item, departure);
+  const elapsed = timeline.kind === "past" || timeline.kind === "in_progress" || timeline.kind === "elapsed_date";
+  if (rules.skipCompatibility || elapsed) return [];
   const scheduled = departure?.starts_at_is_tentative ? null : departure?.starts_at ||
     (item.requested_start_is_tentative ? null : item.requested_start);
   const qualification = await guideQualification(

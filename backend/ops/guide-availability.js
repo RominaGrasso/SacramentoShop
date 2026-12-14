@@ -40,6 +40,64 @@ export function montevideoInstant(ymd, hm = "00:00") {
   return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
 }
 
+export function parseOpsDateTime(value) {
+  if (value == null || value === "") return null;
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value.toISOString();
+  }
+  const text = String(value).trim();
+  if (!text) return null;
+  const naive = text.match(/^(\d{4}-\d{2}-\d{2})[T ](\d{1,2}:\d{2})(?::\d{2})?(?:\.\d+)?$/);
+  if (naive) {
+    const hm = naive[2].length === 4 ? `0${naive[2]}` : naive[2];
+    return montevideoInstant(naive[1], hm.slice(0, 5));
+  }
+  const ms = Date.parse(text);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+export function addDurationIso(startIso, durationMinutes) {
+  const start = Date.parse(startIso);
+  const minutes = Number(durationMinutes);
+  if (!Number.isFinite(start) || !Number.isSafeInteger(minutes) || minutes <= 0) return null;
+  return new Date(start + minutes * 60000).toISOString();
+}
+
+export function opsLocalParts(value) {
+  const parts = ymdParts(value);
+  if (!parts) return null;
+  return { date: parts.ymd, time: hmFromMinutes(parts.minutes), weekday: parts.weekday };
+}
+
+export function classifyActivitySchedule(input = {}, now = Date.now()) {
+  const at = Number(now);
+  if (input.tentative === true && !(input.activityDate && !input.activityTime && !input.startIso)) {
+    return { kind: "unknown", startIso: null, endIso: null };
+  }
+  const startIso = input.startIso
+    ? parseOpsDateTime(input.startIso)
+    : (input.activityDate && input.activityTime ? montevideoInstant(input.activityDate, input.activityTime) : null);
+  const duration = Number(input.durationMinutes);
+  const knownDuration = Number.isSafeInteger(duration) && duration > 0 ? duration : null;
+  const endIso = startIso && knownDuration ? addDurationIso(startIso, knownDuration) : null;
+  if (!startIso && input.activityDate) {
+    const today = opsLocalParts(new Date(at))?.date;
+    if (today && input.activityDate < today) return { kind: "elapsed_date", startIso: null, endIso: null };
+    if (today && input.activityDate > today) return { kind: "future", startIso: null, endIso: null };
+    return { kind: "unknown", startIso: null, endIso: null };
+  }
+  const startMs = startIso ? Date.parse(startIso) : NaN;
+  const endMs = endIso ? Date.parse(endIso) : NaN;
+  if (!Number.isFinite(startMs)) return { kind: "unknown", startIso, endIso };
+  if (Number.isFinite(endMs)) {
+    if (at >= endMs) return { kind: "past", startIso, endIso };
+    if (at >= startMs) return { kind: "in_progress", startIso, endIso };
+    return { kind: "future", startIso, endIso };
+  }
+  if (at < startMs) return { kind: "future", startIso, endIso: null };
+  return { kind: "in_progress", startIso, endIso: null };
+}
+
 function ymdParts(value) {
   const date = value instanceof Date ? value : new Date(value);
   if (Number.isNaN(date.getTime())) return null;

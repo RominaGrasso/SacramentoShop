@@ -1,11 +1,22 @@
+import {
+  classifyActivitySchedule,
+  montevideoInstant,
+  parseOpsDateTime
+} from "./guide-availability.js";
+
 const HISTORICAL_OPS = new Set(["completed", "no_show"]);
+const INFORMED_OPS = new Set(["completed", "no_show", "cancelled", "pending_review"]);
 
 export function isCancelledRecord(record = {}) {
   return record.bookingStatus === "cancelled" || record.opsStatus === "cancelled";
 }
 
-export function isHistoricalRecord(record = {}) {
+export function hasHistoricalOpsResult(record = {}) {
   return HISTORICAL_OPS.has(record.opsStatus) || HISTORICAL_OPS.has(record.bookingStatus);
+}
+
+export function isHistoricalRecord(record = {}) {
+  return hasHistoricalOpsResult(record);
 }
 
 export function isPublicCatalogRecord(record = {}) {
@@ -13,11 +24,33 @@ export function isPublicCatalogRecord(record = {}) {
   return record.isPublicCatalog === true;
 }
 
-export function importGuidePolicy(record = {}) {
+function durationMinutesOf(record = {}) {
+  const n = Number(record.durationMinutes ?? record.duration_minutes);
+  return Number.isSafeInteger(n) && n > 0 ? n : null;
+}
+
+export function importActivitySchedule(record = {}, now = Date.now()) {
+  return classifyActivitySchedule({
+    startIso: record.requestedStart || null,
+    activityDate: record.activityDate,
+    activityTime: record.activityTime,
+    durationMinutes: durationMinutesOf(record),
+    tentative: Boolean(record.requestedStartIsTentative) || Boolean(record.activityDate && !record.activityTime)
+  }, now);
+}
+
+export function isElapsedAssignment(record = {}, now = Date.now()) {
+  const kind = importActivitySchedule(record, now).kind;
+  return kind === "past" || kind === "in_progress" || kind === "elapsed_date";
+}
+
+export function importGuidePolicy(record = {}, now = Date.now()) {
   const cancelled = isCancelledRecord(record);
-  const historical = isHistoricalRecord(record);
+  const opsHistorical = hasHistoricalOpsResult(record);
+  const schedule = importActivitySchedule(record, now);
+  const elapsed = schedule.kind === "past" || schedule.kind === "in_progress" || schedule.kind === "elapsed_date";
   const publicCatalog = isPublicCatalogRecord(record);
-  const scheduled = Boolean(record.activityDate && record.activityTime);
+  const scheduled = Boolean(record.activityDate && record.activityTime) || Boolean(parseOpsDateTime(record.requestedStart));
   if (cancelled) {
     return {
       skipAssignment: true,
@@ -27,10 +60,13 @@ export function importGuidePolicy(record = {}) {
       requireSchedule: false,
       allowInactiveGuide: false,
       suppressNotifications: true,
-      preserveGuide: false
+      preserveGuide: false,
+      elapsed: false,
+      opsHistorical: false,
+      scheduleKind: schedule.kind
     };
   }
-  if (historical) {
+  if (elapsed || opsHistorical) {
     return {
       skipAssignment: false,
       skipCompatibility: true,
@@ -39,7 +75,10 @@ export function importGuidePolicy(record = {}) {
       requireSchedule: false,
       allowInactiveGuide: true,
       suppressNotifications: true,
-      preserveGuide: true
+      preserveGuide: true,
+      elapsed,
+      opsHistorical,
+      scheduleKind: schedule.kind
     };
   }
   return {
@@ -47,11 +86,21 @@ export function importGuidePolicy(record = {}) {
     skipCompatibility: false,
     requireCapability: publicCatalog,
     requireLanguage: Boolean(record.language),
-    requireSchedule: scheduled,
+    requireSchedule: scheduled && schedule.kind === "future",
     allowInactiveGuide: false,
     suppressNotifications: false,
-    preserveGuide: true
+    preserveGuide: true,
+    elapsed: false,
+    opsHistorical: false,
+    scheduleKind: schedule.kind
   };
+}
+
+export function importOpsStatus(record = {}, policy = importGuidePolicy(record)) {
+  if (isCancelledRecord(record)) return "cancelled";
+  if (record.opsStatus && INFORMED_OPS.has(record.opsStatus)) return record.opsStatus;
+  if (policy.elapsed && !hasHistoricalOpsResult(record)) return "pending_review";
+  return record.opsStatus;
 }
 
 export function formatImportAssignmentError(err, row = {}) {
@@ -78,3 +127,5 @@ export function formatImportAssignmentError(err, row = {}) {
     reasons
   });
 }
+
+export { montevideoInstant };

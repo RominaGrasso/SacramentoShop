@@ -416,6 +416,25 @@ test("historical completed activities keep the indicated responsible without req
   assert.match(result.rows[0].responsible.issues.join(" "), /histórico/);
 });
 
+test("past confirmed activities keep an explicit guide without current availability", async () => {
+  const rows = [interpreted(2, walkingRecord({
+    activityDate: "2026-12-11",
+    activityTime: "11:00",
+    durationMinutes: 120,
+    opsStatus: "confirmed",
+    bookingStatus: "confirmed",
+    assignee: { id: "g1", name: "Nela Carbajal", kind: "guide", autoAssigned: false }
+  }))];
+  const result = await enrichImportPreview(silentClient, rows, context(), deps({
+    findGuideRecommendations: async () => {
+      throw new Error("no debe consultar disponibilidad actual de una actividad pasada");
+    }
+  }));
+  assert.equal(result.rows[0].responsible.source, "explicit");
+  assert.equal(result.summary.conflicts, 0);
+  assert.equal(result.rows[0].responsible.historical, true);
+});
+
 test("provider-managed activities do not require a guide", async () => {
   const rows = [interpreted(2, walkingRecord({
     activityId: bodega.id,
