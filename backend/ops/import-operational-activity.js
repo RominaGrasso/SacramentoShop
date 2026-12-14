@@ -41,6 +41,8 @@ export function originalImportPayload(record = {}, mapped = {}) {
     notes: text(record.notes || mapped.notes),
     activityDate: text(record.activityDate || mapped.activityDate),
     activityTime: text(record.activityTime || mapped.activityTime),
+    activityEndTime: text(record.activityEndTime || mapped.activityEndTime),
+    durationMinutes: text(mapped.durationMinutes ?? record.durationMinutes),
     language: text(record.languageRaw || mapped.language || record.language),
     passengerCount: text(mapped.passengerCount ?? record.passengerCount),
     cells: mapped._cells && typeof mapped._cells === "object" ? mapped._cells : undefined

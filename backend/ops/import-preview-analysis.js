@@ -1,11 +1,17 @@
 import { availabilityForInterval, montevideoInstant } from "./guide-availability.js";
-import { intervalsOverlap, languageCompatible, guideLanguageCodes } from "./responsible-operations.js";
+import {
+  formatMissingDurationWarning,
+  intervalsOverlap,
+  languageCompatible,
+  guideLanguageCodes
+} from "./responsible-operations.js";
 import {
   importGuidePolicy,
   isCancelledRecord,
   isElapsedAssignment,
   isHistoricalRecord,
-  isPublicCatalogRecord
+  isPublicCatalogRecord,
+  resolveImportDuration
 } from "./import-guide-policy.js";
 import {
   effectiveOperationKind,
@@ -29,6 +35,8 @@ const FIELD_LABELS = {
   experience: "experiencia",
   activityDate: "fecha",
   activityTime: "horario",
+  activityEndTime: "hora de finalización",
+  durationMinutes: "duración",
   passengerCount: "pasajeros",
   language: "idioma",
   amount: "importe",
@@ -524,7 +532,8 @@ async function loadGuideBoard(client, rows = []) {
           SELECT guide_id, kind, starts_at AS "startsAt", ends_at AS "endsAt" FROM ops.guide_availability
         ) x) AS exceptions,
        (SELECT json_agg(x) FROM (
-          SELECT da.guide_id, d.starts_at, COALESCE(d.duration_minutes, a.default_duration_minutes) AS duration_minutes
+          SELECT da.guide_id, d.starts_at, COALESCE(d.duration_minutes, a.default_duration_minutes) AS duration_minutes,
+                 a.name AS activity_name
           FROM ops.departure_assignments da
           JOIN ops.departures d ON d.id = da.departure_id
           JOIN ops.activities a ON a.id = d.activity_id
@@ -566,7 +575,7 @@ async function loadGuideBoard(client, rows = []) {
 }
 
 function withCatalogDuration(record, catalog) {
-  const durationMinutes = record.durationMinutes || catalogDuration(catalog, record.activityId);
+  const durationMinutes = resolveImportDuration(record, catalogDuration(catalog, record.activityId));
   return durationMinutes ? { ...record, durationMinutes } : record;
 }
 
@@ -594,7 +603,7 @@ function evaluateExplicitGuide(board, record, catalog) {
     issues.push(`${guide.display_name} no tiene configurado el idioma requerido.`);
   }
   const start = montevideoInstant(record.activityDate, record.activityTime);
-  const minutes = catalogDuration(catalog, record.activityId);
+  const minutes = resolveImportDuration(record, catalogDuration(catalog, record.activityId));
   if (policy.requireSchedule && start && record.activityTime && minutes) {
     const availability = availabilityForInterval(
       guide.usual_availability,
@@ -605,11 +614,21 @@ function evaluateExplicitGuide(board, record, catalog) {
     if (availability.state === "unavailable") {
       issues.push(`${guide.display_name} no está disponible durante todo el intervalo solicitado.`);
     }
-    const overlap = (board.assigned || []).some((row) =>
-      String(row.guide_id) === String(guide.id) &&
-      intervalsOverlap(start, minutes, row.starts_at, row.duration_minutes)
-    );
-    if (overlap) issues.push(`${guide.display_name} tiene otra actividad superpuesta.`);
+    for (const row of board.assigned || []) {
+      if (String(row.guide_id) !== String(guide.id)) continue;
+      const existingMinutes = Number(row.duration_minutes);
+      if (!Number.isFinite(existingMinutes) || existingMinutes <= 0) {
+        issues.push(formatMissingDurationWarning(
+          guide.display_name,
+          row.activity_name || "actividad",
+          row.starts_at
+        ));
+        continue;
+      }
+      if (minutes && intervalsOverlap(start, minutes, row.starts_at, existingMinutes)) {
+        issues.push(`${guide.display_name} tiene otra actividad superpuesta.`);
+      }
+    }
   }
   return { conflict: issues.length > 0, issues, guide, policy };
 }
@@ -617,8 +636,8 @@ function evaluateExplicitGuide(board, record, catalog) {
 export async function enrichImportPreview(client, rows, context, options = {}) {
   for (const row of rows) {
     if (!row?.record) continue;
-    const durationMinutes = catalogDuration(context.catalog, row.record.activityId);
-    if (durationMinutes && !row.record.durationMinutes) row.record.durationMinutes = durationMinutes;
+    const durationMinutes = resolveImportDuration(row.record, catalogDuration(context.catalog, row.record.activityId));
+    if (durationMinutes) row.record.durationMinutes = durationMinutes;
   }
   const channel = context.channel;
   const existingItems = options.existingItems ?? await loadExistingForImport(client, rows, channel);
@@ -879,7 +898,7 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
     responsibleByLine.push({ source, explicit, existing, suggested, issues, historical: false, requiresGuide: !providerExclusive });
   }
 
-  const duration = (record) => catalogDuration(context.catalog, record.activityId);
+  const duration = (record) => resolveImportDuration(record, catalogDuration(context.catalog, record.activityId));
   rows.forEach((row, index) => {
     const person = explicitAssignee(row.record);
     if (!person?.id || person.kind !== "guide" || isCancelledRecord(row.record)
@@ -887,16 +906,32 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
     if (!row.record.activityTime) return;
     const start = montevideoInstant(row.record.activityDate, row.record.activityTime);
     const minutes = duration(row.record);
-    if (!start || !minutes) return;
+    if (!start) return;
     rows.forEach((other, otherIndex) => {
       if (otherIndex <= index) return;
       const otherPerson = explicitAssignee(other.record);
       if (!otherPerson?.id || String(otherPerson.id) !== String(person.id)) return;
       if (isCancelledRecord(other.record) || importGuidePolicy(other.record).skipCompatibility) return;
       if (!other.record.activityTime) return;
+      if (row.record.activityDate && other.record.activityDate && row.record.activityDate !== other.record.activityDate) return;
       const otherStart = montevideoInstant(other.record.activityDate, other.record.activityTime);
       const otherMinutes = duration(other.record);
-      if (!intervalsOverlap(start, minutes, otherStart, otherMinutes)) return;
+      if (!otherStart) return;
+      let message = null;
+      if (!minutes || !otherMinutes) {
+        const missing = !minutes ? row : other;
+        const missingStart = !minutes ? start : otherStart;
+        message = formatMissingDurationWarning(
+          person.name,
+          missing.record.activityName || missing.record.experienceRaw || "actividad",
+          missingStart
+        );
+      } else if (!intervalsOverlap(start, minutes, otherStart, otherMinutes)) {
+        return;
+      } else {
+        message = "El responsable indicado tiene otra actividad del archivo en el mismo horario.";
+      }
+      if (!message) return;
       const rowGroups = new Set((groupByLine.get(row.line) || []).map((group) => group.id));
       const otherGroups = groupByLine.get(other.line) || [];
       if (otherGroups.some((group) => rowGroups.has(group.id))) return;
@@ -908,7 +943,6 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
       ) {
         return;
       }
-      const message = "El responsable indicado tiene otra actividad del archivo en el mismo horario.";
       responsibleByLine[index].issues.push(message);
       responsibleByLine[otherIndex].issues.push(message);
       responsibleByLine[index].source = "conflict";

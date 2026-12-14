@@ -63,6 +63,22 @@ export function addDurationIso(startIso, durationMinutes) {
   return new Date(start + minutes * 60000).toISOString();
 }
 
+export function durationMinutesFromRange(startYmd, startHm, endHm, endYmd = null) {
+  const start = montevideoInstant(startYmd, startHm);
+  if (!start || !endHm) return null;
+  let end = montevideoInstant(endYmd || startYmd, endHm);
+  if (!end) return null;
+  let minutes = Math.round((Date.parse(end) - Date.parse(start)) / 60000);
+  if (minutes <= 0 && !endYmd) {
+    const [year, month, day] = String(startYmd).split("-").map(Number);
+    const next = new Date(Date.UTC(year, month - 1, day + 1));
+    const nextYmd = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}-${String(next.getUTCDate()).padStart(2, "0")}`;
+    end = montevideoInstant(nextYmd, endHm);
+    minutes = end ? Math.round((Date.parse(end) - Date.parse(start)) / 60000) : 0;
+  }
+  return minutes > 0 && minutes <= 24 * 60 ? minutes : null;
+}
+
 export function opsLocalParts(value) {
   const parts = ymdParts(value);
   if (!parts) return null;

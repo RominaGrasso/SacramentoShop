@@ -5,7 +5,7 @@ import {
   isPrivateLike,
   isProviderExclusive
 } from "./import-preview-analysis.js";
-import { formatImportAssignmentError, importGuidePolicy, importOpsStatus } from "./import-guide-policy.js";
+import { formatImportAssignmentError, importGuidePolicy, importOpsStatus, resolveImportDuration } from "./import-guide-policy.js";
 import { splitPersonName } from "./person-name.js";
 import { addItem, createReservation } from "./reservation-service.js";
 import { originalImportPayload, resolveOperationalActivity } from "./import-operational-activity.js";
@@ -150,6 +150,7 @@ function itemPayload(row, { departureChoice, skipAmount }) {
     language: record.language,
     requestedDate: record.activityDate,
     requestedTime: record.activityTime,
+    durationMinutes: resolveImportDuration(record),
     passengerCount: record.passengerCount,
     opsStatus: importOpsStatus(record, policy),
     cancelledAt: record.cancelledAt,
@@ -336,8 +337,12 @@ async function attachOperationalActivities(client, rows) {
     if (!row.record.activityName) row.record.activityName = activity.name;
     row.record.isPublicCatalog = activity.is_public_catalog === true;
     if (activity.is_public_catalog === false) row.record.pendingOperational = true;
-    const duration = Number(activity.default_duration_minutes);
-    if (Number.isSafeInteger(duration) && duration > 0) row.record.durationMinutes = duration;
+    const catalogMinutes = Number(activity.default_duration_minutes);
+    if (Number.isSafeInteger(catalogMinutes) && catalogMinutes > 0) {
+      row.record.catalogDurationMinutes = catalogMinutes;
+    }
+    const resolved = resolveImportDuration(row.record, catalogMinutes);
+    if (resolved) row.record.durationMinutes = resolved;
   }
 }
 

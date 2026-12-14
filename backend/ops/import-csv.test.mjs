@@ -61,6 +61,28 @@ test("different headers can be mapped by aliases", () => {
   const spanish = suggestMapping(["Nombre", "Experiencia", "Fecha", "Teléfono"]);
   assert.equal(spanish.activityDate, "Fecha");
   assert.equal(spanish.purchaseDate, "");
+  const timed = suggestMapping(["Nombre", "Experiencia", "Fecha", "Horario", "hora_fin", "Duración"]);
+  assert.equal(timed.activityTime, "Horario");
+  assert.equal(timed.activityEndTime, "hora_fin");
+  assert.equal(timed.durationMinutes, "Duración");
+});
+
+test("explicit end time wins over missing catalog duration", () => {
+  const row = interpretMappedRow(
+    {
+      customerName: "Sharon Maulany",
+      experience: "Bike Tour",
+      activityDate: "19/12/2026",
+      activityTime: "10:00",
+      activityEndTime: "13:30",
+      passengerCount: "4",
+      assignee: "Ana Guía"
+    },
+    catalogCtx()
+  );
+  assert.equal(row.record.activityEndTime, "13:30");
+  assert.equal(row.record.durationMinutes, 210);
+  assert.equal(row.record.pendingOperational, true);
 });
 
 test("invalid dates stay invalid and empty amounts stay undefined", () => {

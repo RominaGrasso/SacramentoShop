@@ -18,6 +18,14 @@ export function intervalsOverlap(startA, minutesA, startB, minutesB) {
   return a < b + durationB * 60000 && b < a + durationA * 60000;
 }
 
+export function formatMissingDurationWarning(guideName, activityName, startsAt) {
+  const time = new Intl.DateTimeFormat("es-UY", {
+    timeZone: OPS_TIMEZONE, hour: "2-digit", minute: "2-digit", hour12: false
+  }).format(new Date(startsAt));
+  return `No es posible comprobar completamente la disponibilidad de ${guideName}: ${activityName} ` +
+    `comienza a las ${time} y no tiene duración definida.`;
+}
+
 function activityInterval(start, minutes) {
   const date = new Intl.DateTimeFormat("es-UY", {
     timeZone: OPS_TIMEZONE, day: "2-digit", month: "2-digit", year: "numeric"
@@ -167,12 +175,7 @@ export async function guideAssignmentWarnings(client, guide, departure, item, { 
   for (const existing of assigned) {
     const existingMinutes = Number(existing.duration_minutes);
     if (!Number.isFinite(existingMinutes) || existingMinutes <= 0) {
-      warnings.push(
-        `No es posible comprobar completamente la disponibilidad de ${guideName}: ${existing.activity_name} ` +
-        `comienza a las ${new Intl.DateTimeFormat("es-UY", {
-          timeZone: OPS_TIMEZONE, hour: "2-digit", minute: "2-digit", hour12: false
-        }).format(new Date(existing.starts_at))} y no tiene duración definida.`
-      );
+      warnings.push(formatMissingDurationWarning(guideName, existing.activity_name, existing.starts_at));
       continue;
     }
     if (intervalsOverlap(scheduled, minutes, existing.starts_at, existingMinutes)) {

@@ -7,8 +7,8 @@
   const MAX_TEXT = 20000;
   const JOB_KEY = "sacramento-ops-import-job-id-v2";
   const PRIMARY_FIELDS = [
-    "customerName", "experience", "activityDate", "activityTime", "passengerCount",
-    "language", "assignee"
+    "customerName", "experience", "activityDate", "activityTime", "activityEndTime",
+    "durationMinutes", "passengerCount", "language", "assignee"
   ];
   let canUse = false;
   let job = null;
@@ -34,6 +34,14 @@
 
   function dash(value) {
     return value == null || value === "" ? "—" : String(value);
+  }
+
+  function scheduleLabel(record = {}) {
+    const start = record.activityTime;
+    const end = record.activityEndTime;
+    if (start && end) return `${start}–${end}`;
+    if (start && record.durationMinutes) return `${start} · ${record.durationMinutes} min`;
+    return dash(start);
   }
 
   async function opsFetch(path, options = {}) {
@@ -275,7 +283,9 @@
           ).join("")}</datalist>
         </label>
         <label>Fecha de actividad <input data-edit="activityDate" value="${esc(record.activityDate || "")}" placeholder="AAAA-MM-DD"/></label>
-        <label>Horario <input data-edit="activityTime" value="${esc(record.activityTime || "")}" placeholder="HH:MM"/></label>
+        <label>Hora de inicio <input data-edit="activityTime" value="${esc(record.activityTime || "")}" placeholder="HH:MM"/></label>
+        <label>Hora de finalización <input data-edit="activityEndTime" value="${esc(record.activityEndTime || "")}" placeholder="HH:MM"/></label>
+        <label>Duración (minutos) <input data-edit="durationMinutes" value="${esc(record.durationMinutes ?? "")}" placeholder="minutos de esta reserva"/></label>
         <label>Pasajeros <input data-edit="passengerCount" value="${esc(record.passengerCount ?? "")}"/></label>
         <label>Idioma
           <select data-edit="language">
@@ -443,7 +453,7 @@
         </td>
         <td>${esc(activityName)}</td>
         <td>${esc(dash(row.record.activityDate))}</td>
-        <td>${esc(dash(row.record.activityTime))}</td>
+        <td>${esc(scheduleLabel(row.record))}</td>
         <td>${esc(dash(row.record.passengerCount))}</td>
         <td>${esc(languageLabel(row.record.language))}</td>
         <td>${esc(responsibleLabel(row))}</td>
@@ -665,6 +675,8 @@
       experience: record.experienceRaw || record.activityName || "",
       activityDate: record.activityDate || "",
       activityTime: record.activityTime || "",
+      activityEndTime: record.activityEndTime || "",
+      durationMinutes: record.durationMinutes == null ? "" : String(record.durationMinutes),
       passengerCount: record.passengerCount == null ? "" : String(record.passengerCount),
       language: record.language || "",
       modality: record.modalityCsv || "",

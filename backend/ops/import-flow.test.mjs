@@ -172,15 +172,19 @@ test("import flow (isolated postgres)", { skip: !hasDb }, async (t) => {
   const admin = login.cookies;
   const call = (path, method = "GET", body) => jsonFetch(`${url}/api/ops${path}`, { method, body, cookies: admin });
 
-  async function preview(rows, channelCode = "getyourguide") {
+  async function previewText(csvText, channelCode = "getyourguide") {
     const created = await call("/imports", "POST", {
       sourceKind: "csv",
       channelCode,
       filename: "flow-fake.csv",
-      csvText: csv(rows)
+      csvText
     });
     assert.equal(created.status, 201, JSON.stringify(created.data));
     return created.data.job;
+  }
+
+  async function preview(rows, channelCode = "getyourguide") {
+    return previewText(csv(rows), channelCode);
   }
 
   async function includeAll(job) {
@@ -347,8 +351,10 @@ test("import flow (isolated postgres)", { skip: !hasDb }, async (t) => {
       `Hugo Over,hugo.over.${suffix}@example.test,Tour a pie guiado — Barrio Histórico,26/12/2026,11:00,2,FLOW-OV-1,es,confirmed,Ana Guía,GetYourGuide,,`,
       `Ines Over,ines.over.${suffix}@example.test,Tour a pie guiado — Barrio Histórico,26/12/2026,12:00,2,FLOW-OV-2,es,confirmed,Ana Guía,GetYourGuide,,`
     ]);
-    assert.ok(job.rows.some((row) => row.responsible.source === "conflict"));
+    assert.equal(job.rows.filter((row) => row.responsible.source === "conflict").length, 2);
     const ready = await includeAll(job);
+    assert.equal(ready.commit.canCommit, false);
+    assert.equal(ready.commit.blockers.length, 2);
     const committed = await call(`/imports/${ready.id}/commit`, "POST", { fingerprint: ready.fingerprint });
     assert.equal(committed.status, 409, JSON.stringify(committed.data));
   });
@@ -595,6 +601,62 @@ test("import flow (isolated postgres)", { skip: !hasDb }, async (t) => {
     assert.equal(again.status, 200);
     assert.equal(again.data.job.rows[0].record.passengerCount, 7);
     assert.equal(again.data.job.status, "previewed");
+  });
+
+  await t.test("explicit end time on an operational bike tour does not block a later walking tour", async () => {
+    const csvText = [
+      "Nombre,Email,Experiencia,Fecha,Horario,hora_fin,Pasajeros,Referencia,Idioma,Estado operativo,Responsable,Canal,Notas,Importe",
+      `Sharon Maulany,sharon.${suffix}@example.test,Bike Tour,19/12/2026,10:00,13:30,4,FLOW-BIKE,es,confirmed,Ana Guía,GetYourGuide,,`,
+      `Jennifer,jennifer.${suffix}@example.test,Tour a pie guiado — Barrio Histórico,19/12/2026,14:00,,2,FLOW-WALK,es,confirmed,Ana Guía,GetYourGuide,,`
+    ].join("\n");
+    const job = await previewText(csvText);
+    const sharon = job.rows.find((row) => row.record.externalRef === "FLOW-BIKE");
+    const jennifer = job.rows.find((row) => row.record.externalRef === "FLOW-WALK");
+    assert.equal(sharon.record.activityEndTime, "13:30");
+    assert.equal(sharon.record.durationMinutes, 210);
+    assert.equal(jennifer.record.durationMinutes, 120);
+    assert.equal(sharon.responsible.source, "explicit");
+    assert.equal(jennifer.responsible.source, "explicit");
+    assert.equal(job.counts.conflicts, 0);
+    const ready = await includeAll(job);
+    const committed = await call(`/imports/${ready.id}/commit`, "POST", { fingerprint: ready.fingerprint });
+    assert.equal(committed.status, 200, JSON.stringify(committed.data));
+    const saved = await pool.query(
+      `SELECT r.external_code, i.duration_minutes, i.requested_start, da.guide_id
+       FROM ops.reservations r
+       JOIN ops.reservation_items i ON i.reservation_id = r.id
+       LEFT JOIN ops.departure_assignments da ON da.departure_id = i.departure_id AND da.superseded_at IS NULL
+       WHERE r.external_code IN ('FLOW-BIKE','FLOW-WALK')`
+    );
+    const map = Object.fromEntries(saved.rows.map((row) => [row.external_code, row]));
+    assert.equal(Number(map["FLOW-BIKE"].duration_minutes), 210);
+    assert.equal(Number(map["FLOW-WALK"].duration_minutes), 120);
+    assert.equal(map["FLOW-BIKE"].guide_id, anaId);
+    assert.equal(map["FLOW-WALK"].guide_id, anaId);
+    assert.equal(new Date(map["FLOW-BIKE"].requested_start).toISOString(), "2026-12-19T13:00:00.000Z");
+    assert.equal(new Date(map["FLOW-WALK"].requested_start).toISOString(), "2026-12-19T17:00:00.000Z");
+  });
+
+  await t.test("unknown bike duration is a preview conflict on both same-day rows", async () => {
+    const csvText = [
+      "Nombre,Email,Experiencia,Fecha,Horario,hora_fin,Pasajeros,Referencia,Idioma,Estado operativo,Responsable,Canal,Notas,Importe",
+      `Sharon Maulany,sharon.nodur.${suffix}@example.test,Bike Tour,24/12/2026,10:00,,4,FLOW-BIKE-NODUR,es,confirmed,Ana Guía,GetYourGuide,,`,
+      `Jennifer,jennifer.nodur.${suffix}@example.test,Tour a pie guiado — Barrio Histórico,24/12/2026,14:00,,2,FLOW-WALK-NODUR,es,confirmed,Ana Guía,GetYourGuide,,`
+    ].join("\n");
+    const job = await previewText(csvText);
+    const sharon = job.rows.find((row) => row.record.externalRef === "FLOW-BIKE-NODUR");
+    const jennifer = job.rows.find((row) => row.record.externalRef === "FLOW-WALK-NODUR");
+    assert.equal(sharon.responsible.source, "conflict");
+    assert.equal(jennifer.responsible.source, "conflict");
+    assert.match(sharon.responsible.issues.join(" "), /no tiene duración definida/);
+    assert.match(jennifer.responsible.issues.join(" "), /no tiene duración definida/);
+    assert.equal(job.counts.conflicts, 2);
+    const ready = await includeAll(job);
+    assert.equal(ready.commit.canCommit, false);
+    assert.equal(ready.commit.blockers.length, 2);
+    const reopened = await call(`/imports/${ready.id}`);
+    assert.equal(reopened.status, 200);
+    assert.equal(reopened.data.job.commit.blockers.length, 2);
   });
 
   await t.test("synthetic 57-row operational CSV commits mixed statuses and keeps overrides", async () => {
