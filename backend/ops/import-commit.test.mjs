@@ -222,6 +222,34 @@ test("constraint failures become a clear import error without leaking SQL", () =
   assert.equal(mapped.message.includes("violates"), false);
 });
 
+test("past confirmed activities keep the guide without marking them completed", async () => {
+  const rows = mergeDecisions([
+    row(2, {
+      opsStatus: "confirmed",
+      bookingStatus: "confirmed",
+      activityDate: "2026-12-11",
+      activityTime: "11:00",
+      durationMinutes: 120,
+      customerName: "Melanie Fischer"
+    }, {
+      responsible: { source: "explicit", explicit: { id: "g1", name: "Nela Carbajal", kind: "guide" }, historical: true }
+    })
+  ]);
+  let body;
+  await executeCommitPlan({}, { id: "u1" }, buildCommitPlan(rows, []), [], {
+    createReservationFn: async (_c, _a, payload) => {
+      body = payload;
+      return { reservation: { id: "r1", public_code: "SA-P" }, items: [{}] };
+    }
+  });
+  assert.equal(body.bookingStatus, "confirmed");
+  assert.equal(body.items[0].opsStatus, "pending_review");
+  assert.equal(body.items[0].guideAssignment, "guide:g1");
+  assert.equal(body.items[0].guidePolicy.skipCompatibility, true);
+  assert.equal(body.items[0].guidePolicy.elapsed, true);
+  assert.equal(body.suppressNotifications, true);
+});
+
 test("historical activities keep status, keep the guide and suppress notifications", async () => {
   const rows = mergeDecisions([
     row(2, {

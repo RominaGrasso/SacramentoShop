@@ -307,6 +307,45 @@ test("reservations integration (postgres)", { skip: !hasDb }, async (t) => {
     assert.equal(res.data.reservation.saleAmount, null);
   });
 
+  await t.test("naive date and time persist as America/Montevideo instants", async () => {
+    const created = await jsonFetch(`${url}/api/ops/reservations`, {
+      method: "POST",
+      cookies: adminCookies,
+      body: {
+        channelCode: "web",
+        customer: { firstName: "Hora", lastName: "Uruguay" },
+        items: [{
+          activityId: walking.rows[0].id,
+          language: "es",
+          requestedDate: "2026-12-20",
+          requestedTime: "11:00",
+          adultCount: 1,
+          unitAmount: "10.00",
+          pricingKind: "per_person"
+        }]
+      }
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    const saved = await pool.query(
+      `SELECT i.requested_start, i.requested_date, i.requested_time, i.duration_minutes,
+              (i.requested_start AT TIME ZONE 'America/Montevideo')::text AS local_start,
+              d.starts_at
+       FROM ops.reservation_items i
+       LEFT JOIN ops.departures d ON d.id = i.departure_id
+       WHERE i.reservation_id = $1`,
+      [created.data.reservation.id]
+    );
+    assert.equal(new Date(saved.rows[0].requested_start).toISOString(), "2026-12-20T14:00:00.000Z");
+    const requestedDate = saved.rows[0].requested_date instanceof Date
+      ? saved.rows[0].requested_date.toISOString().slice(0, 10)
+      : String(saved.rows[0].requested_date).slice(0, 10);
+    assert.equal(requestedDate, "2026-12-20");
+    assert.equal(String(saved.rows[0].requested_time).slice(0, 5), "11:00");
+    assert.match(String(saved.rows[0].local_start), /^2026-12-20 11:00/);
+    assert.equal(created.data.reservation.items[0].requestedDate, "2026-12-20");
+    assert.equal(created.data.reservation.items[0].requestedTime, "11:00");
+  });
+
   await t.test("duplicate external code is 409", async () => {
     const body = {
       channelCode: "getyourguide",

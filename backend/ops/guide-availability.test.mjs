@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   availabilityForInterval,
+  classifyActivitySchedule,
+  montevideoInstant,
+  opsLocalParts,
+  parseOpsDateTime,
   parseUsualAvailability,
   serializeUsualAvailability,
   validateUsualWeek
@@ -40,6 +44,39 @@ test("available exceptions override a day without usual hours", () => {
   const usual = validateUsualWeek({ week });
   const extra = [{ kind: "available", startsAt: "2026-12-16T12:00:00.000Z", endsAt: "2026-12-16T16:00:00.000Z" }];
   assert.equal(availabilityForInterval(usual, extra, "2026-12-16T12:30:00.000Z", 60).state, "available");
+});
+
+test("naive civil times are America/Montevideo regardless of process offset", () => {
+  assert.equal(montevideoInstant("2026-12-11", "11:00"), "2026-12-11T14:00:00.000Z");
+  assert.equal(parseOpsDateTime("2026-12-11T11:00:00"), "2026-12-11T14:00:00.000Z");
+  assert.equal(parseOpsDateTime("2026-12-11T11:00:00-03:00"), "2026-12-11T14:00:00.000Z");
+  assert.equal(parseOpsDateTime("2026-12-11T14:00:00.000Z"), "2026-12-11T14:00:00.000Z");
+  assert.equal(parseOpsDateTime("2026-12-14T23:30:00"), "2026-12-15T02:30:00.000Z");
+  const local = opsLocalParts("2026-12-15T02:30:00.000Z");
+  assert.equal(local.date, "2026-12-14");
+  assert.equal(local.time, "23:30");
+});
+
+test("schedule classification uses known end time and does not invent duration", () => {
+  const now = Date.parse("2026-12-14T16:00:00.000Z");
+  assert.equal(classifyActivitySchedule({
+    activityDate: "2026-12-11", activityTime: "11:00", durationMinutes: 120
+  }, now).kind, "past");
+  assert.equal(classifyActivitySchedule({
+    startIso: "2026-12-14T15:30:00.000Z", durationMinutes: 120
+  }, now).kind, "in_progress");
+  assert.equal(classifyActivitySchedule({
+    activityDate: "2026-12-20", activityTime: "11:00", durationMinutes: 120
+  }, now).kind, "future");
+  assert.equal(classifyActivitySchedule({
+    activityDate: "2026-12-11"
+  }, now).kind, "elapsed_date");
+  assert.equal(classifyActivitySchedule({
+    activityDate: "2026-12-14", activityTime: "11:00"
+  }, now).kind, "in_progress");
+  assert.equal(classifyActivitySchedule({
+    activityDate: "2026-12-20", tentative: true, activityTime: "11:00"
+  }, now).kind, "unknown");
 });
 
 test("serializing usual availability keeps timezone and configuration", () => {

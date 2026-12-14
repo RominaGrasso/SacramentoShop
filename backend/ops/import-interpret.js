@@ -186,7 +186,8 @@ function parseOpsStatus(value) {
     cancelled: "cancelled",
     canceled: "cancelled",
     revision: "pending_review",
-    review: "pending_review"
+    review: "pending_review",
+    pending_review: "pending_review"
   };
   if (map[text] && ITEM_OPS_STATUSES.includes(map[text])) return map[text];
   if (/\bcancel/.test(text) && !/\bno\s+cancel/.test(text)) return "cancelled";

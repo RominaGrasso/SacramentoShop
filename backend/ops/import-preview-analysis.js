@@ -3,6 +3,7 @@ import { intervalsOverlap, languageCompatible, guideLanguageCodes } from "./resp
 import {
   importGuidePolicy,
   isCancelledRecord,
+  isElapsedAssignment,
   isHistoricalRecord,
   isPublicCatalogRecord
 } from "./import-guide-policy.js";
@@ -564,9 +565,14 @@ async function loadGuideBoard(client, rows = []) {
   };
 }
 
+function withCatalogDuration(record, catalog) {
+  const durationMinutes = record.durationMinutes || catalogDuration(catalog, record.activityId);
+  return durationMinutes ? { ...record, durationMinutes } : record;
+}
+
 function evaluateExplicitGuide(board, record, catalog) {
   const policy = importGuidePolicy({
-    ...record,
+    ...withCatalogDuration(record, catalog),
     isPublicCatalog: record.isPublicCatalog === true || publicCatalogActivity(catalog, record)
   });
   const issues = [];
@@ -588,8 +594,8 @@ function evaluateExplicitGuide(board, record, catalog) {
     issues.push(`${guide.display_name} no tiene configurado el idioma requerido.`);
   }
   const start = montevideoInstant(record.activityDate, record.activityTime);
-  const minutes = catalogDuration(catalog, record.activityId) || 120;
-  if (policy.requireSchedule && start && record.activityTime) {
+  const minutes = catalogDuration(catalog, record.activityId);
+  if (policy.requireSchedule && start && record.activityTime && minutes) {
     const availability = availabilityForInterval(
       guide.usual_availability,
       board.exceptions.get(String(guide.id)) || [],
@@ -609,6 +615,11 @@ function evaluateExplicitGuide(board, record, catalog) {
 }
 
 export async function enrichImportPreview(client, rows, context, options = {}) {
+  for (const row of rows) {
+    if (!row?.record) continue;
+    const durationMinutes = catalogDuration(context.catalog, row.record.activityId);
+    if (durationMinutes && !row.record.durationMinutes) row.record.durationMinutes = durationMinutes;
+  }
   const channel = context.channel;
   const existingItems = options.existingItems ?? await loadExistingForImport(client, rows, channel);
   const duplicates = classifyDuplicates(rows, existingItems, channel);
@@ -720,7 +731,7 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
     const record = row.record;
     const duplicate = duplicates[index];
     const explicit = explicitAssignee(record);
-    const historical = isHistoricalRecord(record);
+    const historical = isHistoricalRecord(record) || isElapsedAssignment(record);
     const providerExclusive = isProviderExclusive(record);
     const issues = [];
     let source = "pending";
@@ -776,7 +787,7 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
 
     if (explicit?.id && explicit.kind === "guide") {
       const policy = importGuidePolicy({
-        ...record,
+        ...withCatalogDuration(record, context.catalog),
         isPublicCatalog: record.isPublicCatalog === true || publicCatalogActivity(context.catalog, record)
       });
       if (useInjectedGuides && !policy.skipCompatibility) {
@@ -871,16 +882,19 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
   const duration = (record) => catalogDuration(context.catalog, record.activityId);
   rows.forEach((row, index) => {
     const person = explicitAssignee(row.record);
-    if (!person?.id || person.kind !== "guide" || isHistoricalRecord(row.record) || isCancelledRecord(row.record)) return;
-    const start = montevideoInstant(row.record.activityDate, row.record.activityTime || "00:00");
+    if (!person?.id || person.kind !== "guide" || isCancelledRecord(row.record)
+      || importGuidePolicy(row.record).skipCompatibility) return;
+    if (!row.record.activityTime) return;
+    const start = montevideoInstant(row.record.activityDate, row.record.activityTime);
     const minutes = duration(row.record);
     if (!start || !minutes) return;
     rows.forEach((other, otherIndex) => {
       if (otherIndex <= index) return;
       const otherPerson = explicitAssignee(other.record);
       if (!otherPerson?.id || String(otherPerson.id) !== String(person.id)) return;
-      if (isHistoricalRecord(other.record) || isCancelledRecord(other.record)) return;
-      const otherStart = montevideoInstant(other.record.activityDate, other.record.activityTime || "00:00");
+      if (isCancelledRecord(other.record) || importGuidePolicy(other.record).skipCompatibility) return;
+      if (!other.record.activityTime) return;
+      const otherStart = montevideoInstant(other.record.activityDate, other.record.activityTime);
       const otherMinutes = duration(other.record);
       if (!intervalsOverlap(start, minutes, otherStart, otherMinutes)) return;
       const rowGroups = new Set((groupByLine.get(row.line) || []).map((group) => group.id));

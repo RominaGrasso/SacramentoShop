@@ -206,10 +206,7 @@
   function itemRowHtml(item, idx) {
     const id = item?.id || "";
     const act = item?.activityId || activities[0]?.id || "";
-    const date = String(item?.requestedDate || (item?.requestedStart ? String(item.requestedStart).slice(0, 10) : "")).slice(
-      0,
-      10
-    );
+    const date = String(item?.requestedDate || dateFromIso(item?.requestedStart) || "").slice(0, 10);
     const time = toHm(item?.requestedTime) || timeFromIso(item?.requestedStart);
     const startKind = item?.startLocationKind || (item?.pickupPoint ? "pickup" : item?.meetingPoint ? "meeting" : "unset");
     const pickupOn = startKind === "pickup";
@@ -308,15 +305,23 @@
     if (!iso) return "";
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Montevideo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(d);
   }
   function timeFromIso(iso) {
     if (!iso) return "";
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return "";
-    const pad = (n) => String(n).padStart(2, "0");
-    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/Montevideo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23"
+    }).format(d);
   }
 
   function applyFinanceLock(root) {
@@ -339,7 +344,7 @@
     const live = current?.items?.find((i) => i.id === itemId);
     const date = card.querySelector(".js-date")?.value || "";
     const time = card.querySelector(".js-time")?.value || "";
-    const requestedStart = date && time ? new Date(`${date}T${time}:00`).toISOString() : undefined;
+    const requestedStart = date && time ? `${date}T${time}:00-03:00` : undefined;
     const guideAssignment = card.querySelector(".js-guide")?.value || "pending";
     return {
       id: itemId || undefined,
