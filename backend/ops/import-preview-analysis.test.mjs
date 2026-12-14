@@ -385,6 +385,83 @@ test("overlapping schedules of the same explicit guide are flagged", async () =>
   assert.equal(result.rows[0].responsible.source, "conflict");
   assert.equal(result.rows[1].responsible.source, "conflict");
   assert.match(result.rows[0].responsible.issues.join(" "), /mismo horario/);
+  assert.match(result.rows[1].responsible.issues.join(" "), /mismo horario/);
+  assert.equal(result.summary.conflicts, 2);
+});
+
+test("unknown duration on one same-day file row is a conflict on every affected row", async () => {
+  const bike = {
+    id: "act-bike",
+    slug: "ops-bike-tour",
+    name: "Bike Tour",
+    operation_kind: "regular",
+    default_duration_minutes: null,
+    is_public_catalog: false
+  };
+  const rows = [
+    interpreted(2, walkingRecord({
+      customerName: "Sharon Maulany",
+      experienceRaw: bike.name,
+      activityId: bike.id,
+      activityName: bike.name,
+      activitySlug: bike.slug,
+      activityDate: "2026-12-19",
+      activityTime: "10:00",
+      pendingOperational: true,
+      assignee: { id: "g1", name: "Ana Guía", kind: "guide", autoAssigned: false }
+    })),
+    interpreted(3, walkingRecord({
+      customerName: "Jennifer",
+      email: "jennifer@example.test",
+      activityDate: "2026-12-19",
+      activityTime: "14:00",
+      assignee: { id: "g1", name: "Ana Guía", kind: "guide", autoAssigned: false }
+    }))
+  ];
+  const result = await enrichImportPreview(silentClient, rows, context(channelGyg, [walking, bodega, night, bike]), deps({
+    findGuideRecommendations: async () => ({ selectedCompatible: true, selectedIssues: [], alternatives: [] })
+  }));
+  assert.equal(result.rows[0].responsible.source, "conflict");
+  assert.equal(result.rows[1].responsible.source, "conflict");
+  assert.match(result.rows[0].responsible.issues.join(" "), /no tiene duración definida/);
+  assert.match(result.rows[1].responsible.issues.join(" "), /no tiene duración definida/);
+  assert.equal(result.summary.conflicts, 2);
+});
+
+test("an assigned departure without duration blocks a later previewed activity", async () => {
+  const client = {
+    async query(text) {
+      if (/json_agg/.test(text) && /ops.guides/.test(text)) {
+        return {
+          rows: [{
+            guides: [{ id: "g1", display_name: "Ana Guía", is_active: true, languages: ["es"], usual_availability: null }],
+            caps: [{ guide_id: "g1", activity_id: walking.id, slug: walking.slug }],
+            cap_langs: [],
+            exceptions: [],
+            assigned: [{
+              guide_id: "g1",
+              starts_at: "2026-12-19T13:00:00.000Z",
+              duration_minutes: null,
+              activity_name: "Bike Tour"
+            }]
+          }]
+        };
+      }
+      return { rows: [] };
+    }
+  };
+  const rows = [interpreted(2, walkingRecord({
+    activityDate: "2026-12-19",
+    activityTime: "14:00",
+    assignee: { id: "g1", name: "Ana Guía", kind: "guide", autoAssigned: false }
+  }))];
+  const result = await enrichImportPreview(client, rows, context(), {
+    existingItems: [],
+    findCompatibleDepartures: async () => []
+  });
+  assert.equal(result.rows[0].responsible.source, "conflict");
+  assert.match(result.rows[0].responsible.issues.join(" "), /Bike Tour/);
+  assert.match(result.rows[0].responsible.issues.join(" "), /no tiene duración definida/);
 });
 
 test("historical completed activities keep the indicated responsible without requiring availability", async () => {

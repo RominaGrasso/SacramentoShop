@@ -1,5 +1,6 @@
 import {
   classifyActivitySchedule,
+  durationMinutesFromRange,
   montevideoInstant,
   parseOpsDateTime
 } from "./guide-availability.js";
@@ -24,9 +25,28 @@ export function isPublicCatalogRecord(record = {}) {
   return record.isPublicCatalog === true;
 }
 
+export function parsePositiveMinutes(value) {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 && n <= 24 * 60 ? n : null;
+}
+
+export function resolveImportDuration(record = {}, catalogMinutes = null) {
+  const explicit = parsePositiveMinutes(record.durationMinutes ?? record.duration_minutes);
+  if (explicit) return explicit;
+  if (record.activityDate && record.activityTime && record.activityEndTime) {
+    const fromRange = durationMinutesFromRange(
+      record.activityDate,
+      record.activityTime,
+      record.activityEndTime,
+      record.activityEndDate || null
+    );
+    if (fromRange) return fromRange;
+  }
+  return parsePositiveMinutes(catalogMinutes ?? record.catalogDurationMinutes);
+}
+
 function durationMinutesOf(record = {}) {
-  const n = Number(record.durationMinutes ?? record.duration_minutes);
-  return Number.isSafeInteger(n) && n > 0 ? n : null;
+  return resolveImportDuration(record);
 }
 
 export function importActivitySchedule(record = {}, now = Date.now()) {

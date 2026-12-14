@@ -12,7 +12,9 @@ export const IMPORT_FIELDS = [
   { key: "purchaseDate", label: "Fecha de compra" },
   { key: "experience", label: "Experiencia" },
   { key: "activityDate", label: "Fecha de actividad" },
-  { key: "activityTime", label: "Horario de actividad" },
+  { key: "activityTime", label: "Horario de inicio" },
+  { key: "activityEndTime", label: "Hora de finalización" },
+  { key: "durationMinutes", label: "Duración (minutos)" },
   { key: "passengerCount", label: "Cantidad de pasajeros" },
   { key: "language", label: "Idioma" },
   { key: "modality", label: "Modalidad" },
@@ -54,7 +56,15 @@ const ALIASES = {
     "fecha", "date", "activity date", "travel date", "tour date", "fecha de actividad",
     "fecha de salida", "start date"
   ],
-  activityTime: ["horario", "time", "start time", "hora", "activity time", "hora de inicio"],
+  activityTime: ["horario", "time", "start time", "hora", "activity time", "hora de inicio", "hora inicio"],
+  activityEndTime: [
+    "hora fin", "hora_fin", "end time", "finish time", "hora de fin", "hora de finalizacion",
+    "hora de finalización", "activity end", "end hour"
+  ],
+  durationMinutes: [
+    "duracion", "duración", "duration", "duration minutes", "minutos", "duration_minutes",
+    "duracion minutos", "duración (minutos)"
+  ],
   passengerCount: [
     "pasajeros", "pax", "participants", "travelers", "adults", "quantity", "tickets",
     "cantidad", "participantes", "numero de participantes", "número de participantes"

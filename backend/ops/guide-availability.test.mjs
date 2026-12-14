@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   availabilityForInterval,
   classifyActivitySchedule,
+  durationMinutesFromRange,
   montevideoInstant,
   opsLocalParts,
   parseOpsDateTime,
@@ -44,6 +45,12 @@ test("available exceptions override a day without usual hours", () => {
   const usual = validateUsualWeek({ week });
   const extra = [{ kind: "available", startsAt: "2026-12-16T12:00:00.000Z", endsAt: "2026-12-16T16:00:00.000Z" }];
   assert.equal(availabilityForInterval(usual, extra, "2026-12-16T12:30:00.000Z", 60).state, "available");
+});
+
+test("end time minus start time yields duration in America/Montevideo", () => {
+  assert.equal(durationMinutesFromRange("2026-12-19", "10:00", "13:30"), 210);
+  assert.equal(durationMinutesFromRange("2026-12-19", "14:00", "16:00"), 120);
+  assert.equal(durationMinutesFromRange("2026-12-19", "23:00", "01:00"), 120);
 });
 
 test("naive civil times are America/Montevideo regardless of process offset", () => {

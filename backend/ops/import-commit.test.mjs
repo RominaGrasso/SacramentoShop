@@ -49,6 +49,21 @@ test("editing decisions revalidate duplicates and default exact duplicates to om
   assert.equal(plan.canCommit, true);
 });
 
+test("commit plan lists every responsible conflict, not only the first", () => {
+  const plan = buildCommitPlan(mergeDecisions([
+    row(2, { customerName: "Sharon Maulany", activityName: "Bike Tour" }, {
+      responsible: { source: "conflict", issues: ["sin duración"] }
+    }),
+    row(3, { customerName: "Jennifer" }, {
+      responsible: { source: "conflict", issues: ["solapamiento"] }
+    })
+  ]));
+  assert.equal(plan.canCommit, false);
+  assert.equal(plan.blockers.length, 2);
+  assert.match(plan.blockers[0], /Sharon Maulany/);
+  assert.match(plan.blockers[1], /Jennifer/);
+});
+
 test("possible duplicates require an explicit administrative decision", () => {
   const rows = mergeDecisions([
     row(2, { externalRef: "" }, { duplicate: { kind: "possible_duplicate" } })

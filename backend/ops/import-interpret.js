@@ -2,6 +2,7 @@ import { CHANNEL_PENDING_LABEL, effectiveOperationKind } from "./reservation-ser
 import { BOOKING_STATUSES, ITEM_OPS_STATUSES } from "./reservation-states.js";
 import { foldMatchText, matchCatalog, matchPerson } from "./import-match.js";
 import { findOperationalActivity, originalImportPayload } from "./import-operational-activity.js";
+import { parsePositiveMinutes, resolveImportDuration } from "./import-guide-policy.js";
 
 const TZ = "America/Montevideo";
 const LANGS = { es: "es", en: "en", pt: "pt" };
@@ -40,6 +41,16 @@ function parseTime(value) {
   const mm = Number(m[2]);
   if (hh > 23 || mm > 59) return { error: "Horario inválido." };
   return { value: `${pad2(hh)}:${pad2(mm)}` };
+}
+
+function parseDurationMinutes(value) {
+  if (value == null || value === "") return undefined;
+  const text = String(value).trim();
+  if (!text) return undefined;
+  const match = text.match(/^(\d{1,4})\s*(min|mins|minuto|minutos)?$/i);
+  if (!match) return { error: "Duración inválida." };
+  const minutes = parsePositiveMinutes(match[1]);
+  return minutes ? { value: minutes } : { error: "Duración inválida." };
 }
 
 function formatMontevideo(date) {
@@ -224,6 +235,8 @@ export function interpretMappedRow(raw, { channel, catalog, guides, providers, a
     activitySlug: undefined,
     activityDate: undefined,
     activityTime: undefined,
+    activityEndTime: undefined,
+    durationMinutes: undefined,
     passengerCount: undefined,
     language: undefined,
     languageRaw: raw.language,
@@ -272,6 +285,14 @@ export function interpretMappedRow(raw, { channel, catalog, guides, providers, a
   if (activityTime?.error) errors.push(activityTime.error);
   else if (activityTime?.value) record.activityTime = activityTime.value;
 
+  const activityEndTime = parseTime(raw.activityEndTime);
+  if (activityEndTime?.error) errors.push("Hora de finalización inválida.");
+  else if (activityEndTime?.value) record.activityEndTime = activityEndTime.value;
+
+  const parsedDuration = parseDurationMinutes(raw.durationMinutes);
+  if (parsedDuration?.error) errors.push(parsedDuration.error);
+  else if (parsedDuration?.value) record.durationMinutes = parsedDuration.value;
+
   const pax = parsePassengers(raw.passengerCount);
   if (pax?.error) errors.push(pax.error);
   else if (pax) record.passengerCount = pax.value;
@@ -289,6 +310,8 @@ export function interpretMappedRow(raw, { channel, catalog, guides, providers, a
     record.activitySlug = activity.slug;
     record.modalityEffective = effectiveOperationKind(activity, channel?.code);
     record.isPublicCatalog = activity.is_public_catalog === true;
+    const catalogMinutes = Number(activity.default_duration_minutes ?? activity.defaultDurationMinutes);
+    if (Number.isSafeInteger(catalogMinutes) && catalogMinutes > 0) record.catalogDurationMinutes = catalogMinutes;
     if (activity.slug && String(raw.experience || "").trim() === activity.slug) {
       record.experienceRaw = activity.name;
     }
@@ -369,6 +392,16 @@ export function interpretMappedRow(raw, { channel, catalog, guides, providers, a
     if (cellLooksLikeFormula(raw[key])) {
       // Keep the literal text; never evaluate spreadsheet formulas.
     }
+  }
+
+  const resolvedDuration = resolveImportDuration(record, record.catalogDurationMinutes);
+  if (resolvedDuration) record.durationMinutes = resolvedDuration;
+  if (record.activityTime && record.activityEndTime && record.activityDate && !resolveImportDuration({
+    activityDate: record.activityDate,
+    activityTime: record.activityTime,
+    activityEndTime: record.activityEndTime
+  })) {
+    errors.push("La hora de finalización debe ser posterior al inicio.");
   }
 
   record.importOriginal = originalImportPayload(record, raw);

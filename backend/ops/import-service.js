@@ -442,7 +442,7 @@ export async function getImportPreview(client, actor, id) {
 
 const OVERRIDE_KEYS = new Set([
   "customerName", "phone", "email", "channel", "externalRef", "purchaseDate", "experience",
-  "activityDate", "activityTime", "passengerCount", "language", "modality", "bookingStatus",
+  "activityDate", "activityTime", "activityEndTime", "durationMinutes", "passengerCount", "language", "modality", "bookingStatus",
   "opsStatus", "assignee", "assigneeId", "meetingPoint", "notes", "amount", "currency",
   "commission", "amountGross", "amountNet", "cashToGuide", "passengerCashDue", "collectionPayee",
   "collectionNotes"
