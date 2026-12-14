@@ -679,6 +679,29 @@ body *:not(.mono) {
   color: var(--admin-ink-muted);
 }
 
+.admin-set-ready h2 {
+  color: var(--admin-blue-active);
+  line-height: 1.3;
+}
+
+.admin-shell .admin-set-ready-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.5rem;
+  text-decoration: none;
+  text-align: center;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  color: var(--admin-white);
+}
+
+.admin-shell .admin-set-ready-btn:hover,
+.admin-shell .admin-set-ready-btn:focus {
+  color: var(--admin-white);
+}
+
 @media (max-width: 640px) {
   .admin-shell {
     margin: 0.5rem;

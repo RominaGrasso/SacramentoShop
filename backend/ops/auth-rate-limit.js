@@ -3,6 +3,9 @@ import { getOpsPool } from "./db.js";
 const WINDOW_MS = 15 * 60 * 1000;
 const IP_FAILURE_LIMIT = 20;
 const ACCOUNT_FAILURE_LIMIT = 8;
+const FORGOT_IP_LIMIT = 20;
+const FORGOT_ACCOUNT_LIMIT = 5;
+const FORGOT_REASON = "forgot";
 const RETENTION_HOURS = 24;
 
 export function rateLimitConfig() {
@@ -10,6 +13,8 @@ export function rateLimitConfig() {
     windowMs: WINDOW_MS,
     ipFailureLimit: IP_FAILURE_LIMIT,
     accountFailureLimit: ACCOUNT_FAILURE_LIMIT,
+    forgotIpLimit: FORGOT_IP_LIMIT,
+    forgotAccountLimit: FORGOT_ACCOUNT_LIMIT,
     permanentLock: false
   };
 }
@@ -61,6 +66,39 @@ export async function checkAuthRateLimit({ ip, emailNorm }) {
   } catch {
     return { blocked: false, retryAfterSec: 0, scope: null };
   }
+}
+
+export async function checkForgotRateLimit({ ip, emailNorm }) {
+  const pool = getOpsPool();
+  if (!pool) return { blocked: false, retryAfterSec: 0, scope: null };
+  const windowStart = new Date(Date.now() - WINDOW_MS);
+  try {
+    const ipCount = await pool.query(
+      `SELECT count(*)::int AS n FROM ops.auth_attempts
+       WHERE ip = $1 AND outcome = 'success' AND reason = $2 AND created_at >= $3`,
+      [String(ip || "0.0.0.0"), FORGOT_REASON, windowStart]
+    );
+    if (ipCount.rows[0].n >= FORGOT_IP_LIMIT) {
+      return { blocked: true, retryAfterSec: 15 * 60, scope: "ip" };
+    }
+    if (emailNorm) {
+      const acc = await pool.query(
+        `SELECT count(*)::int AS n FROM ops.auth_attempts
+         WHERE email_norm = $1 AND outcome = 'success' AND reason = $2 AND created_at >= $3`,
+        [emailNorm, FORGOT_REASON, windowStart]
+      );
+      if (acc.rows[0].n >= FORGOT_ACCOUNT_LIMIT) {
+        return { blocked: true, retryAfterSec: 15 * 60, scope: "account" };
+      }
+    }
+    return { blocked: false, retryAfterSec: 0, scope: null };
+  } catch {
+    return { blocked: false, retryAfterSec: 0, scope: null };
+  }
+}
+
+export function forgotAttemptReason() {
+  return FORGOT_REASON;
 }
 
 export const GENERIC_CREDENTIALS_ERROR = "Credenciales inválidas.";
