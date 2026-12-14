@@ -92,9 +92,14 @@
       if (error.name === "AbortError") throw error;
       throw new Error("No se pudo conectar con el servidor. Intentá nuevamente.");
     }
+    api.captureCsrfFromResponse?.(response);
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       const message = response.status === 401 ? "La sesión venció. Volvé a iniciar sesión."
+        : response.status === 403 && data?.error === "CSRF inválido."
+          ? "La sesión de seguridad venció. Recargá la página e intentá guardar de nuevo."
+        : response.status === 403 && data?.error && data.error !== "No autorizado."
+          ? data.error
         : response.status === 403 ? permissionError
           : data?.error || "No se pudo completar la operación. Intentá nuevamente.";
       throw Object.assign(new Error(message), { status: response.status, data });

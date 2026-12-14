@@ -40,6 +40,7 @@
       headers: api().apiHeaders(options.json ? { "Content-Type": "application/json" } : {}),
       body: options.json ? JSON.stringify(options.json) : undefined
     });
+    api().captureCsrfFromResponse?.(response);
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const error = new Error(data.error || `Error ${response.status}`);

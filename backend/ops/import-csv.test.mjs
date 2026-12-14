@@ -3,7 +3,8 @@ import test from "node:test";
 import { MAX_CSV_ROWS, parseCsv } from "./csv-parse.js";
 import { looksLikeCsvFormula, sanitizeCsvExportCell } from "./csv-formula.js";
 import { CHANNEL_PENDING_LABEL, unidentifiedChannel } from "./reservation-service.js";
-import { interpretMappedRow, parseImportDate, parseImportMoney } from "./import-interpret.js";
+import { interpretMappedRow, interpretRecords, parseImportDate, parseImportMoney } from "./import-interpret.js";
+import { matchCatalog, matchPerson } from "./import-match.js";
 import { suggestMapping } from "./import-mapping.js";
 import { previewCsvImport } from "./import-service.js";
 
@@ -114,6 +115,129 @@ test("unidentified sales channel does not invent web or whatsapp modality", () =
   assert.equal(row.record.modalityEffective, null);
 });
 
+test("Walking Tour aliases map uniquely to the historic walking tour", () => {
+  const ctx = catalogCtx();
+  const row = interpretMappedRow(
+    {
+      customerName: "Ana",
+      experience: "Walking Tour — Barrio Histórico",
+      activityDate: "2026-12-20"
+    },
+    ctx
+  );
+  assert.equal(row.record.activitySlug, "walking-tour");
+  assert.equal(row.status, "valid");
+  const night = matchCatalog("Night Walking Tour", [
+    walking,
+    { id: "act-night", slug: "night-walking-tour", name: "Tour Nocturno: Historias, Secretos y Leyendas de Colonia", operation_kind: "regular" }
+  ]);
+  assert.equal(night.slug, "night-walking-tour");
+  const ambiguous = matchCatalog("tour", ctx.catalog);
+  assert.equal(ambiguous.unmatched, "tour");
+});
+
+test("Nela matches a unique given name and stays unmatched when two Nelas exist", () => {
+  const nela = matchPerson("Nela", [
+    { id: "g-nela", name: "Nela Pérez", first_name: "Nela", last_name: "Pérez", kind: "guide" }
+  ]);
+  assert.equal(nela.id, "g-nela");
+  const displayOnly = matchPerson("Nela", [
+    { id: "g-nela", name: "Nela Pérez", kind: "guide" }
+  ]);
+  assert.equal(displayOnly.id, "g-nela");
+  const clash = matchPerson("Nela", [
+    { id: "g1", name: "Nela Pérez", first_name: "Nela", kind: "guide" },
+    { id: "g2", name: "Nela García", first_name: "Nela", kind: "guide" }
+  ]);
+  assert.equal(clash.unmatched, true);
+});
+
+test("CSV activity names import without a public catalog match", () => {
+  const row = interpretMappedRow(
+    {
+      customerName: "Ana",
+      experience: "Bodega desconocida de Colonia",
+      activityDate: "2026-12-20",
+      amount: "no-es-un-importe"
+    },
+    catalogCtx()
+  );
+  assert.equal(row.status, "valid");
+  assert.equal(row.record.pendingOperational, true);
+  assert.equal(row.record.activityId, undefined);
+  assert.equal(row.record.activityName, "Bodega desconocida de Colonia");
+  assert.equal(row.record.importOriginal.experience, "Bodega desconocida de Colonia");
+  assert.equal(row.record.importOriginal.amount, "no-es-un-importe");
+  assert.ok(row.warnings.some((item) => /Importe no reconocido/i.test(item)));
+});
+
+test("Nela with an exact display name is preferred over test homonyms", () => {
+  const hit = matchPerson("Nela", [
+    { id: "g-real", name: "Nela", kind: "guide" },
+    { id: "g-test", name: "Nela mxjbersa", kind: "guide" }
+  ]);
+  assert.equal(hit.id, "g-real");
+});
+
+test("cancelled booking phrases stay cancelled and are not treated as active", () => {
+  const row = interpretMappedRow(
+    {
+      customerName: "Ana",
+      experience: "Tour a pie guiado — Barrio Histórico",
+      activityDate: "2026-12-20",
+      bookingStatus: "Cancelled by the customer"
+    },
+    catalogCtx()
+  );
+  assert.equal(row.record.bookingStatus, "cancelled");
+  assert.equal(row.record.opsStatus, "cancelled");
+});
+
+test("revalidate without changing fields keeps the original CSV experience name", () => {
+  const preview = interpretRecords(
+    [{
+      customerName: "Melanie Fischer",
+      experience: "Walking Tour — Barrio Histórico",
+      activityDate: "2026-12-20",
+      language: "Inglés"
+    }],
+    catalogCtx(),
+    { overrides: { 2: { experience: "Walking Tour — Barrio Histórico", language: "en" } } }
+  );
+  assert.equal(preview.rows[0].record.experienceRaw, "Walking Tour — Barrio Histórico");
+  assert.equal(preview.rows[0].record.language, "en");
+});
+
+test("a catalog slug override is not stored as the imported activity name", () => {
+  const preview = interpretRecords(
+    [{
+      customerName: "Melanie Fischer",
+      experience: "Walking Tour — Barrio Histórico",
+      activityDate: "2026-12-20"
+    }],
+    catalogCtx(),
+    { overrides: { 2: { experience: "walking-tour" } } }
+  );
+  assert.notEqual(preview.rows[0].record.experienceRaw, "walking-tour");
+});
+
+test("optional unmatched booking status does not block a complete row", () => {
+  const row = interpretMappedRow(
+    {
+      customerName: "Ana",
+      experience: "Tour a pie guiado — Barrio Histórico",
+      activityDate: "2026-12-20",
+      bookingStatus: "whatever-gyg",
+      assignee: "Nobody"
+    },
+    catalogCtx()
+  );
+  assert.equal(row.status, "valid");
+  assert.equal(row.record.activityId, "act-walk");
+  assert.equal(row.record.assignee.unmatched, true);
+  assert.ok(row.warnings.some((item) => /responsable|Nobody|No se reconoció/i.test(item)));
+});
+
 test("empty required fields are incomplete; bad dates are invalid", () => {
   const incomplete = interpretMappedRow({ customerName: undefined, experience: undefined }, catalogCtx());
   assert.equal(incomplete.status, "incomplete");
@@ -149,6 +273,16 @@ test("previewCsvImport writes only import_jobs", async () => {
   const client = {
     query(text) {
       sql.push(String(text));
+      if (/json_agg/.test(text) && /ops.activities/.test(text)) {
+        return {
+          rows: [{
+            catalog: [walking],
+            guides: [],
+            providers: [],
+            channels: [{ id: "c1", code: "getyourguide", name: "GetYourGuide" }]
+          }]
+        };
+      }
       if (/FROM ops.channels/.test(text)) {
         return { rows: [{ id: "c1", code: "getyourguide", name: "GetYourGuide" }] };
       }
@@ -187,6 +321,9 @@ test("previewCsvImport accepts an unidentified commercial channel", async () => 
     query(text) {
       if (/FROM ops.channels WHERE is_active = true AND/.test(String(text))) {
         throw new Error("no debe cargar un canal de catálogo");
+      }
+      if (/json_agg/.test(String(text)) && /ops.activities/.test(String(text))) {
+        return { rows: [{ catalog: [walking], guides: [], providers: [], channels: [] }] };
       }
       if (/FROM ops.channels/.test(String(text))) return { rows: [] };
       if (/FROM ops.activities/.test(String(text))) return { rows: [walking] };

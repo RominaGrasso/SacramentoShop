@@ -290,6 +290,43 @@ for (const [action, expected] of [
   });
 }
 
+test("admin CSRF 403 does not look like a missing people permission", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL).origin;
+  await page.addInitScript(() => {
+    window.SACRAMENTO_ADMIN_API_BASE = location.origin;
+  });
+  await page.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== origin) return route.abort();
+    const pathname = url.pathname;
+    if (!pathname.startsWith("/api/")) return route.continue();
+    if (pathname === "/api/ops/auth/me") {
+      return route.fulfill({ json: { user: { role: "admin", displayName: "Cuenta de prueba" }, csrf: "token" } });
+    }
+    if (pathname === "/api/ops/catalog/activities") return route.fulfill({ json: { items: [ACTIVITY] } });
+    if (pathname === "/api/ops/people/guides" && request.method() === "GET") {
+      return route.fulfill({ json: { items: [{ id: GUIDE_ID, firstName: "Nela", lastName: "Test", isActive: true, languages: ["es"] }] } });
+    }
+    if (pathname.endsWith(`/guides/${GUIDE_ID}`) && request.method() === "GET") {
+      return route.fulfill({ json: { item: { id: GUIDE_ID, firstName: "Nela", lastName: "Test", isActive: true, languages: ["es"], activityIds: [] } } });
+    }
+    if (pathname.endsWith(`/guides/${GUIDE_ID}`) && request.method() === "PATCH") {
+      return route.fulfill({ status: 403, json: { error: "CSRF inválido." } });
+    }
+    return route.fulfill({ json: { items: [] } });
+  });
+  await page.goto("/Home/admin.html");
+  await page.getByRole("button", { name: "Guías", exact: true }).click();
+  await page.getByRole("button", { name: "Ver ficha: Nela Test" }).click();
+  const modal = page.getByRole("dialog");
+  await modal.getByRole("button", { name: "Editar ficha" }).click();
+  await modal.getByLabel("Inglés", { exact: true }).check();
+  await modal.getByRole("button", { name: "Guardar" }).click();
+  await expect(modal.getByText("La sesión de seguridad venció", { exact: false })).toBeVisible();
+  await expect(modal.getByText("Solo Administrador y Operaciones pueden gestionar estas fichas.")).toHaveCount(0);
+});
+
 test("finanzas ve el aviso de acceso sin consultar fichas", async ({ page, baseURL }) => {
   const { calls, writes } = await openAdmin(page, baseURL, "finance");
   for (const [module, singular, plural] of [["Guías", "guía", "guías"], ["Proveedores", "proveedor", "proveedores"]]) {

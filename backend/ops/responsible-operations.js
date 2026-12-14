@@ -72,14 +72,61 @@ export async function suggestResponsibleCost(client, { responsible, activityId, 
   return { ...basis, amount: row.amount };
 }
 
+const LANG_ALIASES = {
+  es: "es", esp: "es", spa: "es", espanol: "es", spanish: "es", castellano: "es",
+  en: "en", eng: "en", ingles: "en", english: "en",
+  pt: "pt", por: "pt", portugues: "pt", portuguese: "pt", brasileno: "pt", brazilian: "pt"
+};
+
+function foldLang(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "");
+}
+
+export function guideLanguageCodes(languages) {
+  if (languages == null || languages === "") return [];
+  if (Array.isArray(languages)) return [...new Set(languages.flatMap(guideLanguageCodes))];
+  const text = String(languages).trim();
+  if (!text) return [];
+  if (text.startsWith("{") && text.endsWith("}")) {
+    return guideLanguageCodes(text.slice(1, -1).split(",").map((item) => item.replace(/^"|"$/g, "")));
+  }
+  if (text.startsWith("[")) {
+    try {
+      return guideLanguageCodes(JSON.parse(text));
+    } catch {
+      /* keep parsing as text */
+    }
+  }
+  const mapped = LANG_ALIASES[foldLang(text)];
+  return mapped ? [mapped] : [];
+}
+
+export function languageCompatible(languages, language) {
+  if (!language) return true;
+  const want = guideLanguageCodes(language)[0] || foldLang(language);
+  if (!want) return true;
+  return guideLanguageCodes(languages).includes(want);
+}
+
 export async function guideQualification(client, guide, activityId, language) {
   const { rows: [qualification] } = await client.query(
-    `SELECT EXISTS (
-       SELECT 1 FROM ops.guide_activities WHERE guide_id = $1 AND activity_id = $2
-     ) AS activity_ok`,
-    [guide.id, activityId]
+    `SELECT
+       EXISTS (SELECT 1 FROM ops.guide_activities WHERE guide_id = $1 AND activity_id = $2)
+       OR EXISTS (SELECT 1 FROM ops.guide_capabilities WHERE guide_id = $1 AND activity_id = $2)
+         AS activity_ok,
+       EXISTS (
+         SELECT 1 FROM ops.guide_capabilities
+         WHERE guide_id = $1 AND language = $3
+       ) AS language_ok_cap`,
+    [guide.id, activityId, language || null]
   );
-  const languageOk = !language || Boolean(Array.isArray(guide.languages) && guide.languages.includes(language));
+  const languageOk = !language
+    || languageCompatible(guide.languages, language)
+    || Boolean(qualification.language_ok_cap);
   const issues = [];
   if (!qualification.activity_ok) issues.push("La experiencia no figura entre las capacidades del guía.");
   if (language && !languageOk) issues.push("El idioma requerido no figura entre los idiomas del guía.");

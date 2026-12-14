@@ -8,7 +8,8 @@ import { getOpsPool } from "./db.js";
 import { hashPassword } from "./passwords.js";
 import { createOpsRouter } from "./router.js";
 import { cookiesMiddleware } from "./parse-cookies.js";
-import { CSRF_COOKIE } from "./cookie-config.js";
+import { CSRF_COOKIE, SID_COOKIE } from "./cookie-config.js";
+import { hashToken } from "./token-crypto.js";
 import { createReservation } from "./reservation-service.js";
 import { buildCommitPlan, executeCommitPlan, mergeDecisions } from "./import-commit.js";
 
@@ -62,7 +63,7 @@ async function jsonFetch(url, { method = "GET", headers = {}, body, cookies } = 
       if (value) cookies[key] = value;
     }
   }
-  return { status: res.status, data, cookies: cookies || nextCookies };
+  return { status: res.status, data, cookies: cookies || nextCookies, headers: res.headers };
 }
 
 test("import integration (isolated postgres)", { skip: !hasDb }, async (t) => {
@@ -165,6 +166,56 @@ test("import integration (isolated postgres)", { skip: !hasDb }, async (t) => {
 
   const csv = (rows) => ["Nombre,Email,Experiencia,Fecha,Horario,Pasajeros,Referencia,Idioma,Estado operativo,Responsable,Canal,Notas,Importe", ...rows].join("\n");
 
+  await t.test("stale CSRF after rotation cannot edit an import row; refreshed token can", async () => {
+    const login = await jsonFetch(`${url}/api/ops/auth/login`, {
+      method: "POST",
+      body: { email: adminEmail, password }
+    });
+    assert.equal(login.status, 200);
+    const staleCsrf = login.cookies[CSRF_COOKIE];
+    const created = await jsonFetch(`${url}/api/ops/imports`, {
+      method: "POST",
+      cookies: login.cookies,
+      headers: { "X-CSRF-Token": staleCsrf },
+      body: {
+        sourceKind: "csv",
+        filename: "csrf-fake.csv",
+        csvText: csv([
+          "Ana Csrf,ana.csrf@example.test,Tour a pie guiado — Barrio Histórico,21/12/2026,11:00,2,CSRF-FAKE-1,es,confirmed,,,,"
+        ])
+      }
+    });
+    assert.equal(created.status, 201, JSON.stringify(created.data));
+    const jobId = created.data.job.id;
+    const line = created.data.job.rows[0].line;
+    await pool.query(
+      `UPDATE ops.sessions SET last_seen_at = now() - interval '11 minutes'
+       WHERE token_hash = $1 AND revoked_at IS NULL`,
+      [hashToken(login.cookies[SID_COOKIE])]
+    );
+    const listed = await jsonFetch(`${url}/api/ops/imports/${jobId}`, { cookies: login.cookies });
+    assert.equal(listed.status, 200);
+    const rotatedCsrf = listed.headers.get("X-CSRF-Token") || listed.cookies[CSRF_COOKIE];
+    assert.ok(rotatedCsrf);
+    assert.notEqual(rotatedCsrf, staleCsrf);
+    const denied = await jsonFetch(`${url}/api/ops/imports/${jobId}`, {
+      method: "PATCH",
+      cookies: { ...login.cookies, ...listed.cookies },
+      headers: { "X-CSRF-Token": staleCsrf },
+      body: { overrides: { [line]: { passengerCount: "4" } } }
+    });
+    assert.equal(denied.status, 403);
+    assert.equal(denied.data.error, "CSRF inválido.");
+    const saved = await jsonFetch(`${url}/api/ops/imports/${jobId}`, {
+      method: "PATCH",
+      cookies: { ...login.cookies, ...listed.cookies, [CSRF_COOKIE]: rotatedCsrf },
+      headers: { "X-CSRF-Token": rotatedCsrf },
+      body: { overrides: { [line]: { passengerCount: "4" } } }
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.data));
+    assert.equal(saved.data.job.rows[0].record.passengerCount, 4);
+  });
+
   async function preview(csvText, channelCode = "") {
     const created = await call("/imports", "POST", { sourceKind: "csv", channelCode, filename: "fake.csv", csvText });
     assert.equal(created.status, 201, JSON.stringify(created.data));
@@ -253,7 +304,7 @@ test("import integration (isolated postgres)", { skip: !hasDb }, async (t) => {
        JOIN ops.reservations r ON r.id = i.reservation_id
        WHERE r.external_code='PROV-FAKE-1'`
     );
-    assert.equal(provider.rows[0].responsible_kind, "provider");
+    assert.equal(provider.rows[0].responsible_kind, "none");
 
     const classified = await call(`/reservations/${pkg.id}`, "PATCH", {
       version: pkg.version,
@@ -399,6 +450,88 @@ test("import integration (isolated postgres)", { skip: !hasDb }, async (t) => {
     }
     const after = (await pool.query(`SELECT count(*)::int AS n FROM ops.reservations`)).rows[0].n;
     assert.equal(after, before);
+  });
+
+  await t.test("save overrides persist across reload and commit uses corrected values", async () => {
+    await pool.query(
+      `INSERT INTO ops.guides (display_name, first_name, last_name, languages, is_active)
+       VALUES ('Nela Pérez', 'Nela', 'Pérez', ARRAY['es'], true)`
+    );
+    const nelaId = (await pool.query(`SELECT id FROM ops.guides WHERE first_name = 'Nela' ORDER BY created_at DESC LIMIT 1`)).rows[0].id;
+    await pool.query(
+      `INSERT INTO ops.guide_activities (guide_id, activity_id) VALUES ($1,$2) ON CONFLICT DO NOTHING`,
+      [nelaId, walkingId]
+    );
+    const job = await preview(csv([
+      "Tania Ficticia,tania.ficticia@example.test,Walking Tour — Barrio Histórico,28/12/2026,16:00,2,SAVE-FAKE-1,es,confirmed,Nela,GetYourGuide,,"
+    ]), "getyourguide");
+    assert.equal(job.rows[0].record.activitySlug, "walking-tour", JSON.stringify(job.rows[0].missing));
+    assert.equal(job.rows[0].record.assignee?.id, nelaId, JSON.stringify(job.rows[0].record.assignee));
+    const line = job.rows[0].line;
+    const patched = await call(`/imports/${job.id}`, "PATCH", {
+      overrides: { [line]: { passengerCount: "3", experience: job.rows[0].record.experienceRaw } }
+    });
+    assert.equal(patched.status, 200, JSON.stringify(patched.data));
+    assert.equal(patched.data.ok, true);
+    assert.equal(patched.data.job.rows[0].record.passengerCount, 3);
+    assert.equal(patched.data.job.rows[0].record.experienceRaw, job.rows[0].record.experienceRaw);
+    const reloaded = await call(`/imports/${job.id}`);
+    assert.equal(reloaded.data.job.rows[0].record.passengerCount, 3);
+    assert.equal(reloaded.data.job.rows[0].record.activitySlug, "walking-tour");
+    const ready = await includeAll(reloaded.data.job);
+    const committed = await call(`/imports/${job.id}/commit`, "POST", { fingerprint: ready.fingerprint });
+    assert.equal(committed.status, 200, JSON.stringify(committed.data));
+    const saved = await pool.query(
+      `SELECT i.passenger_count FROM ops.reservation_items i
+       JOIN ops.reservations r ON r.id = i.reservation_id
+       WHERE r.external_code = 'SAVE-FAKE-1'`
+    );
+    assert.equal(Number(saved.rows[0].passenger_count), 3);
+  });
+
+  await t.test("operational CSV names are created with original payload and without public catalog", async () => {
+    const job = await preview(csv([
+      "Uma Ficticia,uma.ficticia@example.test,Cabalgata CSV original,29/12/2026,09:00,2,OPS-FAKE-1,es,confirmed,,GetYourGuide,nota original,80 USD"
+    ]), "getyourguide");
+    assert.equal(job.rows[0].status, "valid");
+    assert.equal(job.rows[0].record.pendingOperational, true);
+    assert.equal(job.rows[0].record.experienceRaw, "Cabalgata CSV original");
+    const ready = await includeAll(job);
+    const committed = await call(`/imports/${job.id}/commit`, "POST", { fingerprint: ready.fingerprint });
+    assert.equal(committed.status, 200, JSON.stringify(committed.data));
+    const saved = await pool.query(
+      `SELECT a.name, a.is_public_catalog, i.import_original, i.sale_amount
+       FROM ops.reservation_items i
+       JOIN ops.reservations r ON r.id = i.reservation_id
+       JOIN ops.activities a ON a.id = i.activity_id
+       WHERE r.external_code = 'OPS-FAKE-1'`
+    );
+    assert.equal(saved.rows[0].name, "Cabalgata CSV original");
+    assert.equal(saved.rows[0].is_public_catalog, false);
+    assert.equal(saved.rows[0].import_original.experience, "Cabalgata CSV original");
+    assert.ok(saved.rows[0].sale_amount == null || Number(saved.rows[0].sale_amount) !== 0 || saved.rows[0].import_original.amount);
+  });
+
+  await t.test("56 fictional rows load and save without changing the original experience", async () => {
+    const rows = Array.from({ length: 56 }, (_, i) =>
+      `Cliente Ficticio ${i + 1},cliente${i + 1}@example.test,Cabalgata Ficticia ${i % 3},20/12/2026,11:00,2,FAKE-56-${i + 1},es,confirmed,,GetYourGuide,,`
+    );
+    const loadStarted = Date.now();
+    const job = await preview(csv(rows), "getyourguide");
+    const loadMs = Date.now() - loadStarted;
+    assert.equal(job.rows.length, 56);
+    const original = job.rows[0].record.experienceRaw;
+    const saveStarted = Date.now();
+    const patched = await call(`/imports/${job.id}`, "PATCH", {
+      overrides: { 2: { experience: original, language: "es" } }
+    });
+    const saveMs = Date.now() - saveStarted;
+    assert.equal(patched.status, 200, JSON.stringify(patched.data));
+    assert.equal(patched.data.job.rows[0].record.experienceRaw, original);
+    assert.ok(patched.data.job.timings?.previewMs > 0);
+    assert.ok(loadMs < 20000, `load ${loadMs}ms`);
+    assert.ok(saveMs < 20000, `save ${saveMs}ms`);
+    assert.equal((await call(`/imports/${job.id}`, "DELETE")).status, 200);
   });
 
   await t.test("discarded jobs cannot be confirmed", async () => {

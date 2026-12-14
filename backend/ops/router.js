@@ -53,6 +53,9 @@ export function createOpsRouter() {
   router.use("/imports", createImportRouter());
 
   router.use((err, _req, res, _next) => {
+    const code = err?.code || "";
+    const message = err instanceof Error ? err.message : String(err);
+    console.error("[ops] Error interno.", { code, message });
     return res.status(500).json({ error: "Error interno." });
   });
 

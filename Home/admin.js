@@ -51,6 +51,11 @@
     return csrfToken || readCookie(CSRF_COOKIE) || "";
   }
 
+  function captureCsrfFromResponse(res) {
+    const next = res?.headers?.get?.("X-CSRF-Token");
+    if (next) csrfToken = next;
+  }
+
   function apiHeaders(extra) {
     const headers = Object.assign({ Accept: "application/json" }, extra || {});
     const csrf = getCsrf();
@@ -134,6 +139,7 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password })
     });
+    captureCsrfFromResponse(res);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || `Login failed (${res.status})`);
@@ -147,6 +153,7 @@
       credentials: "include",
       headers: apiHeaders()
     });
+    captureCsrfFromResponse(res);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return null;
     return data;
@@ -686,7 +693,8 @@
   window.SacramentoOpsAdmin = {
     getApiBase,
     apiHeaders,
-    getCsrf
+    getCsrf,
+    captureCsrfFromResponse
   };
 
   if (document.readyState === "loading") {

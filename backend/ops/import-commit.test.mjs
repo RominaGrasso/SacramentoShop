@@ -171,6 +171,21 @@ test("explicit responsible is preserved and suggested guides are not assigned wi
   assert.equal(assignment, "pending");
 });
 
+test("cancelled rows commit as cancelled bookings, not as active drafts", async () => {
+  const rows = mergeDecisions([
+    row(2, { bookingStatus: "cancelled", opsStatus: "cancelled" })
+  ]);
+  let body;
+  await executeCommitPlan({}, { id: "u1" }, buildCommitPlan(rows, []), [], {
+    createReservationFn: async (_c, _a, payload) => {
+      body = payload;
+      return { reservation: { id: "r1", public_code: "SA-C" }, items: [{}] };
+    }
+  });
+  assert.equal(body.bookingStatus, "cancelled");
+  assert.equal(body.items[0].opsStatus, "cancelled");
+});
+
 test("historical activities keep status, keep the guide and suppress notifications", async () => {
   const rows = mergeDecisions([
     row(2, {
@@ -207,6 +222,15 @@ test("future reservations keep notifications enabled", async () => {
   assert.equal(body.suppressNotifications, false);
 });
 
+test("unknown CSV activity names can be confirmed without a catalog id", () => {
+  const rows = mergeDecisions([
+    row(2, { activityId: undefined, experienceRaw: "Cabalgata especial CSV", activityName: "Cabalgata especial CSV" })
+  ]);
+  const plan = buildCommitPlan(rows, []);
+  assert.equal(plan.canCommit, true);
+  assert.equal(plan.included[0].record.experienceRaw, "Cabalgata especial CSV");
+});
+
 test("provider-managed activities do not require a guide", async () => {
   const rows = mergeDecisions([
     row(2, { modalityEffective: "provider_managed", activityId: "act-bodega" }, {
@@ -220,7 +244,7 @@ test("provider-managed activities do not require a guide", async () => {
       return { reservation: { id: "r1", public_code: "SA-P" }, items: [{}] };
     }
   });
-  assert.equal(assignment, "provider");
+  assert.equal(assignment, "none");
 });
 
 test("rollback keeps the preview when a selected row fails", async () => {

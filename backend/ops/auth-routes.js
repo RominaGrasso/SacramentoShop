@@ -123,6 +123,7 @@ export function createAuthRouter() {
         return res.status(401).json({ error: "Sesión inválida o expirada." });
       }
       const { csrf } = await touchAndMaybeRotate(req, res, loaded);
+      if (csrf) res.setHeader("X-CSRF-Token", csrf);
       return res.json({
         ok: true,
         csrf: csrf || req.cookies?.sacramento_ops_csrf || "",

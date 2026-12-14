@@ -1,3 +1,8 @@
+export const PRIMARY_IMPORT_FIELDS = [
+  "customerName", "experience", "activityDate", "activityTime", "passengerCount",
+  "language", "assignee"
+];
+
 export const IMPORT_FIELDS = [
   { key: "customerName", label: "Nombre del cliente" },
   { key: "phone", label: "Teléfono" },
@@ -13,10 +18,12 @@ export const IMPORT_FIELDS = [
   { key: "modality", label: "Modalidad" },
   { key: "bookingStatus", label: "Estado de reserva" },
   { key: "opsStatus", label: "Estado operativo" },
-  { key: "assignee", label: "Guía o proveedor" },
+  { key: "assignee", label: "Guía" },
   { key: "meetingPoint", label: "Lugar de recogida o encuentro" },
   { key: "notes", label: "Observaciones" },
   { key: "amount", label: "Importe" },
+  { key: "amountGross", label: "Importe bruto" },
+  { key: "amountNet", label: "Importe neto" },
   { key: "currency", label: "Moneda" },
   { key: "commission", label: "Comisión" }
 ];
@@ -65,7 +72,9 @@ const ALIASES = {
     "punto de encuentro", "lugar de encuentro"
   ],
   notes: ["observaciones", "notes", "comments", "special requests", "remarks", "comentario"],
-  amount: ["importe", "amount", "price", "retail", "total", "sale", "valor", "precio"],
+  amount: ["importe", "amount", "price", "total", "sale", "valor", "precio"],
+  amountGross: ["importe bruto", "bruto", "gross", "retail", "gross amount", "precio bruto"],
+  amountNet: ["importe neto", "neto", "net", "payout", "net amount", "precio neto"],
   currency: ["moneda", "currency"],
   commission: ["comision", "comisión", "commission", "fee"]
 };
@@ -147,5 +156,6 @@ export function mappedRecord(headers, cells, mapping) {
     const text = value == null ? "" : String(value).trim();
     row[field.key] = text === "" ? undefined : text;
   }
+  row._cells = Object.fromEntries(headers.map((header, index) => [header, cells[index] ?? ""]));
   return row;
 }

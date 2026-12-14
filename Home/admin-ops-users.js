@@ -34,6 +34,7 @@
       headers,
       body: options?.json ? JSON.stringify(options.json) : undefined
     });
+    api().captureCsrfFromResponse?.(res);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
     return data;
