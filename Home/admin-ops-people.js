@@ -81,18 +81,19 @@
 
   async function opsFetch(path, { method = "GET", json, signal } = {}) {
     const api = window.SacramentoOpsAdmin;
-    const headers = json == null ? {} : { "Content-Type": "application/json" };
     let response;
     try {
-      response = await fetch(`${api.getApiBase()}${path}`, {
-        method, credentials: "include", headers: api.apiHeaders(headers),
-        body: json == null ? undefined : JSON.stringify(json), signal
-      });
+      response = api.fetchOps
+        ? await api.fetchOps(path, { method, json, signal })
+        : await fetch(`${api.getApiBase()}${path}`, {
+          method, credentials: "include", headers: api.apiHeaders(json == null ? {} : { "Content-Type": "application/json" }),
+          body: json == null ? undefined : JSON.stringify(json), signal
+        });
     } catch (error) {
       if (error.name === "AbortError") throw error;
       throw new Error("No se pudo conectar con el servidor. Intentá nuevamente.");
     }
-    api.captureCsrfFromResponse?.(response);
+    if (!api.fetchOps) api.captureCsrfFromResponse?.(response);
     const data = await response.json().catch(() => null);
     if (!response.ok) {
       const message = response.status === 401 ? "La sesión venció. Volvé a iniciar sesión."

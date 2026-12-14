@@ -432,6 +432,86 @@ test("auth integration (postgres)", { skip: !hasDb }, async (t) => {
     await pool.query(`UPDATE ops.users SET role = 'guide' WHERE email = $1`, [guideEmail]);
   });
 
+  await t.test("admin can invite a guide after login and after CSRF rotation", async () => {
+    const previousFetch = globalThis.fetch;
+    let resendCalls = 0;
+    globalThis.fetch = async (input, init) => {
+      const href = typeof input === "string" ? input : String(input?.url || "");
+      if (href.includes("api.resend.com")) {
+        resendCalls += 1;
+        throw new Error("no debe enviarse correo en pruebas");
+      }
+      return previousFetch(input, init);
+    };
+    try {
+      const login = await jsonFetch(`${url}/api/ops/auth/login`, {
+        method: "POST",
+        body: { email: adminEmail, password }
+      });
+      assert.equal(login.status, 200);
+      const profile = await pool.query(
+        `INSERT INTO ops.guides (display_name, is_active) VALUES ('Adrián Verde', true) RETURNING id`
+      );
+      const guideId = profile.rows[0].id;
+      const invited = await jsonFetch(`${url}/api/ops/users`, {
+        method: "POST",
+        cookies: login.cookies,
+        headers: { "X-CSRF-Token": login.cookies[CSRF_COOKIE] },
+        body: {
+          email: `adrian.invite.${suffix}@example.test`,
+          role: "guide",
+          guideId
+        }
+      });
+      assert.equal(invited.status, 201, JSON.stringify(invited.data));
+      assert.equal(invited.data.user.role, "guide");
+      assert.equal(invited.data.inviteSent, false);
+      assert.equal(resendCalls, 0);
+
+      await pool.query(
+        `UPDATE ops.sessions SET last_seen_at = now() - interval '11 minutes'
+         WHERE token_hash = $1 AND revoked_at IS NULL`,
+        [hashToken(login.cookies[SID_COOKIE])]
+      );
+      const listed = await jsonFetch(`${url}/api/ops/users`, { cookies: login.cookies });
+      assert.equal(listed.status, 200);
+      const rotatedCsrf = listed.headers.get("X-CSRF-Token") || listed.cookies[CSRF_COOKIE];
+      assert.ok(rotatedCsrf);
+      assert.notEqual(rotatedCsrf, login.cookies[CSRF_COOKIE]);
+      const stale = await jsonFetch(`${url}/api/ops/users`, {
+        method: "POST",
+        cookies: { ...login.cookies, ...listed.cookies },
+        headers: { "X-CSRF-Token": login.cookies[CSRF_COOKIE] },
+        body: {
+          email: `nela.invite.${suffix}@example.test`,
+          role: "guide",
+          firstName: "Nela",
+          lastName: "Carbajal"
+        }
+      });
+      assert.equal(stale.status, 403);
+      assert.equal(stale.data.error, "CSRF inválido.");
+      const sessionCookies = { ...login.cookies, ...listed.cookies, [CSRF_COOKIE]: rotatedCsrf };
+      const afterRotate = await jsonFetch(`${url}/api/ops/users`, {
+        method: "POST",
+        cookies: sessionCookies,
+        headers: { "X-CSRF-Token": rotatedCsrf },
+        body: {
+          email: `nela.invite.${suffix}@example.test`,
+          role: "guide",
+          firstName: "Nela",
+          lastName: "Carbajal"
+        }
+      });
+      assert.equal(afterRotate.status, 201, JSON.stringify(afterRotate.data));
+      assert.equal(afterRotate.data.user.role, "guide");
+      assert.equal(afterRotate.data.inviteSent, false);
+      assert.equal(resendCalls, 0);
+    } finally {
+      globalThis.fetch = previousFetch;
+    }
+  });
+
   await t.test("legacy JWT cannot call ops user APIs", async () => {
     const res = await jsonFetch(`${url}/api/ops/users`, {
       headers: { Authorization: "Bearer legacy-ok" }

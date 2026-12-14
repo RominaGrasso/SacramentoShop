@@ -34,13 +34,15 @@
   }
 
   async function notifyFetch(path, options = {}) {
-    const response = await fetch(`${api().getApiBase()}${path}`, {
-      method: options.method || "GET",
-      credentials: "include",
-      headers: api().apiHeaders(options.json ? { "Content-Type": "application/json" } : {}),
-      body: options.json ? JSON.stringify(options.json) : undefined
-    });
-    api().captureCsrfFromResponse?.(response);
+    const response = api().fetchOps
+      ? await api().fetchOps(path, options)
+      : await fetch(`${api().getApiBase()}${path}`, {
+        method: options.method || "GET",
+        credentials: "include",
+        headers: api().apiHeaders(options.json ? { "Content-Type": "application/json" } : {}),
+        body: options.json ? JSON.stringify(options.json) : undefined
+      });
+    if (!api().fetchOps) api().captureCsrfFromResponse?.(response);
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       const error = new Error(data.error || `Error ${response.status}`);
