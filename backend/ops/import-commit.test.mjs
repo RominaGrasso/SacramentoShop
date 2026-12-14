@@ -7,7 +7,7 @@ import {
   mergeDecisions,
   previewFingerprint
 } from "./import-commit.js";
-import { commitImportJob, importPreviewExpired, patchImportPreview } from "./import-service.js";
+import { commitImportJob, importPreviewExpired, patchImportPreview, publicImportFailure } from "./import-service.js";
 
 const walking = {
   activityId: "act-walk",
@@ -173,7 +173,9 @@ test("explicit responsible is preserved and suggested guides are not assigned wi
 
 test("cancelled rows commit as cancelled bookings, not as active drafts", async () => {
   const rows = mergeDecisions([
-    row(2, { bookingStatus: "cancelled", opsStatus: "cancelled" })
+    row(2, { bookingStatus: "cancelled", opsStatus: "cancelled" }, {
+      responsible: { source: "explicit", explicit: { id: "g1", name: "Ana Guía", kind: "guide" } }
+    })
   ]);
   let body;
   await executeCommitPlan({}, { id: "u1" }, buildCommitPlan(rows, []), [], {
@@ -184,6 +186,39 @@ test("cancelled rows commit as cancelled bookings, not as active drafts", async 
   });
   assert.equal(body.bookingStatus, "cancelled");
   assert.equal(body.items[0].opsStatus, "cancelled");
+  assert.equal(body.items[0].guideAssignment, "pending");
+  assert.deepEqual(body.items[0].departureChoice, { mode: "independent" });
+  assert.equal(body.suppressNotifications, true);
+  assert.equal(body.cancelledAt, undefined);
+  assert.equal(body.items[0].importOriginal.cancelledAtSource, "imported_at");
+});
+
+test("cancelled rows keep the original cancellation timestamp when the CSV provides it", async () => {
+  const cancelledAt = "2026-11-02T15:30:00.000Z";
+  const rows = mergeDecisions([
+    row(2, { bookingStatus: "cancelled", opsStatus: "cancelled", cancelledAt })
+  ]);
+  let body;
+  await executeCommitPlan({}, { id: "u1" }, buildCommitPlan(rows, []), [], {
+    createReservationFn: async (_c, _a, payload) => {
+      body = payload;
+      return { reservation: { id: "r1", public_code: "SA-C2" }, items: [{}] };
+    }
+  });
+  assert.equal(body.cancelledAt, cancelledAt);
+  assert.equal(body.items[0].cancelledAt, cancelledAt);
+  assert.equal(body.items[0].importOriginal.cancelledAtSource, "csv");
+});
+
+test("constraint failures become a clear import error without leaking SQL", () => {
+  const mapped = publicImportFailure({
+    code: "23514",
+    constraint: "reservations_cancel_consistency",
+    message: 'new row for relation "reservations" violates check constraint "reservations_cancel_consistency"'
+  });
+  assert.equal(mapped.statusCode, 409);
+  assert.match(mapped.message, /fecha de cancelación/);
+  assert.equal(mapped.message.includes("violates"), false);
 });
 
 test("historical activities keep status, keep the guide and suppress notifications", async () => {
