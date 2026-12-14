@@ -210,7 +210,8 @@ function assignmentOptions(body, costInput = body) {
     confirmWarnings: body.confirmGuideWarnings === true || costInput.confirmGuideWarnings === true,
     departureCost: parseDepartureCost(costInput.departureCost),
     departureChoice: parseDepartureChoice(costInput.departureChoice),
-    allowInactiveGuide: body.allowInactiveGuide === true || costInput.allowInactiveGuide === true
+    allowInactiveGuide: body.allowInactiveGuide === true || costInput.allowInactiveGuide === true,
+    guidePolicy: body.guidePolicy || costInput.guidePolicy || null
   };
 }
 
@@ -222,7 +223,7 @@ async function withAssignmentConfirmation(body, index, action) {
       confirmGuideWarnings: body.confirmGuideWarnings === true || confirmation?.warnings === true
     });
   } catch (error) {
-    if (["SHARED_GUIDE_CONFIRM", "GUIDE_WARNINGS_CONFIRM", "DEPARTURE_NO_LONGER_COMPATIBLE"].includes(error.code)) {
+    if (["SHARED_GUIDE_CONFIRM", "GUIDE_WARNINGS_CONFIRM", "DEPARTURE_NO_LONGER_COMPATIBLE", "GUIDE_INCOMPATIBLE"].includes(error.code)) {
       error.itemIndex = index;
     }
     throw error;
@@ -3058,7 +3059,14 @@ async function resolveItemResponsible(client, item) {
   return parseResponsible(item.responsible_kind === "none" || item.responsible_kind === "provider" ? item.responsible_kind : "pending");
 }
 
-async function checkGuideWarnings(client, guide, departure, item, confirmed) {
+async function checkGuideWarnings(client, guide, departure, item, confirmed, policy = null) {
+  const rules = policy || {
+    skipCompatibility: false,
+    requireCapability: true,
+    requireLanguage: true,
+    requireSchedule: true
+  };
+  if (rules.skipCompatibility) return [];
   const scheduled = departure?.starts_at_is_tentative ? null : departure?.starts_at ||
     (item.requested_start_is_tentative ? null : item.requested_start);
   const qualification = await guideQualification(
@@ -3067,12 +3075,20 @@ async function checkGuideWarnings(client, guide, departure, item, confirmed) {
     item.activity_id,
     item.language || departure?.language
   );
-  if (qualification.issues.length) {
+  const issues = [];
+  if (rules.requireCapability !== false && !qualification.activityOk) {
+    issues.push("La experiencia no figura entre las capacidades del guía.");
+  }
+  if (rules.requireLanguage !== false && qualification.issues.some((issue) => /idioma/i.test(issue))) {
+    issues.push("El idioma requerido no figura entre los idiomas del guía.");
+  }
+  if (issues.length) {
     throw Object.assign(httpError(409, "El guía seleccionado no es compatible con la actividad."), {
       code: "GUIDE_INCOMPATIBLE",
-      warnings: qualification.issues
+      warnings: issues
     });
   }
+  if (rules.requireSchedule === false) return [];
   const warnings = await guideAssignmentWarnings(client, guide, departure, item, { scheduled });
   if (warnings.length && !confirmed) {
     throw Object.assign(httpError(409, "La asignación del guía requiere confirmar una excepción."), {
@@ -3091,7 +3107,7 @@ async function assertActiveProvider(client, providerId) {
 
 export async function applyItemGuideAssignment(client, actor, reservationId, item, {
   confirmShared = false, confirmWarnings = false, departureCost = null, departureChoice = null,
-  allowInactiveGuide = false
+  allowInactiveGuide = false, guidePolicy = null
 } = {}) {
   if (itemIsCancelled(item)) return { ok: true, skipped: "cancelled" };
   let parsed = parseResponsible(item.guideAssignment || "pending");
@@ -3231,7 +3247,7 @@ export async function applyItemGuideAssignment(client, actor, reservationId, ite
   if (!guide.rows[0]) throw httpError(400, "Guía inválido.");
   if (!guide.rows[0].is_active && !allowInactiveGuide) throw httpError(400, "Guía inválido.");
   const { rows: [departure] } = await client.query(`SELECT * FROM ops.departures WHERE id = $1 FOR UPDATE`, [departureId]);
-  const warnings = await checkGuideWarnings(client, guide.rows[0], departure, item, confirmWarnings);
+  const warnings = await checkGuideWarnings(client, guide.rows[0], departure, item, confirmWarnings, guidePolicy);
   const lead = await liveLead(client, departureId);
   if (lead && String(lead.guide_id) !== String(guideId)) {
     const others = await otherReservationsOnDeparture(client, departureId, reservationId);

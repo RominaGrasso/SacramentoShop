@@ -191,6 +191,7 @@ test("cancelled rows commit as cancelled bookings, not as active drafts", async 
   assert.equal(body.suppressNotifications, true);
   assert.equal(body.cancelledAt, undefined);
   assert.equal(body.items[0].importOriginal.cancelledAtSource, "imported_at");
+  assert.equal(body.items[0].confirmGuideWarnings, false);
 });
 
 test("cancelled rows keep the original cancellation timestamp when the CSV provides it", async () => {
@@ -242,7 +243,34 @@ test("historical activities keep status, keep the guide and suppress notificatio
   assert.equal(body.items[0].opsStatus, "completed");
   assert.equal(body.items[0].guideAssignment, "guide:g1");
   assert.equal(body.items[0].allowInactiveGuide, true);
+  assert.equal(body.items[0].guidePolicy.skipCompatibility, true);
+  assert.equal(body.items[0].guidePolicy.requireCapability, false);
   assert.equal(body.suppressNotifications, true);
+});
+
+test("operational explicit guides stay assigned without requiring catalog capabilities", async () => {
+  const rows = mergeDecisions([
+    row(2, {
+      pendingOperational: true,
+      isPublicCatalog: false,
+      activityId: undefined,
+      experienceRaw: "Cabalgata CSV",
+      activityName: "Cabalgata CSV"
+    }, {
+      responsible: { source: "explicit", explicit: { id: "g1", name: "Nela", kind: "guide" } }
+    })
+  ]);
+  let body;
+  await executeCommitPlan({}, { id: "u1" }, buildCommitPlan(rows, []), [], {
+    createReservationFn: async (_c, _a, payload) => {
+      body = payload;
+      return { reservation: { id: "r1", public_code: "SA-O" }, items: [{}] };
+    }
+  });
+  assert.equal(body.items[0].guideAssignment, "guide:g1");
+  assert.equal(body.items[0].guidePolicy.requireCapability, false);
+  assert.equal(body.items[0].guidePolicy.requireLanguage, true);
+  assert.equal(body.items[0].confirmGuideWarnings, false);
 });
 
 test("future reservations keep notifications enabled", async () => {
@@ -255,6 +283,8 @@ test("future reservations keep notifications enabled", async () => {
     }
   });
   assert.equal(body.suppressNotifications, false);
+  assert.equal(body.items[0].confirmGuideWarnings, false);
+  assert.equal(body.items[0].guidePolicy.requireCapability, false);
 });
 
 test("unknown CSV activity names can be confirmed without a catalog id", () => {

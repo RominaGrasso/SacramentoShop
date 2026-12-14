@@ -1,5 +1,11 @@
 import { availabilityForInterval, montevideoInstant } from "./guide-availability.js";
-import { intervalsOverlap, guideQualification, languageCompatible, guideLanguageCodes } from "./responsible-operations.js";
+import { intervalsOverlap, languageCompatible, guideLanguageCodes } from "./responsible-operations.js";
+import {
+  importGuidePolicy,
+  isCancelledRecord,
+  isHistoricalRecord,
+  isPublicCatalogRecord
+} from "./import-guide-policy.js";
 import {
   effectiveOperationKind,
   findCompatibleDepartures,
@@ -9,9 +15,10 @@ import {
   sameCustomerIdentity
 } from "./reservation-service.js";
 
+export { isCancelledRecord, isHistoricalRecord };
+
 const TZ = "America/Montevideo";
 const CLOSED_OPS = new Set(["completed", "no_show", "cancelled"]);
-const HISTORICAL_OPS = new Set(["completed", "no_show"]);
 const PRIVATE_KINDS = new Set(["private", "exclusive"]);
 
 const FIELD_LABELS = {
@@ -174,14 +181,6 @@ function existingDisplay(row) {
     opsStatus: row.ops_status,
     assignee: assignee?.name
   };
-}
-
-export function isCancelledRecord(record) {
-  return record.bookingStatus === "cancelled" || record.opsStatus === "cancelled";
-}
-
-export function isHistoricalRecord(record) {
-  return HISTORICAL_OPS.has(record.opsStatus) || HISTORICAL_OPS.has(record.bookingStatus);
 }
 
 export function isProviderExclusive(record) {
@@ -488,31 +487,15 @@ async function loadExistingForImport(client, rows, channel) {
   return existing;
 }
 
-async function loadPerson(client, assignee) {
-  if (!assignee?.id) return null;
-  if (assignee.kind === "provider") {
-    const { rows } = await client.query(
-      `SELECT id, name, is_active, collaboration FROM ops.providers WHERE id::text = $1 LIMIT 1`,
-      [String(assignee.id)]
-    );
-    return rows[0] ? { ...rows[0], kind: "provider", display_name: rows[0].name } : null;
-  }
-  const { rows } = await client.query(
-    `SELECT id, display_name, is_active, languages FROM ops.guides WHERE id::text = $1 LIMIT 1`,
-    [String(assignee.id)]
-  );
-  return rows[0] ? { ...rows[0], kind: "guide" } : null;
-}
-
 function catalogDuration(catalog, activityId) {
   const activity = (catalog || []).find((item) => String(item.id) === String(activityId));
   return activity?.default_duration_minutes ?? activity?.defaultDurationMinutes ?? null;
 }
 
 function publicCatalogActivity(catalog, record) {
-  if (record.pendingOperational) return false;
+  if (isPublicCatalogRecord(record)) return true;
   const activity = (catalog || []).find((item) => String(item.id) === String(record.activityId));
-  return Boolean(activity?.is_public_catalog);
+  return Boolean(activity?.is_public_catalog) && !record.pendingOperational;
 }
 
 async function loadGuideBoard(client, rows = []) {
@@ -582,23 +565,31 @@ async function loadGuideBoard(client, rows = []) {
 }
 
 function evaluateExplicitGuide(board, record, catalog) {
+  const policy = importGuidePolicy({
+    ...record,
+    isPublicCatalog: record.isPublicCatalog === true || publicCatalogActivity(catalog, record)
+  });
   const issues = [];
   const guide = board.guides.get(String(record.assignee.id));
   if (!guide) {
     return { conflict: true, issues: ["El guía seleccionado ya no existe."] };
   }
+  if (policy.skipCompatibility) {
+    if (!guide.is_active) issues.push("El responsable histórico no está activo. Conservarlo y revisar.");
+    return { conflict: false, issues, guide, policy };
+  }
   if (!guide.is_active) issues.push(`${guide.display_name} no está activo.`);
-  if (publicCatalogActivity(catalog, record)) {
+  if (policy.requireCapability) {
     const caps = board.caps.get(String(guide.id));
     const ok = caps && (caps.ids.has(String(record.activityId)) || (record.activitySlug && caps.slugs.has(record.activitySlug)));
     if (!ok) issues.push(`${guide.display_name} no está habilitado para esta actividad.`);
   }
-  if (record.language && !languageCompatible(guide.languages, record.language)) {
+  if (policy.requireLanguage && record.language && !languageCompatible(guide.languages, record.language)) {
     issues.push(`${guide.display_name} no tiene configurado el idioma requerido.`);
   }
   const start = montevideoInstant(record.activityDate, record.activityTime);
   const minutes = catalogDuration(catalog, record.activityId) || 120;
-  if (start && record.activityTime) {
+  if (policy.requireSchedule && start && record.activityTime) {
     const availability = availabilityForInterval(
       guide.usual_availability,
       board.exceptions.get(String(guide.id)) || [],
@@ -614,7 +605,7 @@ function evaluateExplicitGuide(board, record, catalog) {
     );
     if (overlap) issues.push(`${guide.display_name} tiene otra actividad superpuesta.`);
   }
-  return { conflict: issues.length > 0, issues, guide };
+  return { conflict: issues.length > 0, issues, guide, policy };
 }
 
 export async function enrichImportPreview(client, rows, context, options = {}) {
@@ -783,33 +774,12 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
       continue;
     }
 
-    if (historical) {
-      source = explicit ? "explicit" : existing ? "existing_departure" : "pending";
-      if (explicit?.id && explicit.kind === "guide") {
-        const person = board?.guides.get(String(explicit.id)) || await loadPerson(client, explicit);
-        if (!person) issues.push("El responsable histórico indicado no existe.");
-        else {
-          if (!person.is_active) issues.push("El responsable histórico no está activo. Conservarlo y revisar.");
-          if (board) {
-            const caps = board.caps.get(String(person.id));
-            const activityOk = Boolean(caps && (
-              caps.ids.has(String(record.activityId)) || (record.activitySlug && caps.slugs.has(record.activitySlug))
-            ));
-            const languageOk = !record.language || languageCompatible(person.languages, record.language);
-            if (!activityOk) issues.push("La experiencia no figura entre las capacidades del guía. Revisar sin reasignar.");
-            if (record.language && !languageOk) issues.push("El idioma requerido no figura entre los idiomas del guía. Revisar sin reasignar.");
-          } else {
-            const qualification = await guideQualification(client, person, record.activityId, record.language);
-            issues.push(...qualification.issues.map((issue) => `${issue} Revisar sin reasignar.`));
-          }
-        }
-      }
-      responsibleByLine.push({ source, explicit, existing, suggested, issues, historical: true, requiresGuide: true });
-      continue;
-    }
-
     if (explicit?.id && explicit.kind === "guide") {
-      if (useInjectedGuides) {
+      const policy = importGuidePolicy({
+        ...record,
+        isPublicCatalog: record.isPublicCatalog === true || publicCatalogActivity(context.catalog, record)
+      });
+      if (useInjectedGuides && !policy.skipCompatibility) {
         const advice = await findGuides(client, {
           ...departurePayload(record),
           activityId: record.activityId,
@@ -817,15 +787,34 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
           guideAssignment: `guide:${explicit.id}`,
           language: record.language
         });
-        const availabilityIssues = (advice.selectedIssues || []).filter((issue) =>
+        let availabilityIssues = (advice.selectedIssues || []).filter((issue) =>
           !issue.includes("no tiene un guía seleccionado") &&
           !issue.includes("falta una duración válida")
         );
+        if (policy.skipCompatibility) availabilityIssues = [];
+        else {
+          if (!policy.requireCapability) {
+            availabilityIssues = availabilityIssues.filter((issue) =>
+              !/habilitado para esta actividad|capacidades del guía/i.test(issue)
+            );
+          }
+          if (!policy.requireLanguage) {
+            availabilityIssues = availabilityIssues.filter((issue) => !/idioma/i.test(issue));
+          }
+          if (!policy.requireSchedule) {
+            availabilityIssues = availabilityIssues.filter((issue) =>
+              !/disponible|superpuest/i.test(issue)
+            );
+          }
+        }
         issues.push(...availabilityIssues);
         source = availabilityIssues.length ? "conflict" : "explicit";
         suggested = advice.alternatives?.[0]
           ? { id: advice.alternatives[0].guideId, name: advice.alternatives[0].name, kind: "guide" }
           : null;
+      } else if (policy.skipCompatibility && !board) {
+        source = "explicit";
+        issues.push("El responsable histórico no está activo. Conservarlo y revisar.");
       } else {
         const evaluated = evaluateExplicitGuide(board, record, context.catalog);
         issues.push(...evaluated.issues);
@@ -835,7 +824,7 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
         source = "conflict";
         issues.push("El responsable indicado no coincide con el de la salida existente.");
       }
-      responsibleByLine.push({ source, explicit, existing, suggested, issues, historical: false, requiresGuide: true });
+      responsibleByLine.push({ source, explicit, existing, suggested, issues, historical, requiresGuide: true });
       continue;
     }
 

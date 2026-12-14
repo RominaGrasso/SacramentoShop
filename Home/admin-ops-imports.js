@@ -62,14 +62,18 @@
       window.clearTimeout(timer);
     }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(friendlyImportError(data.error, res.status));
+    if (!res.ok) throw new Error(friendlyImportError(data.error || data.reasons?.join(" "), res.status, data));
     return data;
   }
 
-  function friendlyImportError(text, status) {
+  function friendlyImportError(text, status, data = {}) {
     const message = String(text || "");
     if (/reservations_cancel_consistency|violates check constraint/i.test(message)) {
       return "No se pudo confirmar la importación: una reserva cancelada debe tener fecha de cancelación. No se crearon reservas.";
+    }
+    if (data.line && message && !/^Fila /.test(message)) {
+      const who = [data.customerName, data.activityName, data.guideName].filter(Boolean).join(" — ");
+      return `Fila ${data.line}${who ? `: ${who}` : ""}: ${message}`;
     }
     return message || `Error ${status}`;
   }

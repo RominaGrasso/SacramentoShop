@@ -5,6 +5,7 @@ import {
   isPrivateLike,
   isProviderExclusive
 } from "./import-preview-analysis.js";
+import { formatImportAssignmentError, importGuidePolicy } from "./import-guide-policy.js";
 import { splitPersonName } from "./person-name.js";
 import { addItem, createReservation } from "./reservation-service.js";
 import { originalImportPayload, resolveOperationalActivity } from "./import-operational-activity.js";
@@ -144,6 +145,7 @@ function itemPayload(row, { departureChoice, skipAmount }) {
   const record = row.record;
   const historical = isHistoricalRecord(record);
   const cancelled = isCancelledRecord(record);
+  const policy = importGuidePolicy(record);
   return {
     activityId: record.activityId,
     language: record.language,
@@ -157,8 +159,9 @@ function itemPayload(row, { departureChoice, skipAmount }) {
     ...itemSale(record, { skipAmount }),
     guideAssignment: cancelled ? "pending" : guideAssignment(row),
     departureChoice: cancelled ? { mode: "independent" } : departureChoice,
-    confirmGuideWarnings: !cancelled && (historical || Boolean(row.responsible?.explicit?.id)),
-    allowInactiveGuide: historical,
+    confirmGuideWarnings: false,
+    allowInactiveGuide: policy.allowInactiveGuide,
+    guidePolicy: policy,
     importOriginal: cancelledImportOriginal(record, cancelled)
   };
 }
@@ -202,7 +205,10 @@ export function buildCommitPlan(rows, groups, groupDecisions = {}) {
       continue;
     }
     if (row.responsible?.source === "conflict" && selected(row)) {
-      blockers.push(`Fila ${row.line}: hay un conflicto de responsables. Corregilo antes de confirmar.`);
+      blockers.push(formatImportAssignmentError({
+        warnings: row.responsible.issues,
+        message: "hay un conflicto de responsables."
+      }, row).message);
       continue;
     }
     included.push(row);
@@ -326,6 +332,8 @@ async function attachOperationalActivities(client, rows) {
     row.record.activityId = activity.id;
     row.record.activitySlug = activity.slug || row.record.activitySlug;
     if (!row.record.activityName) row.record.activityName = activity.name;
+    row.record.isPublicCatalog = activity.is_public_catalog === true;
+    if (activity.is_public_catalog === false) row.record.pendingOperational = true;
   }
 }
 
@@ -345,18 +353,25 @@ export async function executeCommitPlan(client, actor, plan, groups, {
       skipAmount: skip[index]
     }));
     const first = rows[0].record;
-    const bundle = await createReservationFn(client, actor, {
-      channelCode: first.channelCode,
-      externalCode: trimRef(first.externalRef) || undefined,
-      customer: customerFrom(first),
-      bookingStatus: bookingStatusFor(rows),
-      cancelledAt: rows.map((row) => row.record.cancelledAt).find(Boolean),
-      currency: saleCurrency(first),
-      notes: first.notes,
-      ...collectionFrom(rows),
-      items,
-      suppressNotifications: historical || bookingStatusFor(rows) === "cancelled"
-    });
+    let bundle;
+    try {
+      bundle = await createReservationFn(client, actor, {
+        channelCode: first.channelCode,
+        externalCode: trimRef(first.externalRef) || undefined,
+        customer: customerFrom(first),
+        bookingStatus: bookingStatusFor(rows),
+        cancelledAt: rows.map((row) => row.record.cancelledAt).find(Boolean),
+        currency: saleCurrency(first),
+        notes: first.notes,
+        ...collectionFrom(rows),
+        items,
+        suppressNotifications: historical || bookingStatusFor(rows) === "cancelled"
+          || rows.every((row) => importGuidePolicy(row.record).suppressNotifications)
+      });
+    } catch (err) {
+      const failed = Number.isInteger(err.itemIndex) ? rows[err.itemIndex] : rows[0];
+      throw formatImportAssignmentError(err, failed);
+    }
     reservations.push(bundle);
     const createdItems = bundle.reservation?.items || bundle.items || [];
     rows.forEach((row, index) => {
@@ -371,13 +386,19 @@ export async function executeCommitPlan(client, actor, plan, groups, {
 
   for (const row of plan.additions) {
     const historical = isHistoricalRecord(row.record);
-    const bundle = await addItemFn(client, actor, row.duplicate.existingReservationId, {
-      ...itemPayload(row, {
-        departureChoice: departureChoiceFor(row, groups, plan.approvedGroups, createdByGroup),
-        skipAmount: false
-      }),
-      suppressNotifications: historical || isCancelledRecord(row.record)
-    });
+    let bundle;
+    try {
+      bundle = await addItemFn(client, actor, row.duplicate.existingReservationId, {
+        ...itemPayload(row, {
+          departureChoice: departureChoiceFor(row, groups, plan.approvedGroups, createdByGroup),
+          skipAmount: false
+        }),
+        suppressNotifications: historical || isCancelledRecord(row.record)
+          || importGuidePolicy(row.record).suppressNotifications
+      });
+    } catch (err) {
+      throw formatImportAssignmentError(err, row);
+    }
     reservations.push(bundle);
   }
 
