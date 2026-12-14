@@ -47,5 +47,9 @@ test.describe("Ops auth UI", () => {
     expect(res.status()).toBe(200);
     const html = await res.text();
     expect(html).toMatch(/noindex/i);
+    expect(html).toContain("¡Tu cuenta está lista!");
+    expect(html).toContain("Ingresar al Portal de Guías");
+    expect(html).toContain("admin-set-password.js");
+    expect(html).toContain('id="set-password-ready"');
   });
 });

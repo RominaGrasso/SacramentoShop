@@ -12,6 +12,7 @@ import { CSRF_COOKIE, SID_COOKIE } from "./cookie-config.js";
 import { hashToken } from "./token-crypto.js";
 import { requirePaymentsAdmin } from "./payments-admin-auth.js";
 import { randomToken } from "./token-crypto.js";
+import { rateLimitConfig } from "./auth-rate-limit.js";
 
 const ORIGIN = "http://127.0.0.1:4173";
 const hasDb = useIsolatedOpsDatabase();
@@ -331,21 +332,38 @@ test("auth integration (postgres)", { skip: !hasDb }, async (t) => {
   });
 
   await t.test("forgot is generic whether or not the account exists", async () => {
-    const a = await jsonFetch(`${url}/api/ops/auth/forgot`, {
-      method: "POST",
-      body: { email: adminEmail }
-    });
-    const b = await jsonFetch(`${url}/api/ops/auth/forgot`, {
-      method: "POST",
-      body: { email: `missing.${suffix}@example.test` }
-    });
-    assert.equal(a.status, 200);
-    assert.equal(b.status, 200);
-    assert.equal(a.data.ok, true);
-    assert.equal(b.data.ok, true);
-    assert.equal(b.data.resetUrl, undefined);
-    if (a.data.resetUrl) {
-      assert.match(a.data.resetUrl, /admin-set-password\.html\?token=/);
+    const previousFetch = globalThis.fetch;
+    const prevReturn = process.env.OPS_RETURN_RESET_URL;
+    delete process.env.OPS_RETURN_RESET_URL;
+    let resendCalls = 0;
+    globalThis.fetch = async (input, init) => {
+      const href = typeof input === "string" ? input : String(input?.url || "");
+      if (href.includes("api.resend.com")) {
+        resendCalls += 1;
+        throw new Error("no debe enviarse correo en pruebas");
+      }
+      return previousFetch(input, init);
+    };
+    try {
+      const a = await jsonFetch(`${url}/api/ops/auth/forgot`, {
+        method: "POST",
+        body: { email: adminEmail }
+      });
+      const b = await jsonFetch(`${url}/api/ops/auth/forgot`, {
+        method: "POST",
+        body: { email: `missing.${suffix}@example.test` }
+      });
+      assert.equal(a.status, 200);
+      assert.equal(b.status, 200);
+      assert.equal(a.data.ok, true);
+      assert.equal(b.data.ok, true);
+      assert.equal(a.data.resetUrl, undefined);
+      assert.equal(b.data.resetUrl, undefined);
+      assert.equal(resendCalls, 0);
+    } finally {
+      globalThis.fetch = previousFetch;
+      if (prevReturn == null) delete process.env.OPS_RETURN_RESET_URL;
+      else process.env.OPS_RETURN_RESET_URL = prevReturn;
     }
   });
 
@@ -365,6 +383,7 @@ test("auth integration (postgres)", { skip: !hasDb }, async (t) => {
         body: { token, password: "fake-password-12" }
       });
       assert.equal(first.status, 200);
+      assert.equal(first.data.role, "admin");
       const second = await jsonFetch(`${url}/api/ops/auth/reset`, {
         method: "POST",
         body: { token, password: "fake-password-12" }
@@ -385,6 +404,149 @@ test("auth integration (postgres)", { skip: !hasDb }, async (t) => {
       if (prev == null) delete process.env.OPS_RETURN_RESET_URL;
       else process.env.OPS_RETURN_RESET_URL = prev;
     }
+  });
+
+  await t.test("forgot reset revokes prior sessions and never calls Resend in tests", async () => {
+    const previousFetch = globalThis.fetch;
+    let resendCalls = 0;
+    globalThis.fetch = async (input, init) => {
+      const href = typeof input === "string" ? input : String(input?.url || "");
+      if (href.includes("api.resend.com")) {
+        resendCalls += 1;
+        throw new Error("no debe enviarse correo en pruebas");
+      }
+      return previousFetch(input, init);
+    };
+    const prev = process.env.OPS_RETURN_RESET_URL;
+    process.env.OPS_RETURN_RESET_URL = "1";
+    const resetEmail = `reset.${suffix}@example.test`;
+    await pool.query(
+      `INSERT INTO ops.users (email, password_hash, role, is_active, display_name, first_name)
+       VALUES ($1, $2, 'guide', true, 'Guía reset', 'Nela')`,
+      [resetEmail, passwordHash]
+    );
+    try {
+      const login = await jsonFetch(`${url}/api/ops/auth/login`, {
+        method: "POST",
+        body: { email: resetEmail, password }
+      });
+      assert.equal(login.status, 200);
+      const forgot = await jsonFetch(`${url}/api/ops/auth/forgot`, {
+        method: "POST",
+        body: { email: resetEmail }
+      });
+      assert.equal(forgot.status, 200);
+      assert.equal(forgot.data.ok, true);
+      assert.ok(forgot.data.resetUrl);
+      assert.equal(resendCalls, 0);
+      const token = new URL(forgot.data.resetUrl).searchParams.get("token");
+      const nextPassword = "fake-password-99";
+      const reset = await jsonFetch(`${url}/api/ops/auth/reset`, {
+        method: "POST",
+        body: { token, password: nextPassword }
+      });
+      assert.equal(reset.status, 200);
+      assert.equal(reset.data.role, "guide");
+      const stale = await jsonFetch(`${url}/api/ops/auth/me`, { cookies: login.cookies });
+      assert.equal(stale.status, 401);
+      const oldLogin = await jsonFetch(`${url}/api/ops/auth/login`, {
+        method: "POST",
+        body: { email: resetEmail, password }
+      });
+      assert.equal(oldLogin.status, 401);
+      const leftover = await pool.query(
+        `SELECT count(*)::int AS n FROM ops.password_reset_tokens
+         WHERE user_id = (SELECT id FROM ops.users WHERE email = $1) AND used_at IS NULL`,
+        [resetEmail]
+      );
+      assert.equal(leftover.rows[0].n, 0);
+      const fresh = await jsonFetch(`${url}/api/ops/auth/login`, {
+        method: "POST",
+        body: { email: resetEmail, password: nextPassword }
+      });
+      assert.equal(fresh.status, 200);
+    } finally {
+      globalThis.fetch = previousFetch;
+      if (prev == null) delete process.env.OPS_RETURN_RESET_URL;
+      else process.env.OPS_RETURN_RESET_URL = prev;
+    }
+  });
+
+  await t.test("a new forgot token invalidates previous unused tokens", async () => {
+    const prev = process.env.OPS_RETURN_RESET_URL;
+    process.env.OPS_RETURN_RESET_URL = "1";
+    const email = `rotate-token.${suffix}@example.test`;
+    await pool.query(
+      `INSERT INTO ops.users (email, password_hash, role, is_active, display_name)
+       VALUES ($1, $2, 'guide', true, 'Token rotate')`,
+      [email, passwordHash]
+    );
+    try {
+      const first = await jsonFetch(`${url}/api/ops/auth/forgot`, {
+        method: "POST",
+        body: { email }
+      });
+      const second = await jsonFetch(`${url}/api/ops/auth/forgot`, {
+        method: "POST",
+        body: { email }
+      });
+      assert.equal(first.status, 200);
+      assert.equal(second.status, 200);
+      const oldToken = new URL(first.data.resetUrl).searchParams.get("token");
+      const newToken = new URL(second.data.resetUrl).searchParams.get("token");
+      assert.notEqual(oldToken, newToken);
+      const stale = await jsonFetch(`${url}/api/ops/auth/reset`, {
+        method: "POST",
+        body: { token: oldToken, password: "fake-password-33" }
+      });
+      assert.equal(stale.status, 400);
+      const ok = await jsonFetch(`${url}/api/ops/auth/reset`, {
+        method: "POST",
+        body: { token: newToken, password: "fake-password-33" }
+      });
+      assert.equal(ok.status, 200);
+    } finally {
+      if (prev == null) delete process.env.OPS_RETURN_RESET_URL;
+      else process.env.OPS_RETURN_RESET_URL = prev;
+    }
+  });
+
+  await t.test("forgot password requests are rate limited without enumerating accounts", async () => {
+    const { forgotAccountLimit } = rateLimitConfig();
+    const missing = `forgot-miss.${suffix}@example.test`;
+    const existing = `forgot-hit.${suffix}@example.test`;
+    await pool.query(
+      `INSERT INTO ops.users (email, password_hash, role, is_active, display_name)
+       VALUES ($1, $2, 'guide', true, 'Forgot limit')`,
+      [existing, passwordHash]
+    );
+    await pool.query(`DELETE FROM ops.auth_attempts WHERE email_norm IN ($1, $2)`, [missing, existing]);
+    for (let i = 0; i < forgotAccountLimit; i += 1) {
+      const res = await jsonFetch(`${url}/api/ops/auth/forgot`, {
+        method: "POST",
+        body: { email: missing }
+      });
+      assert.equal(res.status, 200);
+    }
+    const blockedMissing = await jsonFetch(`${url}/api/ops/auth/forgot`, {
+      method: "POST",
+      body: { email: missing }
+    });
+    assert.equal(blockedMissing.status, 429);
+    assert.match(String(blockedMissing.data.error), /minutos/i);
+    for (let i = 0; i < forgotAccountLimit; i += 1) {
+      const res = await jsonFetch(`${url}/api/ops/auth/forgot`, {
+        method: "POST",
+        body: { email: existing }
+      });
+      assert.equal(res.status, 200);
+    }
+    const blockedExisting = await jsonFetch(`${url}/api/ops/auth/forgot`, {
+      method: "POST",
+      body: { email: existing }
+    });
+    assert.equal(blockedExisting.status, 429);
+    await pool.query(`DELETE FROM ops.auth_attempts WHERE email_norm IN ($1, $2)`, [missing, existing]);
   });
 
   await t.test("cannot deactivate the last active admin", async () => {

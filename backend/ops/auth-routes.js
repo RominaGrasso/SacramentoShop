@@ -7,6 +7,8 @@ import {
   GENERIC_CREDENTIALS_ERROR,
   GENERIC_RATE_LIMIT_ERROR,
   checkAuthRateLimit,
+  checkForgotRateLimit,
+  forgotAttemptReason,
   recordAuthAttempt
 } from "./auth-rate-limit.js";
 import { hashPassword, normalizeEmail, passwordMeetsPolicy, verifyPassword } from "./passwords.js";
@@ -25,7 +27,7 @@ import {
   touchAndMaybeRotate
 } from "./session.js";
 import { hashToken, randomToken } from "./token-crypto.js";
-import { mayReturnResetUrl, resetPasswordUrl } from "./invite-email.js";
+import { mayReturnResetUrl, resetPasswordUrl, sendPasswordResetEmail } from "./invite-email.js";
 
 const INVALID = () => ({ error: GENERIC_CREDENTIALS_ERROR });
 
@@ -168,9 +170,24 @@ export function createAuthRouter() {
         res.setHeader("Retry-After", String(limited.retryAfterSec));
         return res.status(429).json({ error: GENERIC_RATE_LIMIT_ERROR });
       }
+      const forgotLimited = await checkForgotRateLimit({ ip, emailNorm: email || null });
+      if (forgotLimited.blocked) {
+        res.setHeader("Retry-After", String(forgotLimited.retryAfterSec));
+        return res.status(429).json({ error: GENERIC_RATE_LIMIT_ERROR });
+      }
+      await recordAuthAttempt({
+        ip,
+        emailNorm: email || null,
+        outcome: "success",
+        reason: forgotAttemptReason()
+      });
       const user = email ? await findUserByEmail(email) : null;
       if (user && user.is_active && !isInactiveGuideAccount(user)) {
         const token = randomToken(32);
+        await pool.query(
+          `UPDATE ops.password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`,
+          [user.id]
+        );
         await pool.query(
           `INSERT INTO ops.password_reset_tokens (user_id, token_hash, expires_at)
            VALUES ($1, $2, now() + interval '2 hours')`,
@@ -182,8 +199,15 @@ export function createAuthRouter() {
           ip,
           userAgent: requestUserAgent(req)
         });
+        const resetUrl = resetPasswordUrl(token);
+        await sendPasswordResetEmail({
+          to: user.email,
+          resetUrl,
+          role: user.role,
+          firstName: user.first_name || String(user.display_name || "").split(/\s+/)[0] || ""
+        });
         if (mayReturnResetUrl()) {
-          return res.json({ ok: true, resetUrl: resetPasswordUrl(token), mocked: true });
+          return res.json({ ok: true, resetUrl, mocked: true });
         }
       }
       return res.json({ ok: true });
@@ -202,7 +226,7 @@ export function createAuthRouter() {
         return res.status(400).json({ error: "No se pudo actualizar la contraseña." });
       }
       const result = await pool.query(
-        `SELECT t.id, t.user_id, t.expires_at, t.used_at, u.is_active
+        `SELECT t.id, t.user_id, t.expires_at, t.used_at, u.is_active, u.role
          FROM ops.password_reset_tokens t
          JOIN ops.users u ON u.id = t.user_id
          WHERE t.token_hash = $1
@@ -222,7 +246,10 @@ export function createAuthRouter() {
            WHERE id = $1`,
           [row.user_id, passwordHash]
         );
-        await pool.query(`UPDATE ops.password_reset_tokens SET used_at = now() WHERE id = $1`, [row.id]);
+        await pool.query(
+          `UPDATE ops.password_reset_tokens SET used_at = now() WHERE user_id = $1 AND used_at IS NULL`,
+          [row.user_id]
+        );
         await pool.query(`UPDATE ops.sessions SET revoked_at = now() WHERE user_id = $1 AND revoked_at IS NULL`, [
           row.user_id
         ]);
@@ -238,7 +265,7 @@ export function createAuthRouter() {
         userAgent: requestUserAgent(req)
       });
       clearSessionCookies(res);
-      return res.json({ ok: true });
+      return res.json({ ok: true, role: row.role || null });
     } catch (err) {
       return next(err);
     }
