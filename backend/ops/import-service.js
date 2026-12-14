@@ -12,6 +12,7 @@ import { interpretRecords } from "./import-interpret.js";
 import { foldMatchText } from "./import-match.js";
 import { IMPORT_FIELDS, mappedRecord, normalizeMapping, suggestMapping } from "./import-mapping.js";
 import { enrichImportPreview } from "./import-preview-analysis.js";
+import { formatImportAssignmentError } from "./import-guide-policy.js";
 import { parseReservationText } from "./import-text.js";
 import {
   CHANNEL_PENDING_LABEL,
@@ -582,7 +583,11 @@ export async function commitImportJob(client, actor, id, body = {}, deps = {}) {
   const analyzed = await previewFromStats(client, job, ctx);
   const plan = buildCommitPlan(analyzed.rows, analyzed.groups, stats.groupDecisions || {});
   if (!plan.canCommit) {
-    throw fail(409, plan.blockers[0] || "Hay registros pendientes de revisión.");
+    const message = plan.blockers[0] || "Hay registros pendientes de revisión.";
+    const match = String(message).match(/^Fila (\d+)/);
+    const row = analyzed.rows.find((item) => Number(item.line) === Number(match?.[1]));
+    if (row) throw formatImportAssignmentError({ message, warnings: row.responsible?.issues }, row);
+    throw fail(409, message);
   }
   let executed;
   try {

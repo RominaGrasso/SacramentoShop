@@ -15,7 +15,15 @@ import { requireOpsSession, requireRole } from "./session.js";
 
 function sendError(res, err) {
   const status = err.statusCode || 500;
-  return res.status(status).json({ error: status === 500 ? "Error interno." : err.message });
+  const body = { error: status === 500 ? "Error interno." : err.message };
+  if (err.code) body.code = err.code;
+  if (err.line != null) body.line = err.line;
+  if (err.customerName) body.customerName = err.customerName;
+  if (err.activityName) body.activityName = err.activityName;
+  if (err.guideName) body.guideName = err.guideName;
+  if (err.reasons) body.reasons = err.reasons;
+  if (err.warnings) body.warnings = err.warnings;
+  return res.status(status).json(body);
 }
 
 function withTx(handler) {
