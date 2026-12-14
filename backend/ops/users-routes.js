@@ -135,7 +135,7 @@ export function createUsersRouter() {
         [user.id, hashToken(resetToken)]
       );
       const resetUrl = resetPasswordUrl(resetToken);
-      const mail = await sendInviteEmail({ to: email, resetUrl });
+      const mail = await sendInviteEmail({ to: email, resetUrl, role, firstName });
       await logSecurityEvent({
         eventType: "user_created",
         userId: user.id,
