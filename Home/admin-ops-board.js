@@ -29,6 +29,7 @@
       credentials: "include",
       headers: api().apiHeaders()
     });
+    api().captureCsrfFromResponse?.(res);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(data.error || `Error ${res.status}`);

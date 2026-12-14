@@ -195,7 +195,8 @@ export async function requireOpsSession(req, res, next) {
         return res.status(403).json({ error: "CSRF inválido." });
       }
     }
-    await touchAndMaybeRotate(req, res, loaded);
+    const { csrf } = await touchAndMaybeRotate(req, res, loaded);
+    if (csrf) res.setHeader("X-CSRF-Token", csrf);
     req.opsUser = publicUser(loaded.row);
     req.opsSession = loaded;
     return next();

@@ -987,9 +987,10 @@ async function insertItem(client, actor, reservation, raw) {
         tentative_range_start, tentative_range_end, duration_minutes, passenger_count, passenger_count_pending,
         adult_count, child_count, meeting_point, pickup_point, currency, pricing_kind, unit_amount,
         discount_amount, sale_amount, cost_amount, commission_amount, notes, assignment_ops_status,
-        requested_date, requested_time, start_location_kind, ops_status, responsible_kind, cost_currency
+        requested_date, requested_time, start_location_kind, ops_status, responsible_kind, cost_currency,
+        import_original
      ) VALUES (
-        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30
      ) RETURNING *`,
     [
       reservation.id,
@@ -1020,7 +1021,8 @@ async function insertItem(client, actor, reservation, raw) {
       item.start_location_kind,
       item.ops_status,
       item.responsible_kind,
-      costCurrency(raw.costCurrency)
+      costCurrency(raw.costCurrency),
+      raw.importOriginal && typeof raw.importOriginal === "object" ? raw.importOriginal : null
     ]
   );
   await logReservationEvent(client, {
@@ -1798,18 +1800,27 @@ export async function listReservations(client, query) {
 
 export async function listActiveGuides(client) {
   const result = await client.query(
-    `SELECT id, display_name FROM ops.guides WHERE is_active = true ORDER BY display_name`
+    `SELECT id, display_name, first_name, last_name FROM ops.guides WHERE is_active = true ORDER BY display_name`
   );
   return result.rows.map((row) => ({
     id: row.id,
     name: row.display_name,
+    first_name: row.first_name,
+    last_name: row.last_name,
     kind: "guide"
   }));
 }
 
 export async function listActiveProviders(client) {
-  const result = await client.query(`SELECT id, name FROM ops.providers WHERE is_active AND collaboration IN ('service','both') ORDER BY name`);
-  return result.rows.map((row) => ({ id: row.id, name: row.name, kind: "provider" }));
+  const result = await client.query(
+    `SELECT id, name, contact_name FROM ops.providers WHERE is_active AND collaboration IN ('service','both') ORDER BY name`
+  );
+  return result.rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    contact_name: row.contact_name,
+    kind: "provider"
+  }));
 }
 
 function guideCollectionInstruction(reservation, guideId) {
@@ -2747,10 +2758,89 @@ export async function findCompatibleDepartures(client, raw, { exceptItemId = nul
      ORDER BY d.created_at, d.id`,
     [activityId, item.language, item.requested_start, exceptItemId, excludedDepartureId, REGULAR_WALKING_SLUG]
   );
+  return shapeCompatibleDepartures(result.rows, item);
+}
+
+const COMPATIBLE_DEPARTURES_SELECT = `SELECT d.*, a.name AS activity_name,
+            lead.guide_id, lead.guide_name, lead.guide_active, lead.guide_languages, lead.guide_activity_ok,
+            primary_provider.provider_id, primary_provider.provider_name,
+            primary_provider.provider_active, primary_provider.provider_collaboration,
+            COALESCE(occupancy.passengers, 0)::int AS occupied,
+            COALESCE(occupancy.reservations, 0)::int AS reservation_count,
+            locations.meeting_points, locations.pickup_points, locations.start_kinds
+     FROM ops.departures d
+     JOIN ops.activities a ON a.id = d.activity_id
+     LEFT JOIN LATERAL (
+       SELECT da.guide_id, g.display_name AS guide_name, g.is_active AS guide_active,
+              g.languages AS guide_languages,
+              EXISTS (
+                SELECT 1 FROM ops.guide_activities ga
+                WHERE ga.guide_id = g.id AND ga.activity_id = d.activity_id
+              ) AS guide_activity_ok
+       FROM ops.departure_assignments da JOIN ops.guides g ON g.id = da.guide_id
+       WHERE da.departure_id = d.id AND da.superseded_at IS NULL AND da.assignment_role = 'lead'
+         AND da.assignment_status IN ('proposed', 'accepted') LIMIT 1
+     ) lead ON true
+     LEFT JOIN LATERAL (
+       SELECT dp.provider_id, p.name AS provider_name, p.is_active AS provider_active,
+              p.collaboration AS provider_collaboration
+       FROM ops.departure_providers dp JOIN ops.providers p ON p.id = dp.provider_id
+       WHERE dp.departure_id = d.id AND (
+         dp.is_complementary = false OR EXISTS (
+           SELECT 1 FROM ops.reservation_items primary_item
+           WHERE primary_item.departure_id=d.id AND primary_item.cancelled_at IS NULL
+             AND primary_item.responsible_provider_id=dp.provider_id
+         )
+       )
+       ORDER BY dp.is_complementary, dp.id LIMIT 1
+     ) primary_provider ON true
+     LEFT JOIN LATERAL (
+       SELECT COALESCE(SUM(CASE WHEN i.adult_count IS NOT NULL OR i.child_count IS NOT NULL
+                    THEN COALESCE(i.adult_count,0)+COALESCE(i.child_count,0)
+                    ELSE COALESCE(i.passenger_count,0) END),0) AS passengers,
+              count(DISTINCT i.reservation_id) AS reservations
+       FROM ops.reservation_items i JOIN ops.reservations r ON r.id = i.reservation_id
+       WHERE i.departure_id = d.id AND i.cancelled_at IS NULL AND r.booking_status <> 'cancelled'
+     ) occupancy ON true
+     LEFT JOIN LATERAL (
+       SELECT array_remove(array_agg(DISTINCT NULLIF(btrim(i.meeting_point),'')), NULL) AS meeting_points,
+              array_remove(array_agg(DISTINCT NULLIF(btrim(i.pickup_point),'')), NULL) AS pickup_points,
+              array_remove(array_agg(DISTINCT i.start_location_kind), NULL) AS start_kinds
+       FROM ops.reservation_items i
+       WHERE i.departure_id = d.id AND i.cancelled_at IS NULL
+     ) locations ON true`;
+
+const COMPATIBLE_DEPARTURES_PREDICATE = `d.starts_at_is_tentative = false AND d.status IN ('scheduled', 'confirmed')
+       AND d.starts_at >= now()
+       AND (
+         NOT EXISTS (SELECT 1 FROM ops.reservation_items any_item WHERE any_item.departure_id=d.id)
+         OR EXISTS (
+           SELECT 1 FROM ops.reservation_items active_item
+           JOIN ops.reservations active_reservation ON active_reservation.id=active_item.reservation_id
+           WHERE active_item.departure_id=d.id AND active_item.cancelled_at IS NULL
+             AND active_reservation.booking_status <> 'cancelled'
+             AND active_item.ops_status NOT IN ('completed','no_show','cancelled')
+         )
+       )
+       AND NOT EXISTS (
+         SELECT 1 FROM ops.reservation_items closed
+         WHERE closed.departure_id = d.id AND closed.cancelled_at IS NULL
+           AND closed.ops_status IN ('completed', 'no_show', 'cancelled')
+       )
+       AND NOT EXISTS (
+         SELECT 1
+         FROM ops.reservation_items private_item
+         JOIN ops.reservations private_reservation ON private_reservation.id = private_item.reservation_id
+         JOIN ops.channels private_channel ON private_channel.id = private_reservation.channel_id
+         WHERE private_item.departure_id = d.id AND private_item.cancelled_at IS NULL
+           AND a.slug = $4 AND private_channel.code = 'viator'
+       )`;
+
+function shapeCompatibleDepartures(rows, item) {
   const added = paxFromItem(item);
   if (added == null) return [];
-  return result.rows.filter((departure) => {
-    if (departure.capacity != null && added != null && departure.occupied + added > departure.capacity) return false;
+  return rows.filter((departure) => {
+    if (departure.capacity != null && departure.occupied + added > departure.capacity) return false;
     if (departure.guide_id && !departure.guide_active) return false;
     if (departure.guide_id && (!departure.guide_activity_ok ||
         !Array.isArray(departure.guide_languages) || !departure.guide_languages.includes(item.language))) return false;
@@ -2780,13 +2870,76 @@ export async function findCompatibleDepartures(client, raw, { exceptItemId = nul
       capacity: departure.capacity,
       currentPassengers: departure.occupied,
       newPassengers: added,
-      totalPassengers: added == null ? null : departure.occupied + added,
+      totalPassengers: departure.occupied + added,
       reservationCount: departure.reservation_count,
       responsibleKind: departure.guide_id ? "guide" : departure.provider_id ? "provider" : "pending",
       responsibleId: departure.guide_id || departure.provider_id || null,
       responsibleName: departure.guide_name || departure.provider_name || null,
       warnings
     };
+  });
+}
+
+function slotKey(activityId, language, startsAt) {
+  const ms = startsAt instanceof Date ? startsAt.getTime() : Date.parse(startsAt);
+  return `${activityId}|${language}|${Number.isFinite(ms) ? ms : String(startsAt)}`;
+}
+
+/** One Neon round-trip for many import rows. Same filters as findCompatibleDepartures without exceptItemId. */
+export async function findCompatibleDeparturesMany(client, raws = [], catalog = []) {
+  if (!raws.length) return [];
+  const catalogById = new Map((catalog || []).map((item) => [String(item.id), item]));
+  const missingIds = [...new Set(raws.map((raw) => raw?.activityId || raw?.activity_id).filter(Boolean))]
+    .filter((id) => !catalogById.has(String(id)))
+    .filter((id) => /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(String(id)));
+  if (missingIds.length) {
+    const { rows } = await client.query(`SELECT * FROM ops.activities WHERE id = ANY($1::uuid[])`, [missingIds]);
+    for (const row of rows) catalogById.set(String(row.id), row);
+  }
+  const prepared = raws.map((raw) => {
+    const activityId = raw?.activityId || raw?.activity_id;
+    const activity = catalogById.get(String(activityId));
+    const channelCode = raw?.channelCode || raw?.channel_code;
+    if (!activity || effectiveOperationKind(activity, channelCode) !== "regular") return { hits: [] };
+    const item = raw?.activity_id ? raw : {
+      activity_id: activityId,
+      language: raw.language,
+      requested_start: raw.requested_start,
+      requested_start_is_tentative: raw.requested_start_is_tentative,
+      passenger_count: raw.passenger_count,
+      meeting_point: raw.meeting_point,
+      pickup_point: raw.pickup_point,
+      start_location_kind: raw.start_location_kind
+    };
+    if (!item.requested_start || item.requested_start_is_tentative || !item.language) return { hits: [] };
+    return { item, activityId: activity.id };
+  });
+  const needed = prepared.filter((entry) => entry.item);
+  if (!needed.length) return prepared.map((entry) => entry.hits || []);
+  const activityIds = needed.map((entry) => entry.activityId);
+  const languages = needed.map((entry) => entry.item.language);
+  const starts = needed.map((entry) => entry.item.requested_start);
+  const result = await client.query(
+    `${COMPATIBLE_DEPARTURES_SELECT}
+     WHERE (d.activity_id, d.language, d.starts_at) IN (
+       SELECT u.activity_id, u.language, u.starts_at
+       FROM unnest($1::uuid[], $2::text[], $3::timestamptz[]) AS u(activity_id, language, starts_at)
+     )
+       AND ${COMPATIBLE_DEPARTURES_PREDICATE}
+     ORDER BY d.created_at, d.id`,
+    [activityIds, languages, starts, REGULAR_WALKING_SLUG]
+  );
+  const grouped = new Map();
+  for (const row of result.rows) {
+    const key = slotKey(row.activity_id, row.language, row.starts_at);
+    const list = grouped.get(key) || [];
+    list.push(row);
+    grouped.set(key, list);
+  }
+  return prepared.map((entry) => {
+    if (!entry.item) return entry.hits || [];
+    const rows = grouped.get(slotKey(entry.activityId, entry.item.language, entry.item.requested_start)) || [];
+    return shapeCompatibleDepartures(rows, entry.item);
   });
 }
 

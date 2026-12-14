@@ -191,6 +191,7 @@ app.use(
     credentials: true,
     /** Cookie CSRF + Bearer legacy JWT (GitHub Pages / dual-run). */
     allowedHeaders: ["Content-Type", "Authorization", "X-CSRF-Token"],
+    exposedHeaders: ["X-CSRF-Token"],
     methods: ["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"]
   })
 );

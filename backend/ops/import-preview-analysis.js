@@ -1,8 +1,9 @@
-import { montevideoInstant } from "./guide-availability.js";
-import { intervalsOverlap, guideQualification } from "./responsible-operations.js";
+import { availabilityForInterval, montevideoInstant } from "./guide-availability.js";
+import { intervalsOverlap, guideQualification, languageCompatible, guideLanguageCodes } from "./responsible-operations.js";
 import {
   effectiveOperationKind,
   findCompatibleDepartures,
+  findCompatibleDeparturesMany,
   findGuideRecommendations,
   paxFromItem,
   sameCustomerIdentity
@@ -225,8 +226,14 @@ function assigneesCompatible(a, b) {
 }
 
 function sameExperience(record, existing) {
+  if (record.activitySlug && existing.activity_slug) return record.activitySlug === existing.activity_slug;
   if (record.activityId && existing.activity_id) return String(record.activityId) === String(existing.activity_id);
   return fold(record.experienceRaw || record.activityName) === fold(existing.activity_name);
+}
+
+function sameImportedExperience(a, b) {
+  if (a.activityId && b.activityId) return String(a.activityId) === String(b.activityId);
+  return fold(a.experienceRaw || a.activityName) === fold(b.experienceRaw || b.activityName);
 }
 
 function possibleMatch(record, existing) {
@@ -336,10 +343,7 @@ export function classifyDuplicates(rows, existingItems, channel) {
       if (otherIndex === index) return false;
       if (trimRef(other.record.externalRef)) return false;
       if (fold(other.record.customerName) !== fold(record.customerName)) return false;
-      if (record.activityId && other.record.activityId && String(record.activityId) !== String(other.record.activityId)) {
-        return false;
-      }
-      if (!record.activityId && fold(other.record.experienceRaw) !== fold(record.experienceRaw)) return false;
+      if (!sameImportedExperience(record, other.record)) return false;
       if (record.activityDate && other.record.activityDate && record.activityDate !== other.record.activityDate) return false;
       if (record.activityTime && other.record.activityTime && record.activityTime !== other.record.activityTime) return false;
       if (record.passengerCount != null && other.record.passengerCount != null &&
@@ -505,6 +509,114 @@ function catalogDuration(catalog, activityId) {
   return activity?.default_duration_minutes ?? activity?.defaultDurationMinutes ?? null;
 }
 
+function publicCatalogActivity(catalog, record) {
+  if (record.pendingOperational) return false;
+  const activity = (catalog || []).find((item) => String(item.id) === String(record.activityId));
+  return Boolean(activity?.is_public_catalog);
+}
+
+async function loadGuideBoard(client, rows = []) {
+  const dates = [...new Set(rows.map((row) => row.record?.activityDate).filter(Boolean))];
+  const { rows: [pack] } = await client.query(
+    `SELECT
+       (SELECT json_agg(g) FROM (
+          SELECT id, display_name, is_active, languages, usual_availability FROM ops.guides
+        ) g) AS guides,
+       (SELECT json_agg(x) FROM (
+          SELECT ga.guide_id, ga.activity_id, a.slug
+          FROM ops.guide_activities ga
+          JOIN ops.activities a ON a.id = ga.activity_id
+          UNION
+          SELECT gc.guide_id, gc.activity_id, a.slug
+          FROM ops.guide_capabilities gc
+          JOIN ops.activities a ON a.id = gc.activity_id
+        ) x) AS caps,
+       (SELECT json_agg(x) FROM (
+          SELECT guide_id, array_agg(DISTINCT language) AS languages
+          FROM ops.guide_capabilities
+          GROUP BY guide_id
+        ) x) AS cap_langs,
+       (SELECT json_agg(x) FROM (
+          SELECT guide_id, kind, starts_at AS "startsAt", ends_at AS "endsAt" FROM ops.guide_availability
+        ) x) AS exceptions,
+       (SELECT json_agg(x) FROM (
+          SELECT da.guide_id, d.starts_at, COALESCE(d.duration_minutes, a.default_duration_minutes) AS duration_minutes
+          FROM ops.departure_assignments da
+          JOIN ops.departures d ON d.id = da.departure_id
+          JOIN ops.activities a ON a.id = d.activity_id
+          WHERE da.superseded_at IS NULL AND da.assignment_status IN ('accepted','proposed')
+            AND d.status NOT IN ('cancelled','completed') AND d.starts_at IS NOT NULL
+            AND (
+              cardinality($1::date[]) = 0
+              OR (d.starts_at AT TIME ZONE 'America/Montevideo')::date = ANY($1::date[])
+            )
+        ) x) AS assigned`,
+    [dates]
+  );
+  const langsByGuide = new Map(
+    (pack?.cap_langs || []).map((row) => [String(row.guide_id), guideLanguageCodes(row.languages)])
+  );
+  const byGuideCaps = new Map();
+  for (const row of pack?.caps || []) {
+    const current = byGuideCaps.get(String(row.guide_id)) || { ids: new Set(), slugs: new Set() };
+    current.ids.add(String(row.activity_id));
+    if (row.slug) current.slugs.add(row.slug);
+    byGuideCaps.set(String(row.guide_id), current);
+  }
+  const byGuideEx = new Map();
+  for (const row of pack?.exceptions || []) {
+    const list = byGuideEx.get(String(row.guide_id)) || [];
+    list.push(row);
+    byGuideEx.set(String(row.guide_id), list);
+  }
+  return {
+    guides: new Map((pack?.guides || []).map((row) => {
+      const id = String(row.id);
+      const languages = [...new Set([...guideLanguageCodes(row.languages), ...(langsByGuide.get(id) || [])])];
+      return [id, { ...row, languages }];
+    })),
+    caps: byGuideCaps,
+    exceptions: byGuideEx,
+    assigned: pack?.assigned || []
+  };
+}
+
+function evaluateExplicitGuide(board, record, catalog) {
+  const issues = [];
+  const guide = board.guides.get(String(record.assignee.id));
+  if (!guide) {
+    return { conflict: true, issues: ["El guía seleccionado ya no existe."] };
+  }
+  if (!guide.is_active) issues.push(`${guide.display_name} no está activo.`);
+  if (publicCatalogActivity(catalog, record)) {
+    const caps = board.caps.get(String(guide.id));
+    const ok = caps && (caps.ids.has(String(record.activityId)) || (record.activitySlug && caps.slugs.has(record.activitySlug)));
+    if (!ok) issues.push(`${guide.display_name} no está habilitado para esta actividad.`);
+  }
+  if (record.language && !languageCompatible(guide.languages, record.language)) {
+    issues.push(`${guide.display_name} no tiene configurado el idioma requerido.`);
+  }
+  const start = montevideoInstant(record.activityDate, record.activityTime);
+  const minutes = catalogDuration(catalog, record.activityId) || 120;
+  if (start && record.activityTime) {
+    const availability = availabilityForInterval(
+      guide.usual_availability,
+      board.exceptions.get(String(guide.id)) || [],
+      start,
+      minutes
+    );
+    if (availability.state === "unavailable") {
+      issues.push(`${guide.display_name} no está disponible durante todo el intervalo solicitado.`);
+    }
+    const overlap = (board.assigned || []).some((row) =>
+      String(row.guide_id) === String(guide.id) &&
+      intervalsOverlap(start, minutes, row.starts_at, row.duration_minutes)
+    );
+    if (overlap) issues.push(`${guide.display_name} tiene otra actividad superpuesta.`);
+  }
+  return { conflict: issues.length > 0, issues, guide };
+}
+
 export async function enrichImportPreview(client, rows, context, options = {}) {
   const channel = context.channel;
   const existingItems = options.existingItems ?? await loadExistingForImport(client, rows, channel);
@@ -514,16 +626,43 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
   const findGuides = options.findGuideRecommendations || findGuideRecommendations;
 
   const departureMatches = [];
+  const departureCache = new Map();
+  const pendingKeys = [];
+  const pendingPayloads = [];
+  const pendingSeen = new Set();
+  for (const [index, row] of rows.entries()) {
+    if (!canProposeGrouping(row.record, channel?.code) || duplicates[index]?.kind === "exact_duplicate") {
+      continue;
+    }
+    const cacheKey = `${groupingKey(row.record)}|${row.record.channelCode || channel?.code || ""}`;
+    if (pendingSeen.has(cacheKey)) continue;
+    pendingSeen.add(cacheKey);
+    pendingKeys.push(cacheKey);
+    pendingPayloads.push(departurePayload(row.record));
+  }
+  if (options.findCompatibleDepartures) {
+    for (const [index, cacheKey] of pendingKeys.entries()) {
+      try {
+        departureCache.set(cacheKey, await findDepartures(client, pendingPayloads[index]));
+      } catch {
+        departureCache.set(cacheKey, []);
+      }
+    }
+  } else if (pendingPayloads.length) {
+    try {
+      const batched = await findCompatibleDeparturesMany(client, pendingPayloads, context.catalog);
+      pendingKeys.forEach((cacheKey, index) => departureCache.set(cacheKey, batched[index] || []));
+    } catch {
+      pendingKeys.forEach((cacheKey) => departureCache.set(cacheKey, []));
+    }
+  }
   for (const row of rows) {
     if (!canProposeGrouping(row.record, channel?.code) || duplicates[rows.indexOf(row)]?.kind === "exact_duplicate") {
       departureMatches.push([]);
       continue;
     }
-    try {
-      departureMatches.push(await findDepartures(client, departurePayload(row.record)));
-    } catch {
-      departureMatches.push([]);
-    }
+    const cacheKey = `${groupingKey(row.record)}|${row.record.channelCode || channel?.code || ""}`;
+    departureMatches.push(departureCache.get(cacheKey) || []);
   }
 
   const departureGroups = [];
@@ -583,6 +722,8 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
     }
   }
 
+  const useInjectedGuides = Boolean(options.findGuideRecommendations);
+  const board = useInjectedGuides ? null : await loadGuideBoard(client, rows);
   const responsibleByLine = [];
   for (const [index, row] of rows.entries()) {
     const record = row.record;
@@ -613,21 +754,40 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
     }
 
     if (explicit?.unmatched) {
-      source = "conflict";
-      issues.push(`No se reconoció al responsable indicado (${explicit.name}).`);
-      responsibleByLine.push({ source, explicit, existing, suggested, issues, historical, requiresGuide: true });
+      source = "pending";
+      issues.push(explicit.reason || `No se reconoció a ${explicit.name}. Se importará sin asignación.`);
+      responsibleByLine.push({
+        source,
+        explicit: null,
+        unmatchedName: explicit.name,
+        existing,
+        suggested,
+        issues,
+        historical,
+        requiresGuide: true
+      });
       continue;
     }
 
     if (historical) {
       source = explicit ? "explicit" : existing ? "existing_departure" : "pending";
       if (explicit?.id && explicit.kind === "guide") {
-        const person = await loadPerson(client, explicit);
+        const person = board?.guides.get(String(explicit.id)) || await loadPerson(client, explicit);
         if (!person) issues.push("El responsable histórico indicado no existe.");
         else {
           if (!person.is_active) issues.push("El responsable histórico no está activo. Conservarlo y revisar.");
-          const qualification = await guideQualification(client, person, record.activityId, record.language);
-          issues.push(...qualification.issues.map((issue) => `${issue} Revisar sin reasignar.`));
+          if (board) {
+            const caps = board.caps.get(String(person.id));
+            const activityOk = Boolean(caps && (
+              caps.ids.has(String(record.activityId)) || (record.activitySlug && caps.slugs.has(record.activitySlug))
+            ));
+            const languageOk = !record.language || languageCompatible(person.languages, record.language);
+            if (!activityOk) issues.push("La experiencia no figura entre las capacidades del guía. Revisar sin reasignar.");
+            if (record.language && !languageOk) issues.push("El idioma requerido no figura entre los idiomas del guía. Revisar sin reasignar.");
+          } else {
+            const qualification = await guideQualification(client, person, record.activityId, record.language);
+            issues.push(...qualification.issues.map((issue) => `${issue} Revisar sin reasignar.`));
+          }
         }
       }
       responsibleByLine.push({ source, explicit, existing, suggested, issues, historical: true, requiresGuide: true });
@@ -635,21 +795,28 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
     }
 
     if (explicit?.id && explicit.kind === "guide") {
-      const advice = await findGuides(client, {
-        ...departurePayload(record),
-        activityId: record.activityId,
-        duration_minutes: catalogDuration(context.catalog, record.activityId),
-        guideAssignment: `guide:${explicit.id}`,
-        language: record.language
-      });
-      const availabilityIssues = (advice.selectedIssues || []).filter((issue) =>
-        !issue.includes("no tiene un guía seleccionado")
-      );
-      issues.push(...availabilityIssues);
-      source = advice.selectedCompatible ? "explicit" : (availabilityIssues.length ? "conflict" : "explicit");
-      suggested = advice.alternatives?.[0]
-        ? { id: advice.alternatives[0].guideId, name: advice.alternatives[0].name, kind: "guide" }
-        : null;
+      if (useInjectedGuides) {
+        const advice = await findGuides(client, {
+          ...departurePayload(record),
+          activityId: record.activityId,
+          duration_minutes: catalogDuration(context.catalog, record.activityId),
+          guideAssignment: `guide:${explicit.id}`,
+          language: record.language
+        });
+        const availabilityIssues = (advice.selectedIssues || []).filter((issue) =>
+          !issue.includes("no tiene un guía seleccionado") &&
+          !issue.includes("falta una duración válida")
+        );
+        issues.push(...availabilityIssues);
+        source = availabilityIssues.length ? "conflict" : "explicit";
+        suggested = advice.alternatives?.[0]
+          ? { id: advice.alternatives[0].guideId, name: advice.alternatives[0].name, kind: "guide" }
+          : null;
+      } else {
+        const evaluated = evaluateExplicitGuide(board, record, context.catalog);
+        issues.push(...evaluated.issues);
+        source = evaluated.conflict ? "conflict" : "explicit";
+      }
       if (existing && !assigneesCompatible(explicit, existing)) {
         source = "conflict";
         issues.push("El responsable indicado no coincide con el de la salida existente.");
@@ -680,7 +847,7 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
       continue;
     }
 
-    if (record.activityId && record.language && record.activityDate && record.activityTime && duplicate?.kind === "new") {
+    if (useInjectedGuides && record.activityId && record.language && record.activityDate && record.activityTime && duplicate?.kind === "new") {
       const advice = await findGuides(client, {
         ...departurePayload(record),
         activityId: record.activityId,
@@ -743,7 +910,10 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
       reviewReasons.push("Misma referencia comercial con otra experiencia. No se trata como duplicado.");
     }
     if (grouping?.blocked) reviewReasons.push(grouping.blockedReason);
-    if (responsible.source === "conflict" || responsible.issues.length) reviewReasons.push(...responsible.issues);
+    if (responsible.source === "conflict") reviewReasons.push(...responsible.issues);
+    else if (responsible.issues.length) {
+      /* Recognition warnings stay on the row but do not block optional assignment. */
+    }
     if (duplicate.differences.length) {
       reviewReasons.push(
         ...duplicate.differences.map((diff) => `Difiere ${diff.label}: archivo ${diff.imported}, existente ${diff.existing}.`)
@@ -773,7 +943,12 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
         pendingReview,
         channelPending: !row.record.channelCode
       }),
-      detailLines: uniqueDetails(reviewReasons, duplicate, grouping, responsible)
+      detailLines: uniqueDetails(
+        [...reviewReasons, ...(row.warnings || []), ...(responsible.unmatchedName ? responsible.issues : [])],
+        duplicate,
+        grouping,
+        responsible
+      )
     };
   });
 
@@ -826,6 +1001,11 @@ function uniqueDetails(reasons, duplicate, grouping, responsible) {
   }
   if (responsible.suggested && responsible.source !== "explicit") {
     lines.push(`Sugerencia: ${responsible.suggested.name}.`);
+  }
+  if (responsible.unmatchedName) {
+    lines.push(responsible.issues?.[0] || `No se reconoció a ${responsible.unmatchedName}.`);
+  } else if (responsible.source === "conflict" && responsible.issues?.length) {
+    lines.push(...responsible.issues);
   }
   return [...new Set(lines.filter(Boolean))];
 }

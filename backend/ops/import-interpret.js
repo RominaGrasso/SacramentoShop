@@ -1,12 +1,14 @@
 import { CHANNEL_PENDING_LABEL, effectiveOperationKind } from "./reservation-service.js";
 import { BOOKING_STATUSES, ITEM_OPS_STATUSES } from "./reservation-states.js";
+import { foldMatchText, matchCatalog, matchPerson } from "./import-match.js";
+import { findOperationalActivity, originalImportPayload } from "./import-operational-activity.js";
 
 const TZ = "America/Montevideo";
 const LANGS = { es: "es", en: "en", pt: "pt" };
 const CURRENCIES = new Set(["USD", "UYU", "EUR", "GBP"]);
 
 function fold(value) {
-  return String(value || "")
+  return foldMatchText(value) || String(value || "")
     .trim()
     .toLowerCase()
     .normalize("NFD")
@@ -152,6 +154,7 @@ function parseBookingStatus(value) {
     draft: "draft",
     pendiente: "pending_confirmation",
     pending: "pending_confirmation",
+    pending_confirmation: "pending_confirmation",
     confirmada: "confirmed",
     confirmed: "confirmed",
     realizada: "completed",
@@ -163,6 +166,7 @@ function parseBookingStatus(value) {
     noshow: "no_show"
   };
   if (map[text] && BOOKING_STATUSES.includes(map[text])) return map[text];
+  if (/\bcancel/.test(text) && !/\bno\s+cancel/.test(text)) return "cancelled";
   return { unmatched: String(value).trim() };
 }
 
@@ -180,10 +184,12 @@ function parseOpsStatus(value) {
     noshow: "no_show",
     cancelada: "cancelled",
     cancelled: "cancelled",
+    canceled: "cancelled",
     revision: "pending_review",
     review: "pending_review"
   };
   if (map[text] && ITEM_OPS_STATUSES.includes(map[text])) return map[text];
+  if (/\bcancel/.test(text) && !/\bno\s+cancel/.test(text)) return "cancelled";
   return { unmatched: String(value).trim() };
 }
 
@@ -194,31 +200,15 @@ function parseCurrency(value) {
   return { unmatched: String(value).trim() };
 }
 
-function matchCatalog(name, catalog) {
-  if (!name) return undefined;
-  const needle = fold(name);
-  const exact = catalog.filter((item) => fold(item.name) === needle || fold(item.slug) === needle);
-  if (exact.length === 1) return exact[0];
-  const partial = catalog.filter((item) => fold(item.name).includes(needle) || needle.includes(fold(item.name)));
-  if (partial.length === 1) return partial[0];
-  return { unmatched: name };
-}
-
-function matchPerson(name, people) {
-  if (!name) return undefined;
-  const needle = fold(name);
-  const exact = people.filter((item) => fold(item.name) === needle);
-  if (exact.length === 1) return { id: exact[0].id, name: exact[0].name, kind: exact[0].kind };
-  return { name, unmatched: true };
-}
 
 function cellLooksLikeFormula(value) {
   return typeof value === "string" && /^[=+@-]/.test(value.trim());
 }
 
-export function interpretMappedRow(raw, { channel, catalog, guides, providers }) {
+export function interpretMappedRow(raw, { channel, catalog, guides, providers, aliases = {} }) {
   const errors = [];
   const missing = [];
+  const warnings = [];
   const record = {
     customerName: raw.customerName,
     phone: raw.phone,
@@ -245,7 +235,15 @@ export function interpretMappedRow(raw, { channel, catalog, guides, providers })
     notes: raw.notes,
     amount: undefined,
     currency: undefined,
-    commission: undefined
+    commission: undefined,
+    amountRaw: raw.amount,
+    amountGrossRaw: raw.amountGross,
+    amountNetRaw: raw.amountNet,
+    commissionRaw: raw.commission,
+    currencyRaw: raw.currency,
+    assigneeRaw: raw.assignee,
+    providerRaw: undefined,
+    pendingOperational: false
   };
 
   if (Array.isArray(raw.review)) {
@@ -278,17 +276,27 @@ export function interpretMappedRow(raw, { channel, catalog, guides, providers })
   else if (pax) record.passengerCount = pax.value;
 
   const language = parseLanguage(raw.language);
-  if (language?.unmatched) missing.push("Idioma no reconocido.");
+  if (language?.unmatched) warnings.push("Idioma no reconocido. Se puede completar después.");
   else if (language) record.language = language;
   else if (LANGS[fold(raw.language)]) record.language = LANGS[fold(raw.language)];
 
-  const activity = matchCatalog(raw.experience, catalog);
-  if (activity?.unmatched) missing.push("La experiencia no coincide con el catálogo.");
-  else if (activity) {
+  const activity = matchCatalog(raw.experience, catalog, aliases.experiences)
+    || findOperationalActivity(catalog, raw.experience);
+  if (activity && !activity.unmatched) {
     record.activityId = activity.id;
     record.activityName = activity.name;
     record.activitySlug = activity.slug;
     record.modalityEffective = effectiveOperationKind(activity, channel?.code);
+    record.isPublicCatalog = activity.is_public_catalog === true;
+    if (activity.slug && String(raw.experience || "").trim() === activity.slug) {
+      record.experienceRaw = activity.name;
+    }
+  } else if (raw.experience) {
+    record.activityName = String(raw.experience).trim();
+    record.pendingOperational = true;
+    if (activity?.candidates?.length) {
+      warnings.push(`Hay más de una actividad con un nombre parecido (${activity.candidates.join("; ")}). Se conservará el nombre del archivo.`);
+    }
   }
 
   const modality = parseModality(raw.modality);
@@ -296,16 +304,28 @@ export function interpretMappedRow(raw, { channel, catalog, guides, providers })
   else if (modality) record.modalityCsv = modality;
 
   const booking = parseBookingStatus(raw.bookingStatus);
-  if (booking?.unmatched) missing.push("Estado de reserva no reconocido.");
+  if (booking?.unmatched) warnings.push("Estado de reserva no reconocido. Se omite el valor.");
   else if (booking) record.bookingStatus = booking;
 
   const ops = parseOpsStatus(raw.opsStatus);
-  if (ops?.unmatched) missing.push("Estado operativo no reconocido.");
+  if (ops?.unmatched) warnings.push("Estado operativo no reconocido. Se omite el valor.");
   else if (ops) record.opsStatus = ops;
+  if (record.bookingStatus === "cancelled" && !record.opsStatus) record.opsStatus = "cancelled";
+  if (record.opsStatus === "cancelled" && !record.bookingStatus) record.bookingStatus = "cancelled";
 
-  if (raw.assignee) {
-    const matched = matchPerson(raw.assignee, [...guides, ...providers]);
+  if (raw.assigneeId) {
+    const [kind, id] = String(raw.assigneeId).split(":");
+    const people = kind === "provider" ? providers : guides;
+    const hit = people.find((person) => String(person.id) === String(id) && (!kind || person.kind === kind));
+    record.assignee = hit ? { id: hit.id, name: hit.name, kind: hit.kind, autoAssigned: false } : undefined;
+    if (!hit) warnings.push("El guía elegido no está activo.");
+  } else if (raw.assignee) {
+    const matched = matchPerson(raw.assignee, guides, aliases.assignees);
     record.assignee = matched ? { ...matched, autoAssigned: false } : undefined;
+    if (matched?.unmatched) {
+      record.providerRaw = matched.name;
+      warnings.push(matched.reason || `No se reconoció a ${matched.name}. Se importará sin guía.`);
+    }
   }
 
   const cash = fold(raw.cashToGuide);
@@ -322,22 +342,26 @@ export function interpretMappedRow(raw, { channel, catalog, guides, providers })
   if (cashDue?.amount) record.passengerCashDue = cashDue.amount;
 
   if (channel?.code && raw.channel && fold(raw.channel) && fold(raw.channel) !== fold(channel.code) && fold(raw.channel) !== fold(channel.name)) {
-    missing.push("El canal del archivo no coincide con el canal seleccionado.");
+    warnings.push("El canal del archivo no coincide con el canal seleccionado. Se conserva el canal de la importación.");
   }
 
   const amount = parseImportMoney(raw.amount);
-  if (amount?.error) errors.push(amount.error);
+  if (amount?.error) warnings.push("Importe no reconocido. Se conserva el valor original.");
   else if (amount) {
     record.amount = amount.amount;
     if (amount.currency) record.currency = amount.currency;
   }
+  const gross = parseImportMoney(raw.amountGross);
+  if (gross?.amount) record.amountGross = gross.amount;
+  const net = parseImportMoney(raw.amountNet);
+  if (net?.amount) record.amountNet = net.amount;
 
   const currency = parseCurrency(raw.currency);
-  if (currency?.unmatched) missing.push("Moneda no reconocida.");
+  if (currency?.unmatched) warnings.push("Moneda no reconocida. Se conserva el valor original.");
   else if (currency) record.currency = currency;
 
   const commission = parseImportMoney(raw.commission);
-  if (commission?.error) errors.push("Comisión inválida.");
+  if (commission?.error) warnings.push("Comisión no reconocida. Se conserva el valor original.");
   else if (commission) record.commission = commission.amount;
 
   for (const key of Object.keys(raw)) {
@@ -346,11 +370,13 @@ export function interpretMappedRow(raw, { channel, catalog, guides, providers })
     }
   }
 
+  record.importOriginal = originalImportPayload(record, raw);
+
   let status = "valid";
   if (errors.length) status = "invalid";
   else if (missing.length) status = "incomplete";
 
-  return { status, errors, missing, record };
+  return { status, errors, missing, warnings, record };
 }
 
 function resolveRowChannel(raw, context) {
@@ -365,7 +391,7 @@ export function interpretRecords(records, context, { overrides = {} } = {}) {
     const line = index + 2;
     const merged = { ...raw, ...(overrides[line] || overrides[String(line)] || {}) };
     const channel = resolveRowChannel(merged, context);
-    const interpreted = interpretMappedRow(merged, { ...context, channel });
+    const interpreted = interpretMappedRow(merged, { ...context, channel, aliases: context.aliases || {} });
     return {
       line,
       ...interpreted

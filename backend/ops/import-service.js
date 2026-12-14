@@ -9,14 +9,13 @@ import {
 } from "./import-commit.js";
 import { parseCsv } from "./csv-parse.js";
 import { interpretRecords } from "./import-interpret.js";
+import { foldMatchText } from "./import-match.js";
 import { IMPORT_FIELDS, mappedRecord, normalizeMapping, suggestMapping } from "./import-mapping.js";
 import { enrichImportPreview } from "./import-preview-analysis.js";
 import { parseReservationText } from "./import-text.js";
 import {
   CHANNEL_PENDING_LABEL,
   isChannelPending,
-  listActiveGuides,
-  listActiveProviders,
   unidentifiedChannel
 } from "./reservation-service.js";
 
@@ -42,6 +41,14 @@ function assertPreviewSql(sql) {
   }
 }
 
+async function applyPreviewTimeouts(client, queryFn = client.query.bind(client)) {
+  try {
+    await queryFn("SELECT set_config('statement_timeout', '45000', true), set_config('lock_timeout', '8000', true)");
+  } catch {
+    /* unit-test clients do not implement SET LOCAL */
+  }
+}
+
 async function loadChannel(client, channelIdOrCode) {
   if (isChannelPending(channelIdOrCode)) return unidentifiedChannel();
   const { rows } = await client.query(
@@ -54,8 +61,8 @@ async function loadChannel(client, channelIdOrCode) {
 
 async function loadCatalog(client) {
   const { rows } = await client.query(
-    `SELECT id, slug, name, operation_kind, default_duration_minutes, default_capacity
-     FROM ops.activities WHERE is_active = true ORDER BY name`
+    `SELECT id, slug, name, operation_kind, default_duration_minutes, default_capacity, is_public_catalog
+     FROM ops.activities WHERE is_active = true ORDER BY created_at, name`
   );
   return rows;
 }
@@ -116,6 +123,7 @@ function buildPreview(headers, records, mapping, context, overrides = {}) {
 }
 
 async function analyzedPreview(client, interpreted, context, jobStats = {}) {
+  const started = Date.now();
   const analysis = await enrichImportPreview(client, interpreted.rows, context);
   const rows = mergeDecisions(analysis.rows, jobStats.decisions, jobStats.groupDecisions);
   const plan = buildCommitPlan(rows, analysis.groups, jobStats.groupDecisions || {});
@@ -127,18 +135,48 @@ async function analyzedPreview(client, interpreted, context, jobStats = {}) {
       canCommit: plan.canCommit,
       blockers: plan.blockers,
       summary: plan.summary
-    }
+    },
+    timings: { previewMs: Date.now() - started }
   };
 }
 
-async function contextFor(client, channel) {
-  const catalog = await loadCatalog(client);
-  const guides = await listActiveGuides(client);
-  const providers = await listActiveProviders(client);
-  const channelRows = await client.query(
-    `SELECT id, code, name FROM ops.channels WHERE is_active = true ORDER BY name`
+async function contextFor(client, channel, aliases = {}) {
+  const { rows: [pack] } = await client.query(
+    `SELECT
+       (SELECT json_agg(x ORDER BY created_at, name) FROM (
+          SELECT id, slug, name, operation_kind, default_duration_minutes, default_capacity, is_public_catalog, created_at
+          FROM ops.activities WHERE is_active = true
+        ) x) AS catalog,
+       (SELECT json_agg(x ORDER BY display_name, id) FROM (
+          SELECT id, display_name, first_name, last_name FROM ops.guides WHERE is_active = true
+        ) x) AS guides,
+       (SELECT json_agg(x ORDER BY name, id) FROM (
+          SELECT id, name, contact_name FROM ops.providers
+          WHERE is_active AND collaboration IN ('service','both')
+        ) x) AS providers,
+       (SELECT json_agg(x ORDER BY name, id) FROM (
+          SELECT id, code, name FROM ops.channels WHERE is_active = true
+        ) x) AS channels`
   );
-  return { channel, catalog, guides, providers, channels: channelRows.rows || [] };
+  return {
+    channel,
+    catalog: pack?.catalog || [],
+    guides: (pack?.guides || []).map((row) => ({
+      id: row.id,
+      name: row.display_name,
+      first_name: row.first_name,
+      last_name: row.last_name,
+      kind: "guide"
+    })),
+    providers: (pack?.providers || []).map((row) => ({
+      id: row.id,
+      name: row.name,
+      contact_name: row.contact_name,
+      kind: "provider"
+    })),
+    channels: pack?.channels || [],
+    aliases
+  };
 }
 
 function lookups(context) {
@@ -184,15 +222,24 @@ async function insertJob(originalQuery, client, { sourceKind, actorId, stats }) 
   return rows[0];
 }
 
+function slimRow(row) {
+  const record = row?.record;
+  if (!record?.importOriginal?.cells) return row;
+  const { cells, ...importOriginal } = record.importOriginal;
+  return { ...row, record: { ...record, importOriginal } };
+}
+
 function present(job, analyzed, context, extras = {}) {
   const stats = job.stats || {};
   return publicJob(job, {
-    rows: analyzed.rows,
+    rows: (analyzed.rows || []).map(slimRow),
     groups: analyzed.groups,
     counts: analyzed.stats,
     commit: analyzed.commit,
     fingerprint: stats.fingerprint || previewFingerprint(stats),
     lookups: lookups(context),
+    aliases: context.aliases || stats.aliases || { experiences: {}, assignees: {} },
+    timings: analyzed.timings || extras.timings || null,
     ...extras
   });
 }
@@ -268,6 +315,7 @@ async function rejectIfUnusable(client, job) {
 
 export async function previewCsvImport(client, actor, body = {}) {
   return withPreviewGuard(client, async (originalQuery) => {
+    await applyPreviewTimeouts(client, (sql, params) => originalQuery.call(client, sql, params));
     const filename = String(body.filename || "reservas.csv").replace(/[/\\]/g, "").slice(0, 120);
     const channel = await loadChannel(client, body.channelCode || body.channelId);
     const parsed = parseCsv(body.csvText);
@@ -353,13 +401,14 @@ function assertPreviewable(job) {
 }
 
 export async function getImportPreview(client, actor, id) {
+  await applyPreviewTimeouts(client);
   const job = await loadJob(client, id);
   if (job.status === "committed" || job.stats?.committed) return publicCommittedJob(job);
   await rejectIfUnusable(client, job);
   assertPreviewable(job);
   const stats = job.stats || {};
   const channel = await loadChannel(client, stats.channelCode);
-  const ctx = await contextFor(client, channel);
+  const ctx = await contextFor(client, channel, stats.aliases || {});
   const analyzed = await previewFromStats(client, job, ctx);
   return present(job, analyzed, ctx, {
     unmappedHeaders: stats.format === "fields" || job.source_kind === "text"
@@ -368,18 +417,42 @@ export async function getImportPreview(client, actor, id) {
   });
 }
 
+const OVERRIDE_KEYS = new Set([
+  "customerName", "phone", "email", "channel", "externalRef", "purchaseDate", "experience",
+  "activityDate", "activityTime", "passengerCount", "language", "modality", "bookingStatus",
+  "opsStatus", "assignee", "assigneeId", "meetingPoint", "notes", "amount", "currency",
+  "commission", "amountGross", "amountNet", "cashToGuide", "passengerCashDue", "collectionPayee",
+  "collectionNotes"
+]);
+
 function sanitizeOverrides(input = {}) {
   const out = {};
   for (const [line, patch] of Object.entries(input)) {
     if (!/^\d+$/.test(String(line)) || !patch || typeof patch !== "object") continue;
     const row = {};
     for (const [key, value] of Object.entries(patch)) {
-      if (value == null || value === "") row[key] = undefined;
-      else row[key] = String(value);
+      if (!OVERRIDE_KEYS.has(key)) continue;
+      row[key] = value == null ? "" : String(value);
     }
     out[String(line)] = row;
   }
   return out;
+}
+
+function sanitizeAliases(input = {}) {
+  const experiences = {};
+  const assignees = {};
+  for (const [raw, slug] of Object.entries(input.experiences || {})) {
+    const key = String(raw || "").trim();
+    const value = String(slug || "").trim();
+    if (key && value && /^[a-z0-9-]+$/.test(value)) experiences[foldMatchText(key) || key] = value;
+  }
+  for (const [raw, ref] of Object.entries(input.assignees || {})) {
+    const key = String(raw || "").trim();
+    const value = String(ref || "").trim();
+    if (key && /^(guide|provider):[\da-f-]{36}$/i.test(value)) assignees[foldMatchText(key) || key] = value;
+  }
+  return { experiences, assignees };
 }
 
 function sanitizeDecisions(input = {}) {
@@ -408,6 +481,8 @@ export async function remapImportPreview(client, actor, id, mapping) {
 }
 
 export async function patchImportPreview(client, actor, id, body = {}) {
+  const started = Date.now();
+  await applyPreviewTimeouts(client);
   const job = await loadJob(client, id);
   if (job.status === "committed") throw fail(409, "La importación ya fue confirmada.");
   await rejectIfUnusable(client, job);
@@ -419,10 +494,17 @@ export async function patchImportPreview(client, actor, id, body = {}) {
   if (body.mapping && (format === "fields" || job.source_kind === "text")) {
     throw fail(409, "El mapeo de columnas aplica solo a importaciones CSV.");
   }
+  const aliases = body.aliases
+    ? {
+      experiences: { ...(stats.aliases?.experiences || {}), ...sanitizeAliases(body.aliases).experiences },
+      assignees: { ...(stats.aliases?.assignees || {}), ...sanitizeAliases(body.aliases).assignees }
+    }
+    : stats.aliases;
   const channel = await loadChannel(client, stats.channelCode);
-  const ctx = await contextFor(client, channel);
+  const ctx = await contextFor(client, channel, aliases);
   let nextStats = {
     ...stats,
+    aliases,
     mapping: body.mapping ? normalizeMapping(stats.headers || [], body.mapping) : stats.mapping,
     overrides: body.overrides ? { ...stats.overrides, ...sanitizeOverrides(body.overrides) } : stats.overrides,
     decisions: body.decisions ? { ...stats.decisions, ...sanitizeDecisions(body.decisions) } : stats.decisions,
@@ -449,8 +531,11 @@ export async function patchImportPreview(client, actor, id, body = {}) {
      RETURNING id, source_kind, status, stats, created_at`,
     [id, JSON.stringify(nextStats)]
   );
+  const timings = { previewMs: analyzed.timings?.previewMs, totalMs: Date.now() - started };
+  console.info(`[ops-import] PATCH ${id} preview=${timings.previewMs}ms total=${timings.totalMs}ms rows=${analyzed.rows?.length || 0}`);
   return present(rows[0], analyzed, ctx, {
-    unmappedHeaders: format === "fields" ? [] : unmapped(stats.headers, nextStats.mapping)
+    unmappedHeaders: format === "fields" ? [] : unmapped(stats.headers, nextStats.mapping),
+    timings
   });
 }
 
@@ -471,7 +556,7 @@ export async function commitImportJob(client, actor, id, body = {}, deps = {}) {
     throw fail(409, "La vista previa cambió. Recargá y reintentá.");
   }
   const channel = await loadChannel(client, stats.channelCode);
-  const ctx = await contextFor(client, channel);
+  const ctx = await contextFor(client, channel, stats.aliases || {});
   const analyzed = await previewFromStats(client, job, ctx);
   const plan = buildCommitPlan(analyzed.rows, analyzed.groups, stats.groupDecisions || {});
   if (!plan.canCommit) {

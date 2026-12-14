@@ -434,11 +434,139 @@ test("provider-managed activities do not require a guide", async () => {
   assert.equal(result.groups.length, 0);
 });
 
+test("postgres language arrays and capability languages do not create false conflicts", async () => {
+  let inflight = 0;
+  const client = {
+    async query(text) {
+      inflight += 1;
+      assert.equal(inflight, 1, "el cliente pg no admite consultas concurrentes");
+      await new Promise((resolve) => setTimeout(resolve, 4));
+      inflight -= 1;
+      if (/json_agg/.test(text) && /ops.guides/.test(text)) {
+        return {
+          rows: [{
+            guides: [{
+              id: "g-nela",
+              display_name: "Nela",
+              is_active: true,
+              languages: "{es,en,pt}",
+              usual_availability: null
+            }],
+            caps: [{ guide_id: "g-nela", activity_id: walking.id, slug: walking.slug }],
+            cap_langs: [{ guide_id: "g-nela", languages: ["es", "en", "pt"] }],
+            exceptions: [],
+            assigned: []
+          }]
+        };
+      }
+      return { rows: [] };
+    }
+  };
+  const rows = [interpreted(2, walkingRecord({
+    language: "en",
+    isPublicCatalog: true,
+    assignee: { id: "g-nela", name: "Nela", kind: "guide", autoAssigned: false }
+  }))];
+  const catalog = [{ ...walking, is_public_catalog: true }];
+  const result = await enrichImportPreview(client, rows, context(channelGyg, catalog), {
+    existingItems: [],
+    findCompatibleDepartures: async () => []
+  });
+  assert.equal(result.rows[0].responsible.source, "explicit");
+  assert.equal(result.rows[0].responsible.issues.join(""), "");
+  assert.equal(result.summary.conflicts, 0);
+});
+
+test("different experiences for the same customer and date are not file duplicates", async () => {
+  const rows = [
+    interpreted(2, walkingRecord({
+      customerName: "Jake y Naomi",
+      externalRef: "",
+      activityId: undefined,
+      activitySlug: undefined,
+      experienceRaw: "Degustación Vinos del Mundo",
+      activityName: "Degustación Vinos del Mundo",
+      pendingOperational: true
+    })),
+    interpreted(3, walkingRecord({
+      customerName: "Jake y Naomi",
+      email: "jake@example.test",
+      externalRef: "",
+      activityId: "act-cab",
+      activitySlug: "ops-cabalgata",
+      experienceRaw: "Cabalgata",
+      activityName: "Cabalgata"
+    }))
+  ];
+  const result = await enrichImportPreview(silentClient, rows, context(), deps());
+  assert.equal(result.rows[0].duplicate.kind, "new");
+  assert.equal(result.rows[1].duplicate.kind, "new");
+  assert.equal(result.summary.possibleDuplicates, 0);
+});
+
+test("operational activities skip catalog capability conflicts and keep original names", async () => {
+  const client = {
+    async query(text) {
+      if (/json_agg/.test(text) && /ops.guides/.test(text)) {
+        return {
+          rows: [{
+            guides: [{ id: "g1", display_name: "Nela", is_active: true, languages: ["es"], usual_availability: null }],
+            caps: [],
+            cap_langs: [],
+            exceptions: [],
+            assigned: []
+          }]
+        };
+      }
+      return { rows: [] };
+    }
+  };
+  const rows = [interpreted(2, walkingRecord({
+    pendingOperational: true,
+    activityId: "act-new",
+    activityName: "Cabalgata CSV",
+    experienceRaw: "Cabalgata CSV",
+    language: undefined,
+    assignee: { id: "g1", name: "Nela", kind: "guide", autoAssigned: false }
+  }))];
+  const catalog = [{ id: "act-new", name: "Cabalgata CSV", slug: "ops-cabalgata", is_public_catalog: false, default_duration_minutes: 120 }];
+  const result = await enrichImportPreview(client, rows, context(channelGyg, catalog), {
+    existingItems: [],
+    findCompatibleDepartures: async () => []
+  });
+  assert.equal(result.rows[0].responsible.source, "explicit");
+  assert.equal(result.rows[0].responsible.issues.join(""), "");
+  assert.equal(result.summary.explicitResponsibles, 1);
+  assert.equal(result.summary.conflicts, 0);
+});
+
+test("compatible departures for many import rows use a single query", async () => {
+  const sql = [];
+  const client = {
+    async query(text) {
+      sql.push(String(text));
+      return { rows: [] };
+    }
+  };
+  const rows = [0, 1, 2, 3, 4].map((hour) => interpreted(hour + 2, walkingRecord({
+    activityTime: `1${hour}:00`,
+    customerName: `Pasajero ${hour}`,
+    externalRef: `GYG-SLOT-${hour}`
+  })));
+  await enrichImportPreview(client, rows, context());
+  const departureSql = sql.filter((text) => /FROM ops\.departures/i.test(text));
+  assert.equal(departureSql.length, 1);
+  assert.match(departureSql[0], /unnest/i);
+});
+
 test("preview writes only import_jobs and never reservations, assignments or fees", async () => {
   const sql = [];
   const client = {
     query(text) {
       sql.push(String(text));
+      if (/json_agg/.test(text) && /ops.activities/.test(text)) {
+        return { rows: [{ catalog: [walking], guides: [], providers: [], channels: [channelGyg] }] };
+      }
       if (/FROM ops.channels/.test(text)) return { rows: [channelGyg] };
       if (/FROM ops.activities WHERE is_active/.test(text)) return { rows: [walking] };
       if (/INSERT INTO ops.import_jobs/.test(text)) {

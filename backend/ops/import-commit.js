@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import {
+  isCancelledRecord,
   isHistoricalRecord,
   isPrivateLike,
   isProviderExclusive
 } from "./import-preview-analysis.js";
 import { splitPersonName } from "./person-name.js";
 import { addItem, createReservation } from "./reservation-service.js";
+import { originalImportPayload, resolveOperationalActivity } from "./import-operational-activity.js";
 
 const SUPPORTED_SALE = new Set(["USD", "UYU"]);
 
@@ -21,15 +23,24 @@ function lineKey(line) {
   return String(line);
 }
 
+function stableJson(value) {
+  if (Array.isArray(value)) return value.map(stableJson);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, stableJson(value[key])]));
+  }
+  return value;
+}
+
 export function previewFingerprint(stats = {}) {
   return createHash("sha256")
-    .update(JSON.stringify({
+    .update(JSON.stringify(stableJson({
       mapping: stats.mapping || {},
       overrides: stats.overrides || {},
+      aliases: stats.aliases || {},
       decisions: stats.decisions || {},
       groupDecisions: stats.groupDecisions || {},
       total: Array.isArray(stats.records) ? stats.records.length : 0
-    }))
+    })))
     .digest("hex")
     .slice(0, 32);
 }
@@ -42,7 +53,7 @@ export function defaultRowDecision(row) {
   else if (kind === "exact_duplicate") action = "omit";
   else if (kind === "possible_duplicate" || kind === "existing_with_differences") action = "undecided";
   else if (additional) action = "undecided";
-  else if (row.status === "incomplete" && !row.record.activityId) action = "omit";
+  else if (row.status === "incomplete" && !row.record.activityId && !row.record.experienceRaw) action = "omit";
   return {
     action,
     approveSuggested: false
@@ -90,35 +101,32 @@ function locationFields(record) {
 }
 
 function saleCurrency(record) {
-  const value = String(record.currency || "USD").toUpperCase();
-  return SUPPORTED_SALE.has(value) ? value : "USD";
+  const value = String(record.currency || "").toUpperCase();
+  if (SUPPORTED_SALE.has(value)) return value;
+  return "USD";
 }
 
 function itemSale(record, { skipAmount }) {
-  if (skipAmount || !record.amount || !SUPPORTED_SALE.has(String(record.currency || "USD").toUpperCase())) {
-    return {};
-  }
-  return { saleAmount: record.amount, commissionAmount: record.commission };
+  if (skipAmount || !record.amount) return {};
+  const currency = String(record.currency || "").toUpperCase();
+  if (currency && !SUPPORTED_SALE.has(currency)) return {};
+  const out = { saleAmount: record.amount };
+  if (record.commission) out.commissionAmount = record.commission;
+  return out;
 }
 
 function guideAssignment(row) {
-  const record = row.record;
   const responsible = row.responsible || {};
-  if (isProviderExclusive(record)) {
-    if (responsible.explicit?.kind === "provider" && responsible.explicit.id) {
-      return `provider:${responsible.explicit.id}`;
-    }
-    return "provider";
-  }
   if (responsible.explicit?.id && responsible.explicit.kind === "guide" && !responsible.explicit.unmatched) {
     return `guide:${responsible.explicit.id}`;
-  }
-  if (responsible.explicit?.kind === "provider" && responsible.explicit.id) {
-    return `provider:${responsible.explicit.id}`;
   }
   if (row.decision.approveSuggested && responsible.suggested?.id) {
     return `guide:${responsible.suggested.id}`;
   }
+  if (isProviderExclusive(row.record) && responsible.explicit?.kind === "provider" && responsible.explicit.id) {
+    return `provider:${responsible.explicit.id}`;
+  }
+  if (isProviderExclusive(row.record)) return "none";
   return "pending";
 }
 
@@ -131,14 +139,15 @@ function itemPayload(row, { departureChoice, skipAmount }) {
     requestedDate: record.activityDate,
     requestedTime: record.activityTime,
     passengerCount: record.passengerCount,
-    opsStatus: record.opsStatus,
+    opsStatus: record.opsStatus || (isCancelledRecord(record) ? "cancelled" : undefined),
     notes: record.notes,
     ...locationFields(record),
     ...itemSale(record, { skipAmount }),
     guideAssignment: guideAssignment(row),
     departureChoice,
     confirmGuideWarnings: historical || Boolean(row.responsible?.explicit?.id),
-    allowInactiveGuide: historical
+    allowInactiveGuide: historical,
+    importOriginal: record.importOriginal || originalImportPayload(record)
   };
 }
 
@@ -164,8 +173,8 @@ export function buildCommitPlan(rows, groups, groupDecisions = {}) {
       blockers.push(`Fila ${row.line}: no se puede importar un registro inválido.`);
       continue;
     }
-    if (!row.record.activityId) {
-      blockers.push(`Fila ${row.line}: falta una experiencia del catálogo.`);
+    if (!row.record.activityId && !String(row.record.experienceRaw || row.record.activityName || "").trim()) {
+      blockers.push(`Fila ${row.line}: falta el nombre de la actividad.`);
       continue;
     }
     if (action === "include" && row.duplicate?.kind === "exact_duplicate") {
@@ -182,10 +191,6 @@ export function buildCommitPlan(rows, groups, groupDecisions = {}) {
     }
     if (row.responsible?.source === "conflict" && selected(row)) {
       blockers.push(`Fila ${row.line}: hay un conflicto de responsables. Corregilo antes de confirmar.`);
-      continue;
-    }
-    if (row.responsible?.explicit?.unmatched) {
-      blockers.push(`Fila ${row.line}: el responsable indicado no se reconoció.`);
       continue;
     }
     included.push(row);
@@ -261,6 +266,7 @@ function collectionFrom(rows) {
 }
 
 function bookingStatusFor(rows) {
+  if (rows.some((row) => isCancelledRecord(row.record))) return "cancelled";
   const statuses = [...new Set(rows.map((row) => row.record.bookingStatus).filter(Boolean))];
   if (statuses.length === 1) return statuses[0];
   if (rows.every((row) => isHistoricalRecord(row.record))) return rows[0].record.bookingStatus || "completed";
@@ -287,12 +293,28 @@ function departureChoiceFor(row, groups, approvedGroups, createdByGroup) {
   return { mode: "independent" };
 }
 
+async function attachOperationalActivities(client, rows) {
+  if (typeof client?.query !== "function") return;
+  const cache = new Map();
+  for (const row of rows) {
+    const key = String(row.record.activityId || row.record.experienceRaw || row.record.activityName || "");
+    if (!cache.has(key)) {
+      cache.set(key, await resolveOperationalActivity(client, row.record));
+    }
+    const activity = cache.get(key);
+    row.record.activityId = activity.id;
+    row.record.activitySlug = activity.slug || row.record.activitySlug;
+    if (!row.record.activityName) row.record.activityName = activity.name;
+  }
+}
+
 export async function executeCommitPlan(client, actor, plan, groups, {
   createReservationFn = createReservation,
   addItemFn = addItem
 } = {}) {
   const createdByGroup = new Map();
   const reservations = [];
+  await attachOperationalActivities(client, [...plan.commercial.flat(), ...plan.additions]);
 
   for (const rows of plan.commercial) {
     const skip = packageSkipFlags(rows);

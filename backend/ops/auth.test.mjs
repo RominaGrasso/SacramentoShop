@@ -8,7 +8,7 @@ import { getOpsPool } from "./db.js";
 import { hashPassword } from "./passwords.js";
 import { createOpsRouter } from "./router.js";
 import { cookiesMiddleware } from "./parse-cookies.js";
-import { SID_COOKIE } from "./cookie-config.js";
+import { CSRF_COOKIE, SID_COOKIE } from "./cookie-config.js";
 import { hashToken } from "./token-crypto.js";
 import { requirePaymentsAdmin } from "./payments-admin-auth.js";
 import { randomToken } from "./token-crypto.js";
@@ -198,6 +198,49 @@ test("auth integration (postgres)", { skip: !hasDb }, async (t) => {
     );
     const me = await jsonFetch(`${url}/api/ops/auth/me`, { cookies: login.cookies });
     assert.equal(me.status, 401);
+  });
+
+  await t.test("stale CSRF after rotation cannot save a guide; refreshed token can", async () => {
+    const login = await jsonFetch(`${url}/api/ops/auth/login`, {
+      method: "POST",
+      body: { email: adminEmail, password }
+    });
+    const staleCsrf = login.cookies[CSRF_COOKIE];
+    await pool.query(
+      `UPDATE ops.sessions SET last_seen_at = now() - interval '11 minutes'
+       WHERE token_hash = $1 AND revoked_at IS NULL`,
+      [hashToken(login.cookies[SID_COOKIE])]
+    );
+    const listed = await jsonFetch(`${url}/api/ops/people/guides`, { cookies: login.cookies });
+    assert.equal(listed.status, 200);
+    const rotatedCsrf = listed.headers.get("X-CSRF-Token") || listed.cookies[CSRF_COOKIE];
+    assert.ok(rotatedCsrf);
+    assert.notEqual(rotatedCsrf, staleCsrf);
+    const denied = await jsonFetch(`${url}/api/ops/people/guides`, {
+      method: "POST",
+      cookies: { ...login.cookies, ...listed.cookies },
+      headers: { "X-CSRF-Token": staleCsrf },
+      body: { firstName: "Nela", lastName: "Csrf", languages: ["es"], isActive: true }
+    });
+    assert.equal(denied.status, 403);
+    assert.equal(denied.data.error, "CSRF inválido.");
+    const sessionCookies = { ...login.cookies, ...listed.cookies, [CSRF_COOKIE]: rotatedCsrf };
+    const saved = await jsonFetch(`${url}/api/ops/people/guides`, {
+      method: "POST",
+      cookies: sessionCookies,
+      headers: { "X-CSRF-Token": rotatedCsrf },
+      body: { firstName: "Nela", lastName: "Csrf", languages: ["es", "en", "pt"], isActive: true, activityIds: [] }
+    });
+    assert.equal(saved.status, 201, JSON.stringify(saved.data));
+    assert.deepEqual([...(saved.data.item.languages || [])].sort(), ["en", "es", "pt"]);
+    const patched = await jsonFetch(`${url}/api/ops/people/guides/${saved.data.item.id}`, {
+      method: "PATCH",
+      cookies: sessionCookies,
+      headers: { "X-CSRF-Token": rotatedCsrf },
+      body: { languages: ["es", "en"] }
+    });
+    assert.equal(patched.status, 200, JSON.stringify(patched.data));
+    assert.deepEqual([...(patched.data.item.languages || [])].sort(), ["en", "es"]);
   });
 
   await t.test("operations cannot create an admin", async () => {

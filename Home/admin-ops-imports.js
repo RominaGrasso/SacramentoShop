@@ -5,12 +5,18 @@
   const ALLOWED = new Set(["admin", "operations"]);
   const MAX_BYTES = 400 * 1024;
   const MAX_TEXT = 20000;
+  const JOB_KEY = "sacramento-ops-import-job-id-v2";
+  const PRIMARY_FIELDS = [
+    "customerName", "experience", "activityDate", "activityTime", "passengerCount",
+    "language", "assignee"
+  ];
   let canUse = false;
   let job = null;
   let mappingTimer = 0;
   let source = "csv";
   let editLine = null;
   let committing = false;
+  let savingEdit = false;
 
   function el(id) {
     return document.getElementById(id);
@@ -34,12 +40,27 @@
     const headers = api().apiHeaders
       ? api().apiHeaders(options.json ? { "Content-Type": "application/json" } : {})
       : { "Content-Type": "application/json" };
-    const res = await fetch(`${api().getApiBase ? api().getApiBase() : ""}${path}`, {
-      credentials: "include",
-      method: options.method || "GET",
-      headers,
-      body: options.json ? JSON.stringify(options.json) : undefined
-    });
+    const controller = new AbortController();
+    const timeoutMs = options.timeoutMs || 45000;
+    const timer = window.setTimeout(() => controller.abort(), timeoutMs);
+    let res;
+    try {
+      res = await fetch(`${api().getApiBase ? api().getApiBase() : ""}${path}`, {
+        credentials: "include",
+        method: options.method || "GET",
+        headers,
+        body: options.json ? JSON.stringify(options.json) : undefined,
+        signal: controller.signal
+      });
+      api().captureCsrfFromResponse?.(res);
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        throw new Error("La operación tardó demasiado. No se confirmó el guardado. Reintentá.");
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timer);
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
     return data;
@@ -65,10 +86,18 @@
     if (!host || !current) return;
     const options = ['<option value="">(sin mapear)</option>']
       .concat((current.headers || []).map((header) => `<option value="${esc(header)}">${esc(header)}</option>`));
-    host.innerHTML = (current.fields || []).map((field) => `
+    const fields = current.fields || [];
+    const primary = fields.filter((field) => PRIMARY_FIELDS.includes(field.key));
+    const extra = fields.filter((field) => !PRIMARY_FIELDS.includes(field.key));
+    const labels = (list) => list.map((field) => `
       <label>${esc(field.label)}
         <select data-import-field="${esc(field.key)}">${options.join("")}</select>
       </label>`).join("");
+    host.innerHTML = `${labels(primary)}
+      <details class="ops-import-extra">
+        <summary>Datos adicionales</summary>
+        <div class="ops-import-mapping-extra">${labels(extra)}</div>
+      </details>`;
     host.querySelectorAll("[data-import-field]").forEach((select) => {
       const value = current.mapping?.[select.getAttribute("data-import-field")] || "";
       if ([...select.options].some((opt) => opt.value === value)) select.value = value;
@@ -79,6 +108,55 @@
     if (status === "valid") return "Válido";
     if (status === "incomplete") return "Incompleto";
     return "Inválido";
+  }
+
+  const BOOKING_LABELS = {
+    draft: "Borrador",
+    pending_confirmation: "Pendiente de confirmación",
+    confirmed: "Confirmada",
+    completed: "Realizada",
+    cancelled: "Cancelada",
+    no_show: "No show",
+    pending_review: "En revisión"
+  };
+
+  function commercialStatus(record = {}) {
+    const booking = BOOKING_LABELS[record.bookingStatus];
+    const ops = BOOKING_LABELS[record.opsStatus];
+    if (booking && ops && booking !== ops) return `${booking} · operativo: ${ops}`;
+    return booking || ops || "Sin estado comercial";
+  }
+
+  function languageLabel(code) {
+    if (code === "es") return "Español";
+    if (code === "en") return "Inglés";
+    if (code === "pt") return "Portugués";
+    return dash(code);
+  }
+
+  function conflictReason(row) {
+    const issues = row.responsible?.issues || [];
+    if (row.responsible?.source === "conflict" && issues.length) return issues[0];
+    if (row.detailLines?.length) {
+      const conflict = row.detailLines.find((line) => /conflicto|idioma|habilitado|superpuest|duplicado/i.test(line));
+      if (conflict) return conflict;
+    }
+    return "—";
+  }
+
+  function compactBlockers(blockers) {
+    const groups = new Map();
+    for (const item of blockers) {
+      const match = String(item).match(/^Fila (\d+):\s*(.*)$/);
+      const line = match ? match[1] : null;
+      const text = match ? match[2] : String(item);
+      const current = groups.get(text) || [];
+      if (line) current.push(line);
+      groups.set(text, current);
+    }
+    return [...groups.entries()].map(([text, lines]) =>
+      lines.length ? `${text} (filas ${lines.join(", ")})` : text
+    ).join(" ");
   }
 
   function actionLabel(action) {
@@ -155,6 +233,14 @@
       })).join("");
   }
 
+  function responsibleOptions(lookups, record) {
+    const selected = record.assignee?.id
+      ? `${record.assignee.kind}:${record.assignee.id}`
+      : "";
+    const people = (lookups.guides || []).map((item) => ({ ...item, code: `guide:${item.id}` }));
+    return optionsHtml(people, selected, (item) => item.name, "Pendiente de asignación");
+  }
+
   function renderEdit(row) {
     const host = el("ops-import-edit");
     if (!host) return;
@@ -170,16 +256,13 @@
       <h3>Editar fila ${row.line}</h3>
       <div class="ops-import-edit-grid">
         <label>Cliente <input data-edit="customerName" value="${esc(record.customerName || "")}"/></label>
-        <label>Email <input data-edit="email" value="${esc(record.email || "")}"/></label>
-        <label>Teléfono <input data-edit="phone" value="${esc(record.phone || "")}"/></label>
-        <label>Canal
-          <select data-edit="channel">${optionsHtml(lookups.channels, record.channelCode, (item) => item.name, "Pendiente de identificar")}</select>
+        <label class="ops-import-span">Experiencia
+          <input data-edit="experience" list="ops-import-experiences" value="${esc(record.experienceRaw || record.activityName || "")}"/>
+          <datalist id="ops-import-experiences">${(lookups.catalog || []).map((item) =>
+            `<option value="${esc(item.name)}"></option>`
+          ).join("")}</datalist>
         </label>
-        <label>Referencia externa <input data-edit="externalRef" value="${esc(record.externalRef || "")}"/></label>
-        <label>Experiencia
-          <select data-edit="experience">${optionsHtml(lookups.catalog, record.activitySlug || record.experienceRaw, (item) => item.name)}</select>
-        </label>
-        <label>Fecha <input data-edit="activityDate" value="${esc(record.activityDate || "")}" placeholder="AAAA-MM-DD"/></label>
+        <label>Fecha de actividad <input data-edit="activityDate" value="${esc(record.activityDate || "")}" placeholder="AAAA-MM-DD"/></label>
         <label>Horario <input data-edit="activityTime" value="${esc(record.activityTime || "")}" placeholder="HH:MM"/></label>
         <label>Pasajeros <input data-edit="passengerCount" value="${esc(record.passengerCount ?? "")}"/></label>
         <label>Idioma
@@ -197,25 +280,45 @@
             <option value="private"${record.modalityCsv === "private" ? " selected" : ""}>Privada</option>
           </select>
         </label>
-        <label>Estado de reserva <input data-edit="bookingStatus" value="${esc(record.bookingStatus || "")}"/></label>
-        <label>Estado operativo <input data-edit="opsStatus" value="${esc(record.opsStatus || "")}"/></label>
-        <label>Guía o proveedor <input data-edit="assignee" value="${esc(record.assignee?.name || "")}"/></label>
-        <label>Lugar de recogida o encuentro <input data-edit="meetingPoint" value="${esc(record.meetingPoint || "")}"/></label>
-        <label>Observaciones <input data-edit="notes" value="${esc(record.notes || "")}"/></label>
-        <label>¿Cobrar al pasajero?
-          <select data-edit="cashToGuide">
-            <option value="">(sin definir)</option>
-            <option value="yes"${record.cashToGuide === "yes" ? " selected" : ""}>Sí</option>
-            <option value="no"${record.cashToGuide === "no" ? " selected" : ""}>No</option>
-            <option value="undecided"${record.cashToGuide === "undecided" ? " selected" : ""}>Indefinido</option>
-          </select>
+        <label>Canal comercial
+          <select data-edit="channel">${optionsHtml(lookups.channels, record.channelCode, (item) => item.name, "Pendiente de identificar")}</select>
         </label>
-        <label>Importe a cobrar <input data-edit="passengerCashDue" value="${esc(record.passengerCashDue || "")}"/></label>
+        <label>Referencia externa <input data-edit="externalRef" value="${esc(record.externalRef || "")}"/></label>
+        <label>Guía
+          <select data-edit="assigneeId">${responsibleOptions(lookups, record)}</select>
+        </label>
       </div>
+      <details class="ops-import-extra">
+        <summary>Datos adicionales</summary>
+        <div class="ops-import-edit-grid">
+          <label>Teléfono <input data-edit="phone" value="${esc(record.phone || "")}"/></label>
+          <label>Email <input data-edit="email" value="${esc(record.email || "")}"/></label>
+          <label>Fecha de compra <input data-edit="purchaseDate" value="${esc(record.purchaseDate || "")}"/></label>
+          <label>Estado de reserva <input data-edit="bookingStatus" value="${esc(record.bookingStatus || "")}"/></label>
+          <label>Estado operativo <input data-edit="opsStatus" value="${esc(record.opsStatus || "")}"/></label>
+          <label>Lugar de recogida o encuentro <input data-edit="meetingPoint" value="${esc(record.meetingPoint || "")}"/></label>
+          <label>Observaciones <input data-edit="notes" value="${esc(record.notes || "")}"/></label>
+          <label>Importe <input data-edit="amount" value="${esc(record.amount || "")}"/></label>
+          <label>Moneda <input data-edit="currency" value="${esc(record.currency || "")}"/></label>
+          <label>Comisión <input data-edit="commission" value="${esc(record.commission || "")}"/></label>
+          <label>¿Cobrar al pasajero?
+            <select data-edit="cashToGuide">
+              <option value="">(sin definir)</option>
+              <option value="yes"${record.cashToGuide === "yes" ? " selected" : ""}>Sí</option>
+              <option value="no"${record.cashToGuide === "no" ? " selected" : ""}>No</option>
+              <option value="undecided"${record.cashToGuide === "undecided" ? " selected" : ""}>Indefinido</option>
+            </select>
+          </label>
+          <label>Importe a cobrar <input data-edit="passengerCashDue" value="${esc(record.passengerCashDue || "")}"/></label>
+        </div>
+      </details>
+      <p class="ops-import-edit-status" id="ops-import-edit-status" hidden=""></p>
       <div class="ops-import-group-actions">
-        <button class="admin-btn secondary" type="button" id="btn-ops-import-save-edit">Guardar y revalidar</button>
-        <button class="admin-btn secondary" type="button" id="btn-ops-import-close-edit">Cerrar</button>
+        <button class="admin-btn" type="button" id="btn-ops-import-save-edit"${savingEdit ? " disabled" : ""}>${savingEdit ? "Guardando…" : "Guardar y revalidar"}</button>
+        <button class="admin-btn secondary" type="button" id="btn-ops-import-close-edit"${savingEdit ? " disabled" : ""}>Cerrar</button>
       </div>`;
+    host.setAttribute("aria-busy", savingEdit ? "true" : "false");
+    host.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   function renderSummary(current) {
@@ -243,7 +346,7 @@
         <li>${s.omitted || 0} registros omitidos</li>
         <li>${s.pendingConflicts || 0} conflictos pendientes</li>
       </ul>
-      ${blockers.length ? `<p class="ops-import-message" data-kind="error">${esc(blockers.join(" "))}</p>` : ""}`;
+      ${blockers.length ? `<p class="ops-import-message" data-kind="error">${esc(compactBlockers(blockers))}</p>` : ""}`;
     const btn = el("btn-ops-import-commit");
     if (btn) btn.disabled = committing || !current.commit?.canCommit;
   }
@@ -296,6 +399,7 @@
       counts.innerHTML = `<span data-kind="valid">${current.counts?.reservations || 0} reservas importadas</span>`;
     }
     renderGroups(committed ? null : current?.groups);
+    renderAliases(committed ? null : current);
     renderSummary(current);
     renderResult(current);
     wrap.hidden = !current || committed;
@@ -307,17 +411,14 @@
     (current?.rows || []).forEach((row) => {
       const tr = document.createElement("tr");
       if (row.pendingReview) tr.dataset.review = "true";
-      const details = (row.detailLines && row.detailLines.length)
-        ? row.detailLines.join(" ")
-        : [...(row.errors || []), ...(row.missing || [])].join(" ");
       const included = row.decision?.action === "include" || row.decision?.action === "add_experience";
+      const activityName = row.record?.experienceRaw || row.record?.activityName || "—";
       tr.innerHTML = `
         <td>
           <label class="ops-import-check">
             <input type="checkbox" data-import-line="${row.line}" ${included ? "checked" : ""}/>
-            <span>${esc(actionLabel(row.decision?.action))}</span>
+            <span>${esc(cell(row.record, "customerName"))}</span>
           </label>
-          <button class="admin-btn secondary" type="button" data-edit-line="${row.line}">Editar</button>
           ${row.duplicate?.kind === "possible_duplicate" || row.duplicate?.kind === "existing_with_differences" || row.duplicate?.relatedKind === "additional_experience"
             ? `<select data-decision-line="${row.line}">
                 <option value="undecided"${row.decision?.action === "undecided" ? " selected" : ""}>Decidir</option>
@@ -328,24 +429,26 @@
                   : ""}
               </select>` : ""}
         </td>
-        <td>${row.line}</td>
-        <td><span class="ops-import-status" data-status="${esc(row.status)}">${esc(statusLabel(row.status))}</span></td>
-        <td class="ops-import-flags">${renderIndicators(row.indicators)}</td>
-        <td>${esc(cell(row.record, "customerName"))}</td>
-        <td>${esc(row.record.channelName || row.record.channelCode || "Pendiente de identificar")}</td>
-        <td>${esc(cell(row.record, "email"))}</td>
-        <td>${esc(cell(row.record, "experience"))}</td>
-        <td>${esc(dash(row.record.activityDate))} ${esc(row.record.activityTime || "")}</td>
+        <td>${esc(activityName)}</td>
+        <td>${esc(dash(row.record.activityDate))}</td>
+        <td>${esc(dash(row.record.activityTime))}</td>
         <td>${esc(dash(row.record.passengerCount))}</td>
-        <td>${esc(dash(row.record.externalRef))}</td>
+        <td>${esc(languageLabel(row.record.language))}</td>
         <td>${esc(responsibleLabel(row))}</td>
-        <td>${esc(dash(row.record.amount))} ${esc(row.record.currency || "")}</td>
-        <td>${esc(details || "—")}</td>`;
+        <td>
+          <span class="ops-import-status" data-status="${esc(row.status)}">${esc(`Validación: ${statusLabel(row.status)}`)}</span>
+          <small class="ops-import-booking">${esc(commercialStatus(row.record))}</small>
+        </td>
+        <td class="ops-import-reason">${esc(conflictReason(row))}</td>
+        <td><button class="admin-btn secondary" type="button" data-edit-line="${row.line}">Editar</button></td>`;
       body.appendChild(tr);
     });
+    if (savingEdit) return;
     if (editLine) {
-      const row = (current?.rows || []).find((item) => item.line === editLine);
+      const row = (current?.rows || []).find((item) => Number(item.line) === Number(editLine));
       renderEdit(row);
+    } else {
+      renderEdit(null);
     }
   }
 
@@ -369,10 +472,55 @@
     }
   }
 
-  function resetLocal() {
+  function rememberJob(id) {
+    try {
+      if (id) sessionStorage.setItem(JOB_KEY, id);
+      else sessionStorage.removeItem(JOB_KEY);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  function renderAliases(current) {
+    const host = el("ops-import-aliases");
+    if (!host) return;
+    if (!current || current.committed) {
+      host.hidden = true;
+      host.replaceChildren();
+      return;
+    }
+    const unmatchedPeople = [];
+    const seenPeople = new Set();
+    (current.rows || []).forEach((row) => {
+      const name = row.responsible?.unmatchedName || (row.record?.assignee?.unmatched ? row.record.assignee.name : "");
+      if (name && !seenPeople.has(name)) {
+        seenPeople.add(name);
+        unmatchedPeople.push(name);
+      }
+    });
+    if (!unmatchedPeople.length) {
+      host.hidden = true;
+      host.replaceChildren();
+      return;
+    }
+    const lookups = current.lookups || {};
+    host.hidden = false;
+    host.innerHTML = `
+      <h3>Equivalencias de guías</h3>
+      <p>Opcional. Las actividades se importan con el nombre del archivo.</p>
+      ${unmatchedPeople.map((name) => `
+        <label>${esc(name)}
+          <select data-alias-assignee="${esc(name)}">${responsibleOptions(lookups, {})}</select>
+        </label>`).join("")}
+      <button class="admin-btn secondary" type="button" id="btn-ops-import-apply-aliases">Aplicar equivalencias</button>`;
+  }
+
+  function resetLocal(forget = false) {
     job = null;
     editLine = null;
     committing = false;
+    savingEdit = false;
+    if (forget) rememberJob("");
     if (el("ops-import-file")) el("ops-import-file").value = "";
     if (el("ops-import-text")) el("ops-import-text").value = "";
     if (el("ops-import-mapping")) el("ops-import-mapping").innerHTML = "";
@@ -397,35 +545,41 @@
     if (current) select.value = current;
   }
 
-  async function applyJob(next) {
+  async function applyJob(next, options = {}) {
     job = next;
+    rememberJob(next?.id);
     source = next.sourceKind === "text" ? "text" : "csv";
     setSource(source);
     showWorkspace(true);
-    if (!next.committed) renderMapping(next);
+    if (!next.committed && !options.silent) renderMapping(next);
     renderPreview(next);
+    if (options.silent) return;
     if (next.committed) {
       setMessage("Importación confirmada. No quedó información personal en el trabajo de importación.", "ok");
       return;
     }
     const unmapped = (next.unmappedHeaders || []).join(", ");
+    const elapsed = next.timings?.totalMs || next.timings?.previewMs;
+    const timing = elapsed != null ? ` Carga ${elapsed} ms.` : "";
     setMessage(
       next.sourceKind === "text"
-        ? "Vista previa lista. Revisá, editá y confirmá para crear reservas."
+        ? `Vista previa lista. Revisá, editá y confirmá para crear reservas.${timing}`
         : unmapped
-          ? `Vista previa lista. Columnas sin mapear: ${unmapped}.`
-          : "Vista previa lista. Revisá, editá y confirmá para crear reservas.",
+          ? `Vista previa lista. Columnas sin mapear: ${unmapped}.${timing}`
+          : `Vista previa lista. Revisá, editá y confirmá para crear reservas.${timing}`,
       "ok"
     );
   }
 
-  async function patch(body) {
+  async function patch(body, options = {}) {
     if (!job?.id || job.committed) return;
     const data = await opsFetch(`/api/ops/imports/${encodeURIComponent(job.id)}`, {
       method: "PATCH",
       json: body
     });
-    await applyJob(data.job);
+    if (!data?.ok || !data.job) throw new Error("El servidor no confirmó los cambios.");
+    await applyJob(data.job, options);
+    return data.job;
   }
 
   async function uploadCsv() {
@@ -479,23 +633,176 @@
     if (job?.id && !job.committed) {
       await opsFetch(`/api/ops/imports/${encodeURIComponent(job.id)}`, { method: "DELETE" });
     }
-    resetLocal();
+    resetLocal(true);
     setMessage("Importación descartada. No se modificaron reservas.", "ok");
   }
 
-  function readEditPatch() {
+  function collectEditFields() {
     const patch = {};
-    document.querySelectorAll("[data-edit]").forEach((input) => {
+    document.querySelectorAll("#ops-import-edit [data-edit]").forEach((input) => {
       patch[input.getAttribute("data-edit")] = input.value;
     });
     return patch;
   }
 
+  function baselineEditFields(row) {
+    const record = row?.record || {};
+    const assignee = record.assignee;
+    return {
+      customerName: record.customerName || "",
+      experience: record.experienceRaw || record.activityName || "",
+      activityDate: record.activityDate || "",
+      activityTime: record.activityTime || "",
+      passengerCount: record.passengerCount == null ? "" : String(record.passengerCount),
+      language: record.language || "",
+      modality: record.modalityCsv || "",
+      channel: record.channelCode || "",
+      externalRef: record.externalRef || "",
+      assigneeId: assignee?.id ? `${assignee.kind}:${assignee.id}` : "",
+      phone: record.phone || "",
+      email: record.email || "",
+      purchaseDate: record.purchaseDate || "",
+      bookingStatus: record.bookingStatus || "",
+      opsStatus: record.opsStatus || "",
+      meetingPoint: record.meetingPoint || "",
+      notes: record.notes || "",
+      amount: record.amount || "",
+      currency: record.currency || "",
+      commission: record.commission || "",
+      cashToGuide: record.cashToGuide || "",
+      passengerCashDue: record.passengerCashDue || ""
+    };
+  }
+
+  function editFieldsUnchanged(row, fields) {
+    const baseline = baselineEditFields(row);
+    return Object.keys(baseline).every((key) => String(fields[key] ?? "") === String(baseline[key] ?? ""));
+  }
+
+  function readEditPatch(row) {
+    const patch = collectEditFields();
+    const original = row?.record?.experienceRaw || row?.record?.activityName || "";
+    const catalog = job?.lookups?.catalog || [];
+    if (patch.experience && catalog.some((item) => item.slug === patch.experience)) {
+      patch.experience = original || catalog.find((item) => item.slug === patch.experience)?.name || patch.experience;
+    }
+    if (patch.assigneeId) {
+      patch.assignee = "";
+    }
+    return patch;
+  }
+
+  function setEditBusy(on, message) {
+    const btn = el("btn-ops-import-save-edit");
+    const close = el("btn-ops-import-close-edit");
+    const status = el("ops-import-edit-status");
+    const host = el("ops-import-edit");
+    if (host) host.setAttribute("aria-busy", on ? "true" : "false");
+    if (btn) {
+      btn.disabled = on;
+      btn.textContent = on ? "Guardando…" : (btn.dataset.label || "Guardar y revalidar");
+    }
+    if (close) close.disabled = on;
+    if (status && message) {
+      status.hidden = false;
+      status.textContent = message;
+      status.dataset.kind = on ? "" : status.dataset.kind;
+    }
+  }
+
   async function saveEdit() {
-    if (!editLine) return;
-    setMessage("Revalidando…");
-    await patch({ overrides: { [editLine]: readEditPatch() } });
-    setMessage("Registro actualizado. Se recalcularon duplicados, agrupaciones y conflictos.", "ok");
+    if (!editLine || savingEdit) return;
+    const status = el("ops-import-edit-status");
+    const line = editLine;
+    const row = (job?.rows || []).find((item) => Number(item.line) === Number(line));
+    const fields = collectEditFields();
+    if (!row) {
+      setMessage("No se encontró la fila para editar.", "error");
+      return;
+    }
+    if (editFieldsUnchanged(row, fields)) {
+      editLine = null;
+      renderEdit(null);
+      setMessage("No se realizaron cambios.", "ok");
+      return;
+    }
+    const body = { overrides: { [line]: readEditPatch(row) } };
+    savingEdit = true;
+    setEditBusy(true, "Guardando y revalidando…");
+    setMessage("Guardando y revalidando…");
+    try {
+      const data = await opsFetch(`/api/ops/imports/${encodeURIComponent(job.id)}`, {
+        method: "PATCH",
+        json: body,
+        timeoutMs: 15000
+      });
+      if (!data?.ok || !data.job) throw new Error("El servidor no confirmó el guardado.");
+      editLine = null;
+      savingEdit = false;
+      await applyJob(data.job, { silent: true });
+      renderEdit(null);
+      setMessage("Cambios guardados correctamente.", "ok");
+    } catch (err) {
+      const text = err.message || "No se pudo guardar. Reintentá sin perder los cambios.";
+      if (status) {
+        status.hidden = false;
+        status.textContent = text;
+        status.dataset.kind = "error";
+      }
+      setMessage(text, "error");
+    } finally {
+      savingEdit = false;
+      if (editLine && el("ops-import-edit") && !el("ops-import-edit").hidden) {
+        setEditBusy(false);
+        const close = el("btn-ops-import-close-edit");
+        if (close) close.disabled = false;
+      }
+    }
+  }
+
+  async function applyAliases() {
+    const assignees = {};
+    document.querySelectorAll("[data-alias-assignee]").forEach((select) => {
+      if (select.value) assignees[select.getAttribute("data-alias-assignee")] = select.value;
+    });
+    if (!Object.keys(assignees).length) {
+      setMessage("Elegí al menos un guía.", "error");
+      return;
+    }
+    const btn = el("btn-ops-import-apply-aliases");
+    if (btn) {
+      btn.disabled = true;
+      btn.dataset.label = btn.textContent;
+      btn.textContent = "Aplicando…";
+    }
+    setMessage("Aplicando equivalencias…");
+    try {
+      await patch({ aliases: { assignees } }, { silent: true });
+      setMessage("Equivalencias aplicadas correctamente.", "ok");
+    } catch (err) {
+      setMessage(err.message, "error");
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = btn.dataset.label || "Aplicar equivalencias";
+      }
+    }
+  }
+
+  async function restoreJob() {
+    let id = "";
+    try {
+      id = sessionStorage.getItem(JOB_KEY) || "";
+    } catch {
+      id = "";
+    }
+    if (!id) return;
+    try {
+      const data = await opsFetch(`/api/ops/imports/${encodeURIComponent(id)}`);
+      if (data?.job && !data.job.committed && !data.job.discarded) await applyJob(data.job);
+      else rememberJob("");
+    } catch {
+      rememberJob("");
+    }
   }
 
   async function selectValid() {
@@ -612,13 +919,14 @@
         groupDecisions: { [btn.getAttribute("data-group-id")]: btn.getAttribute("data-group-decision") }
       }).catch((err) => setMessage(err.message, "error"));
     });
-    el("ops-import-preview-body")?.addEventListener("click", (ev) => {
+    el("ops-import-preview-wrap")?.addEventListener("click", (ev) => {
       const edit = ev.target.closest("[data-edit-line]");
-      if (edit) {
-        editLine = Number(edit.getAttribute("data-edit-line"));
-        const row = (job?.rows || []).find((item) => item.line === editLine);
-        renderEdit(row);
-      }
+      if (!edit) return;
+      ev.preventDefault();
+      editLine = Number(edit.getAttribute("data-edit-line"));
+      const row = (job?.rows || []).find((item) => Number(item.line) === editLine);
+      renderEdit(row);
+      if (!row) setMessage("No se encontró la fila para editar.", "error");
     });
     el("ops-import-preview-body")?.addEventListener("change", (ev) => {
       const check = ev.target.closest("[data-import-line]");
@@ -635,6 +943,11 @@
         }).catch((err) => setMessage(err.message, "error"));
       }
     });
+    el("ops-import-aliases")?.addEventListener("click", (ev) => {
+      if (ev.target.id === "btn-ops-import-apply-aliases") {
+        applyAliases().catch((err) => setMessage(err.message, "error"));
+      }
+    });
     el("ops-import-edit")?.addEventListener("click", (ev) => {
       if (ev.target.id === "btn-ops-import-save-edit") saveEdit().catch((err) => setMessage(err.message, "error"));
       if (ev.target.id === "btn-ops-import-close-edit") {
@@ -648,7 +961,9 @@
     });
     document.querySelectorAll('[data-ops-module="imports"]').forEach((btn) => {
       btn.addEventListener("click", () => {
-        if (canUse) loadChannels().catch((err) => setMessage(err.message, "error"));
+        if (!canUse) return;
+        loadChannels().catch((err) => setMessage(err.message, "error"));
+        if (!job) restoreJob().catch((err) => setMessage(err.message, "error"));
       });
     });
   }
@@ -658,8 +973,9 @@
     canUse = ALLOWED.has(ev.detail?.role);
     if (el("ops-import-access")) el("ops-import-access").hidden = canUse;
     if (el("ops-import-content")) el("ops-import-content").hidden = !canUse;
-    resetLocal();
+    resetLocal(false);
     setSource("csv");
     setMessage(canUse ? "" : "Solo Administrador y Operaciones pueden importar reservas.");
+    if (canUse) restoreJob().catch(() => {});
   });
 })();

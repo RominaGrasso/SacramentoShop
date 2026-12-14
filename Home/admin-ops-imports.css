@@ -18,6 +18,20 @@
   color: #1e3a5f;
 }
 
+.ops-import-filters [hidden],
+.ops-import-edit[hidden],
+.ops-import-aliases[hidden],
+.ops-import-summary[hidden],
+.ops-import-result[hidden],
+.ops-import-groups[hidden],
+.ops-import-mapping-block[hidden],
+#ops-import-workspace[hidden],
+#ops-import-file-label[hidden],
+#ops-import-text-label[hidden],
+#btn-ops-import-discard[hidden] {
+  display: none !important;
+}
+
 .ops-import-filters label,
 .ops-import-mapping label {
   display: grid;
@@ -68,6 +82,47 @@
 
 .ops-import-message[data-kind="error"] {
   color: var(--admin-error-text);
+}
+
+.ops-import-message[data-kind="ok"],
+.ops-import-edit-status {
+  color: var(--admin-ok-text);
+  background: var(--admin-ok-bg);
+  border-radius: 8px;
+  padding: 0.45rem 0.7rem;
+}
+
+.ops-import-edit-status[data-kind="error"] {
+  color: var(--admin-error-text);
+  background: var(--admin-error-bg);
+}
+
+.ops-import-extra {
+  grid-column: 1 / -1;
+  margin-top: 0.35rem;
+}
+
+.ops-import-extra summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #1e3a5f;
+}
+
+.ops-import-aliases {
+  display: grid;
+  gap: 0.55rem;
+  background: #ffffff;
+  border: 1px solid var(--admin-blue-mid);
+  border-radius: 10px;
+  padding: 0.85rem;
+  margin: 0 0 0.75rem;
+}
+
+.ops-import-aliases label {
+  display: grid;
+  gap: 0.28rem;
+  font-weight: 600;
+  font-size: 0.82rem;
 }
 
 .ops-import-mapping {
@@ -207,7 +262,7 @@ tr[data-review="true"] td {
 
 .ops-import-edit-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
   gap: 0.65rem;
   margin-bottom: 0.7rem;
 }
@@ -215,18 +270,37 @@ tr[data-review="true"] td {
 .ops-import-edit-grid label {
   display: grid;
   gap: 0.28rem;
+  min-width: 0;
   font-weight: 600;
   font-size: 0.82rem;
+}
+
+.ops-import-edit-grid .ops-import-span {
+  grid-column: 1 / -1;
 }
 
 .ops-import-edit-grid input,
 .ops-import-edit-grid select,
 .ops-import-table select {
+  min-width: 0;
+  max-width: 100%;
   min-height: 2.2rem;
   border: 1px solid var(--admin-blue-mid);
   border-radius: 8px;
   padding: 0.35rem 0.5rem;
   color: #1e3a5f;
+}
+
+.ops-import-booking {
+  display: block;
+  margin-top: 0.2rem;
+  font-weight: 500;
+  color: #3d5270;
+}
+
+.ops-import-reason {
+  max-width: 16rem;
+  white-space: normal;
 }
 
 .ops-import-summary ul,
@@ -243,7 +317,7 @@ tr[data-review="true"] td {
 }
 
 .ops-import-table {
-  min-width: 96rem;
+  min-width: 64rem;
 }
 
 @media (max-width: 720px) {
@@ -278,7 +352,7 @@ tr[data-review="true"] td {
 }
 
 .ops-import-table {
-  min-width: 96rem;
+  min-width: 64rem;
 }
 
 .ops-import-status {
