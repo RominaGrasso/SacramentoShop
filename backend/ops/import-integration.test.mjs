@@ -389,10 +389,65 @@ test("import integration (isolated postgres)", { skip: !hasDb }, async (t) => {
     assert.equal((await includeAll(again)).commit.canCommit, false);
   });
 
+  await t.test("mixed CSV commit persists cancelled, tentative, confirmed and historical rows", async () => {
+    const marker = `MIX-${suffix}`;
+    const notificationsBefore = (await pool.query(`SELECT count(*)::int AS n FROM ops.notifications`)).rows[0].n;
+    const job = await preview(csv([
+      `Ana Mix,ana.mix.${suffix}@example.test,Tour a pie guiado — Barrio Histórico,30/12/2026,11:00,2,${marker}-CONF,es,confirmed,Ana Guía,GetYourGuide,,`,
+      `Bruno Mix,bruno.mix.${suffix}@example.test,Tour a pie guiado — Barrio Histórico,30/12/2026,16:00,2,${marker}-CAN,es,cancelled,Ana Guía,GetYourGuide,,`,
+      `Carla Mix,carla.mix.${suffix}@example.test,Tour a pie guiado — Barrio Histórico,31/12/2026,,2,${marker}-TEN,es,pendiente,,GetYourGuide,,`,
+      `Diego Mix,diego.mix.${suffix}@example.test,Tour a pie guiado — Barrio Histórico,10/01/2024,11:00,2,${marker}-HIST,es,completed,Ana Guía,GetYourGuide,,`
+    ]), "getyourguide");
+    const ready = await includeAll(job);
+    const committed = await call(`/imports/${job.id}/commit`, "POST", { fingerprint: ready.fingerprint });
+    assert.equal(committed.status, 200, JSON.stringify(committed.data));
+    const rows = await pool.query(
+      `SELECT r.external_code, r.booking_status, r.cancelled_at, i.ops_status, i.cancelled_at AS item_cancelled_at,
+              i.departure_id, i.requested_start_is_tentative, i.assignment_ops_status
+       FROM ops.reservations r
+       JOIN ops.reservation_items i ON i.reservation_id = r.id
+       WHERE r.external_code LIKE $1
+       ORDER BY r.external_code`,
+      [`${marker}-%`]
+    );
+    const byCode = Object.fromEntries(rows.rows.map((row) => [row.external_code, row]));
+    assert.equal(byCode[`${marker}-CONF`].booking_status, "confirmed");
+    assert.equal(byCode[`${marker}-CONF`].cancelled_at, null);
+    assert.ok(byCode[`${marker}-CONF`].departure_id);
+    assert.equal(byCode[`${marker}-CAN`].booking_status, "cancelled");
+    assert.ok(byCode[`${marker}-CAN`].cancelled_at);
+    assert.equal(byCode[`${marker}-CAN`].ops_status, "cancelled");
+    assert.ok(byCode[`${marker}-CAN`].item_cancelled_at);
+    assert.equal(byCode[`${marker}-CAN`].departure_id, null);
+    assert.equal(byCode[`${marker}-CAN`].assignment_ops_status, "cancelled");
+    assert.equal(byCode[`${marker}-TEN`].requested_start_is_tentative, true);
+    assert.equal(byCode[`${marker}-HIST`].booking_status, "completed");
+    const notesByCode = await pool.query(
+      `SELECT r.external_code, count(n.id)::int AS n
+       FROM ops.reservations r
+       JOIN ops.reservation_items i ON i.reservation_id = r.id
+       LEFT JOIN ops.notifications n ON n.related_departure_id = i.departure_id
+       WHERE r.external_code LIKE $1
+       GROUP BY r.external_code`,
+      [`${marker}-%`]
+    );
+    const noteCount = Object.fromEntries(notesByCode.rows.map((row) => [row.external_code, row.n]));
+    assert.ok(noteCount[`${marker}-CONF`] >= 1);
+    assert.equal(noteCount[`${marker}-CAN`], 0);
+    assert.equal(noteCount[`${marker}-HIST`], 0);
+    void notificationsBefore;
+  });
+
   await t.test("intermediate failure rolls back reservations", async () => {
     const actor = { id: (await pool.query(`SELECT id FROM ops.users WHERE email=$1`, [adminEmail])).rows[0].id };
     const client = await pool.connect();
-    const before = (await pool.query(`SELECT count(*)::int AS n FROM ops.reservations`)).rows[0].n;
+    const before = (await pool.query(
+      `SELECT
+         (SELECT count(*)::int FROM ops.reservations) AS reservations,
+         (SELECT count(*)::int FROM ops.customers) AS customers,
+         (SELECT count(*)::int FROM ops.departures) AS departures,
+         (SELECT count(*)::int FROM ops.notifications) AS notifications`
+    )).rows[0];
     try {
       await client.query("BEGIN");
       let created = 0;
@@ -448,8 +503,14 @@ test("import integration (isolated postgres)", { skip: !hasDb }, async (t) => {
     } finally {
       client.release();
     }
-    const after = (await pool.query(`SELECT count(*)::int AS n FROM ops.reservations`)).rows[0].n;
-    assert.equal(after, before);
+    const after = (await pool.query(
+      `SELECT
+         (SELECT count(*)::int FROM ops.reservations) AS reservations,
+         (SELECT count(*)::int FROM ops.customers) AS customers,
+         (SELECT count(*)::int FROM ops.departures) AS departures,
+         (SELECT count(*)::int FROM ops.notifications) AS notifications`
+    )).rows[0];
+    assert.deepEqual(after, before);
   });
 
   await t.test("save overrides persist across reload and commit uses corrected values", async () => {

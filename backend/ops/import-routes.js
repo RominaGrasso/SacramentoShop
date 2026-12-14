@@ -7,7 +7,8 @@ import {
   listImportJobs,
   patchImportPreview,
   previewCsvImport,
-  previewTextImport
+  previewTextImport,
+  publicImportFailure
 } from "./import-service.js";
 import { requireAllowedOrigin } from "./origin.js";
 import { requireOpsSession, requireRole } from "./session.js";
@@ -40,6 +41,9 @@ function withTx(handler) {
         await client.query("ROLLBACK");
       } catch {
         /* ignore */
+      }
+      if (err.code === "23514" || err.code === "23505" || err.constraint === "reservations_cancel_consistency") {
+        return sendError(res, publicImportFailure(err));
       }
       if (err.statusCode && err.statusCode < 500) return sendError(res, err);
       return next(err);

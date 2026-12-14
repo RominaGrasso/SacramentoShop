@@ -28,6 +28,28 @@ function fail(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
 }
 
+export function publicImportFailure(err) {
+  if (err?.statusCode) return err;
+  const constraint = String(err?.constraint || "");
+  const message = String(err?.message || "");
+  if (constraint === "reservations_cancel_consistency" || message.includes("reservations_cancel_consistency")) {
+    return fail(
+      409,
+      "No se pudo confirmar la importación: una reserva cancelada debe tener fecha de cancelación. No se crearon reservas."
+    );
+  }
+  if (err?.code === "23514" || /violates check constraint/i.test(message)) {
+    return fail(
+      409,
+      "No se pudo confirmar la importación porque los datos no cumplen una regla de consistencia. No se crearon reservas."
+    );
+  }
+  if (err?.code === "23505") {
+    return fail(409, "Ya existe un registro con esos datos. No se confirmó la importación.");
+  }
+  return fail(409, "No se pudo confirmar la importación. No se crearon reservas.");
+}
+
 function queryText(sql) {
   if (typeof sql === "string") return sql;
   if (sql && typeof sql === "object") return String(sql.text || sql.query || "");
@@ -566,8 +588,7 @@ export async function commitImportJob(client, actor, id, body = {}, deps = {}) {
   try {
     executed = await executeCommitPlan(client, actor, plan, analyzed.groups, deps);
   } catch (err) {
-    if (err.statusCode) throw err;
-    throw fail(err.statusCode || 409, err.message || "No se pudo confirmar la importación.");
+    throw publicImportFailure(err);
   }
   const reservationIds = executed.reservations.map((bundle) => bundle.reservation?.id || bundle.id).filter(Boolean);
   const publicCodes = executed.reservations.map((bundle) =>

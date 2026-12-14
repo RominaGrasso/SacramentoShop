@@ -8,6 +8,7 @@ import {
 import { splitPersonName } from "./person-name.js";
 import { addItem, createReservation } from "./reservation-service.js";
 import { originalImportPayload, resolveOperationalActivity } from "./import-operational-activity.js";
+import { BOOKING_STATUSES } from "./reservation-states.js";
 
 const SUPPORTED_SALE = new Set(["USD", "UYU"]);
 
@@ -130,24 +131,35 @@ function guideAssignment(row) {
   return "pending";
 }
 
+function cancelledImportOriginal(record, cancelled) {
+  const base = record.importOriginal || originalImportPayload(record);
+  if (!cancelled) return base;
+  return {
+    ...base,
+    cancelledAtSource: record.cancelledAt ? "csv" : "imported_at"
+  };
+}
+
 function itemPayload(row, { departureChoice, skipAmount }) {
   const record = row.record;
   const historical = isHistoricalRecord(record);
+  const cancelled = isCancelledRecord(record);
   return {
     activityId: record.activityId,
     language: record.language,
     requestedDate: record.activityDate,
     requestedTime: record.activityTime,
     passengerCount: record.passengerCount,
-    opsStatus: record.opsStatus || (isCancelledRecord(record) ? "cancelled" : undefined),
+    opsStatus: record.opsStatus || (cancelled ? "cancelled" : undefined),
+    cancelledAt: record.cancelledAt,
     notes: record.notes,
     ...locationFields(record),
     ...itemSale(record, { skipAmount }),
-    guideAssignment: guideAssignment(row),
-    departureChoice,
-    confirmGuideWarnings: historical || Boolean(row.responsible?.explicit?.id),
+    guideAssignment: cancelled ? "pending" : guideAssignment(row),
+    departureChoice: cancelled ? { mode: "independent" } : departureChoice,
+    confirmGuideWarnings: !cancelled && (historical || Boolean(row.responsible?.explicit?.id)),
     allowInactiveGuide: historical,
-    importOriginal: record.importOriginal || originalImportPayload(record)
+    importOriginal: cancelledImportOriginal(record, cancelled)
   };
 }
 
@@ -265,12 +277,21 @@ function collectionFrom(rows) {
   };
 }
 
+function statusFromRecord(record) {
+  if (record.bookingStatus && BOOKING_STATUSES.includes(record.bookingStatus)) return record.bookingStatus;
+  if (record.opsStatus && BOOKING_STATUSES.includes(record.opsStatus)) return record.opsStatus;
+  return undefined;
+}
+
 function bookingStatusFor(rows) {
-  if (rows.some((row) => isCancelledRecord(row.record))) return "cancelled";
-  const statuses = [...new Set(rows.map((row) => row.record.bookingStatus).filter(Boolean))];
+  if (rows.length && rows.every((row) => isCancelledRecord(row.record))) return "cancelled";
+  const live = rows.filter((row) => !isCancelledRecord(row.record));
+  const statuses = [...new Set(live.map((row) => statusFromRecord(row.record)).filter(Boolean))];
   if (statuses.length === 1) return statuses[0];
-  if (rows.every((row) => isHistoricalRecord(row.record))) return rows[0].record.bookingStatus || "completed";
-  return rows[0].record.bookingStatus || "draft";
+  if (live.length && live.every((row) => isHistoricalRecord(row.record))) {
+    return statusFromRecord(live[0].record) || "completed";
+  }
+  return statusFromRecord(live[0]?.record) || statusFromRecord(rows[0]?.record) || "draft";
 }
 
 function packageSkipFlags(rows) {
@@ -329,11 +350,12 @@ export async function executeCommitPlan(client, actor, plan, groups, {
       externalCode: trimRef(first.externalRef) || undefined,
       customer: customerFrom(first),
       bookingStatus: bookingStatusFor(rows),
+      cancelledAt: rows.map((row) => row.record.cancelledAt).find(Boolean),
       currency: saleCurrency(first),
       notes: first.notes,
       ...collectionFrom(rows),
       items,
-      suppressNotifications: historical
+      suppressNotifications: historical || bookingStatusFor(rows) === "cancelled"
     });
     reservations.push(bundle);
     const createdItems = bundle.reservation?.items || bundle.items || [];
@@ -354,7 +376,7 @@ export async function executeCommitPlan(client, actor, plan, groups, {
         departureChoice: departureChoiceFor(row, groups, plan.approvedGroups, createdByGroup),
         skipAmount: false
       }),
-      suppressNotifications: historical
+      suppressNotifications: historical || isCancelledRecord(row.record)
     });
     reservations.push(bundle);
   }

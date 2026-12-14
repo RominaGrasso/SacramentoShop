@@ -116,6 +116,19 @@ function httpError(statusCode, message) {
   return Object.assign(new Error(message), { statusCode });
 }
 
+function itemIsCancelled(item) {
+  return Boolean(item?.cancelled_at) || item?.ops_status === "cancelled" || item?.opsStatus === "cancelled";
+}
+
+function cancelledAtFor(status, existing = null) {
+  if (status !== "cancelled") return null;
+  if (existing != null && existing !== "") {
+    const parsed = existing instanceof Date ? existing : new Date(existing);
+    if (!Number.isNaN(parsed.getTime())) return parsed.toISOString();
+  }
+  return new Date().toISOString();
+}
+
 function cashCurrency(value, fallback) {
   if (value == null || value === "") return fallback || null;
   const c = String(value).toUpperCase();
@@ -473,8 +486,12 @@ function itemFromBody(body, defaults = {}) {
     cost_amount: parseNonNegativeMoney(body.costAmount, "costo"),
     commission_amount: parseNonNegativeMoney(body.commissionAmount, "comisión"),
     notes: normalizeOptionalText(body.notes),
-    assignment_ops_status: body.assignmentOpsStatus || "unassigned"
+    assignment_ops_status: body.assignmentOpsStatus
+      || (body.opsStatus === "cancelled" ? "cancelled" : "unassigned")
   };
+  if (!body.assignmentOpsStatus && item.ops_status === "cancelled") {
+    item.assignment_ops_status = "cancelled";
+  }
   if (item.pricing_kind && !["per_person", "fixed"].includes(item.pricing_kind)) {
     throw httpError(400, "Tipo de precio inválido.");
   }
@@ -915,8 +932,9 @@ export async function createReservation(client, actor, body) {
     `INSERT INTO ops.reservations (
         public_code, customer_id, channel_id, external_code, booking_status, payment_ops_status,
         currency, discount_amount, collected_amount, notes, is_incomplete, created_by,
-        cash_to_guide, collection_notes, collection_guide_id, passenger_cash_due, collection_payee, passenger_cash_currency
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, true, $11, $12, $13, $14, $15, $16, $17)
+        cash_to_guide, collection_notes, collection_guide_id, passenger_cash_due, collection_payee, passenger_cash_currency,
+        cancelled_at
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10, true, $11, $12, $13, $14, $15, $16, $17, $18)
      RETURNING *`,
     [
       publicCode,
@@ -935,7 +953,8 @@ export async function createReservation(client, actor, body) {
       collection.collectionGuideId,
       parseNonNegativeMoney(body.passengerCashDue, "importe a cobrar por el guía"),
       collection.collectionPayee,
-      cashCurrency(body.passengerCashCurrency, currency)
+      cashCurrency(body.passengerCashCurrency, currency),
+      cancelledAtFor(bookingStatus, body.cancelledAt)
     ]
   );
   const reservation = created.rows[0];
@@ -949,6 +968,7 @@ export async function createReservation(client, actor, body) {
     insertedItems.push({ row: await insertItem(client, actor, reservation, raw), raw });
   }
   for (const [index, entry] of insertedItems.entries()) {
+    if (bookingStatus === "cancelled" || itemIsCancelled(entry.row)) continue;
     const activityMode = await loadActivityMode(client, entry.row.activity_id, channel?.code);
     await withAssignmentConfirmation(body, index, async (flags) => applyItemGuideAssignment(client, actor, reservation.id, {
       ...entry.row,
@@ -966,7 +986,7 @@ export async function createReservation(client, actor, body) {
   });
   await syncCollectionResponsible(client, reservation.id);
   await refreshReservationAggregates(client, reservation.id);
-  if (body.suppressNotifications !== true) {
+  if (body.suppressNotifications !== true && bookingStatus !== "cancelled") {
     await completeNotificationWatch(client, actor, notificationBefore, await departureIdsForReservation(client, reservation.id));
   }
   return getReservationBundle(client, reservation.id);
@@ -988,9 +1008,9 @@ async function insertItem(client, actor, reservation, raw) {
         adult_count, child_count, meeting_point, pickup_point, currency, pricing_kind, unit_amount,
         discount_amount, sale_amount, cost_amount, commission_amount, notes, assignment_ops_status,
         requested_date, requested_time, start_location_kind, ops_status, responsible_kind, cost_currency,
-        import_original
+        import_original, cancelled_at
      ) VALUES (
-        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30
+        $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27,$28,$29,$30,$31
      ) RETURNING *`,
     [
       reservation.id,
@@ -1022,7 +1042,8 @@ async function insertItem(client, actor, reservation, raw) {
       item.ops_status,
       item.responsible_kind,
       costCurrency(raw.costCurrency),
-      raw.importOriginal && typeof raw.importOriginal === "object" ? raw.importOriginal : null
+      raw.importOriginal && typeof raw.importOriginal === "object" ? raw.importOriginal : null,
+      cancelledAtFor(item.ops_status, raw.cancelledAt)
     ]
   );
   await logReservationEvent(client, {
@@ -1230,20 +1251,22 @@ export async function addItem(client, actor, reservationId, body) {
     joinId
   ]);
   const inserted = await insertItem(client, actor, current.rows[0], body);
-  const activityMode = await loadActivityMode(client, inserted.activity_id, current.rows[0].channel_code);
-  await applyItemGuideAssignment(
-    client,
-    actor,
-    reservationId,
-    {
-      ...inserted,
-      operation_kind: activityMode.effectiveOperationKind,
-      activity_slug: activityMode.slug,
-      channel_code: current.rows[0].channel_code,
-      guideAssignment: body.guideAssignment || "pending"
-    },
-    assignmentOptions(body)
-  );
+  if (!itemIsCancelled(inserted) && current.rows[0].booking_status !== "cancelled") {
+    const activityMode = await loadActivityMode(client, inserted.activity_id, current.rows[0].channel_code);
+    await applyItemGuideAssignment(
+      client,
+      actor,
+      reservationId,
+      {
+        ...inserted,
+        operation_kind: activityMode.effectiveOperationKind,
+        activity_slug: activityMode.slug,
+        channel_code: current.rows[0].channel_code,
+        guideAssignment: body.guideAssignment || "pending"
+      },
+      assignmentOptions(body)
+    );
+  }
   await client.query(`UPDATE ops.reservations SET row_version = row_version + 1, updated_at = now() WHERE id = $1`, [
     reservationId
   ]);
@@ -3070,6 +3093,7 @@ export async function applyItemGuideAssignment(client, actor, reservationId, ite
   confirmShared = false, confirmWarnings = false, departureCost = null, departureChoice = null,
   allowInactiveGuide = false
 } = {}) {
+  if (itemIsCancelled(item)) return { ok: true, skipped: "cancelled" };
   let parsed = parseResponsible(item.guideAssignment || "pending");
   let assignmentCost = departureCost;
   let departureId = item.departure_id;

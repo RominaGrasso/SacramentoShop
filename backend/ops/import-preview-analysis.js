@@ -769,6 +769,20 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
       continue;
     }
 
+    if (isCancelledRecord(record)) {
+      source = explicit ? "explicit" : "pending";
+      responsibleByLine.push({
+        source,
+        explicit,
+        existing: null,
+        suggested: null,
+        issues,
+        historical: false,
+        requiresGuide: false
+      });
+      continue;
+    }
+
     if (historical) {
       source = explicit ? "explicit" : existing ? "existing_departure" : "pending";
       if (explicit?.id && explicit.kind === "guide") {
@@ -868,7 +882,7 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
   const duration = (record) => catalogDuration(context.catalog, record.activityId);
   rows.forEach((row, index) => {
     const person = explicitAssignee(row.record);
-    if (!person?.id || person.kind !== "guide" || isHistoricalRecord(row.record)) return;
+    if (!person?.id || person.kind !== "guide" || isHistoricalRecord(row.record) || isCancelledRecord(row.record)) return;
     const start = montevideoInstant(row.record.activityDate, row.record.activityTime || "00:00");
     const minutes = duration(row.record);
     if (!start || !minutes) return;
@@ -876,6 +890,7 @@ export async function enrichImportPreview(client, rows, context, options = {}) {
       if (otherIndex <= index) return;
       const otherPerson = explicitAssignee(other.record);
       if (!otherPerson?.id || String(otherPerson.id) !== String(person.id)) return;
+      if (isHistoricalRecord(other.record) || isCancelledRecord(other.record)) return;
       const otherStart = montevideoInstant(other.record.activityDate, other.record.activityTime || "00:00");
       const otherMinutes = duration(other.record);
       if (!intervalsOverlap(start, minutes, otherStart, otherMinutes)) return;

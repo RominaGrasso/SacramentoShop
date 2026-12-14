@@ -62,8 +62,16 @@
       window.clearTimeout(timer);
     }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+    if (!res.ok) throw new Error(friendlyImportError(data.error, res.status));
     return data;
+  }
+
+  function friendlyImportError(text, status) {
+    const message = String(text || "");
+    if (/reservations_cancel_consistency|violates check constraint/i.test(message)) {
+      return "No se pudo confirmar la importación: una reserva cancelada debe tener fecha de cancelación. No se crearon reservas.";
+    }
+    return message || `Error ${status}`;
   }
 
   function setMessage(text, kind) {
