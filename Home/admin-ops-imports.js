@@ -45,22 +45,24 @@
   }
 
   async function opsFetch(path, options = {}) {
-    const headers = api().apiHeaders
-      ? api().apiHeaders(options.json ? { "Content-Type": "application/json" } : {})
-      : { "Content-Type": "application/json" };
     const controller = new AbortController();
     const timeoutMs = options.timeoutMs || 45000;
     const timer = window.setTimeout(() => controller.abort(), timeoutMs);
     let res;
     try {
-      res = await fetch(`${api().getApiBase ? api().getApiBase() : ""}${path}`, {
-        credentials: "include",
-        method: options.method || "GET",
-        headers,
-        body: options.json ? JSON.stringify(options.json) : undefined,
-        signal: controller.signal
-      });
-      api().captureCsrfFromResponse?.(res);
+      const send = { ...options, signal: controller.signal };
+      res = api().fetchOps
+        ? await api().fetchOps(path, send)
+        : await fetch(`${api().getApiBase ? api().getApiBase() : ""}${path}`, {
+          credentials: "include",
+          method: options.method || "GET",
+          headers: api().apiHeaders
+            ? api().apiHeaders(options.json ? { "Content-Type": "application/json" } : {})
+            : { "Content-Type": "application/json" },
+          body: options.json ? JSON.stringify(options.json) : undefined,
+          signal: controller.signal
+        });
+      if (!api().fetchOps) api().captureCsrfFromResponse?.(res);
     } catch (err) {
       if (err?.name === "AbortError") {
         throw new Error("La operación tardó demasiado. No se confirmó el guardado. Reintentá.");

@@ -25,16 +25,17 @@
 
   async function opsFetch(path, options) {
     const base = api().getApiBase ? api().getApiBase() : "";
-    const headers = api().apiHeaders
-      ? api().apiHeaders(options?.json ? { "Content-Type": "application/json" } : {})
-      : { "Content-Type": "application/json" };
-    const res = await fetch(`${base}${path}`, {
-      credentials: "include",
-      method: options?.method || "GET",
-      headers,
-      body: options?.json ? JSON.stringify(options.json) : undefined
-    });
-    api().captureCsrfFromResponse?.(res);
+    const res = api().fetchOps
+      ? await api().fetchOps(path, options)
+      : await fetch(`${base}${path}`, {
+        credentials: "include",
+        method: options?.method || "GET",
+        headers: api().apiHeaders
+          ? api().apiHeaders(options?.json ? { "Content-Type": "application/json" } : {})
+          : { "Content-Type": "application/json" },
+        body: options?.json ? JSON.stringify(options.json) : undefined
+      });
+    if (!api().fetchOps) api().captureCsrfFromResponse?.(res);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
     return data;

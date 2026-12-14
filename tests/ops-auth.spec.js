@@ -20,6 +20,7 @@ test.describe("Ops auth UI", () => {
     const js = await jsRes.text();
     expect(js).toMatch(/credentials:\s*["']include["']/);
     expect(js).toContain("/api/ops/auth/login");
+    expect(html).toContain("admin-ops-csrf.js");
     expect(js).not.toMatch(/localStorage\.setItem/);
     expect(js).not.toMatch(/sessionStorage\.setItem/);
     expect(js).not.toContain("sacramento_admin_jwt");

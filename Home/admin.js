@@ -6,8 +6,8 @@
 (function () {
   const CSRF_COOKIE = "sacramento_ops_csrf";
   let latestReportCsv = "";
-  let csrfToken = "";
   let currentUser = null;
+  let csrf = null;
 
   const RESTAURANT_RULES = [
     { restaurant: "Bruma", patterns: ["bruma"] },
@@ -47,20 +47,35 @@
     return "";
   }
 
+  function csrfClient() {
+    if (!csrf) {
+      csrf = globalThis.SacramentoOpsCsrf.createOpsCsrfClient({
+        fetch: (...args) => fetch(...args),
+        readCookie,
+        getApiBase
+      });
+    }
+    return csrf;
+  }
+
   function getCsrf() {
-    return csrfToken || readCookie(CSRF_COOKIE) || "";
+    return csrfClient().getCsrf();
   }
 
   function captureCsrfFromResponse(res) {
-    const next = res?.headers?.get?.("X-CSRF-Token");
-    if (next) csrfToken = next;
+    csrfClient().captureCsrfFromResponse(res);
+  }
+
+  async function refreshCsrf() {
+    return csrfClient().refreshCsrf();
+  }
+
+  async function fetchOps(path, options = {}) {
+    return csrfClient().fetchOps(path, options);
   }
 
   function apiHeaders(extra) {
-    const headers = Object.assign({ Accept: "application/json" }, extra || {});
-    const csrf = getCsrf();
-    if (csrf) headers["X-CSRF-Token"] = csrf;
-    return headers;
+    return csrfClient().apiHeaders(extra);
   }
 
   function el(id) {
@@ -575,7 +590,7 @@
 
   function applySession(data) {
     currentUser = data?.user || null;
-    csrfToken = data?.csrf || getCsrf();
+    csrfClient().setMemoryToken(readCookie(CSRF_COOKIE) || data?.csrf || csrfClient().getCsrf());
     if (el("ops-user-label")) {
       if (currentUser) {
         const name = currentUser.fullName || currentUser.displayName || currentUser.email;
@@ -654,7 +669,7 @@
     el("btn-logout").addEventListener("click", async () => {
       await apiLogout();
       applySession(null);
-      csrfToken = "";
+      csrfClient().setMemoryToken("");
       showView("login");
       setStatus("", "");
       if (el("view-detail")) el("view-detail").hidden = true;
@@ -694,7 +709,9 @@
     getApiBase,
     apiHeaders,
     getCsrf,
-    captureCsrfFromResponse
+    captureCsrfFromResponse,
+    refreshCsrf,
+    fetchOps
   };
 
   if (document.readyState === "loading") {

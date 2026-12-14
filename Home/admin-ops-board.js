@@ -25,11 +25,13 @@
     return window.SacramentoOpsAdmin || {};
   }
   async function opsFetch(path) {
-    const res = await fetch(`${api().getApiBase()}${path}`, {
-      credentials: "include",
-      headers: api().apiHeaders()
-    });
-    api().captureCsrfFromResponse?.(res);
+    const res = api().fetchOps
+      ? await api().fetchOps(path)
+      : await fetch(`${api().getApiBase()}${path}`, {
+        credentials: "include",
+        headers: api().apiHeaders()
+      });
+    if (!api().fetchOps) api().captureCsrfFromResponse?.(res);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       const err = new Error(data.error || `Error ${res.status}`);
