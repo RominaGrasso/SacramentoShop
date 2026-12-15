@@ -627,7 +627,43 @@ test("auth integration (postgres)", { skip: !hasDb }, async (t) => {
       });
       assert.equal(invited.status, 201, JSON.stringify(invited.data));
       assert.equal(invited.data.user.role, "guide");
+      assert.equal(invited.data.user.guideId, guideId);
       assert.equal(invited.data.inviteSent, false);
+      assert.equal(
+        (await pool.query(`SELECT user_id FROM ops.guides WHERE id = $1`, [guideId])).rows[0].user_id,
+        invited.data.user.id
+      );
+      const snake = await jsonFetch(`${url}/api/ops/users`, {
+        method: "POST",
+        cookies: login.cookies,
+        headers: { "X-CSRF-Token": login.cookies[CSRF_COOKIE] },
+        body: {
+          email: `snake.invite.${suffix}@example.test`,
+          role: "guide",
+          firstName: "Ignorado",
+          guide_id: guideId
+        }
+      });
+      assert.equal(snake.status, 409);
+      const missingLink = await jsonFetch(`${url}/api/ops/users`, {
+        method: "POST",
+        cookies: login.cookies,
+        headers: { "X-CSRF-Token": login.cookies[CSRF_COOKIE] },
+        body: {
+          email: `unlinked.invite.${suffix}@example.test`,
+          role: "guide",
+          firstName: "Sin",
+          lastName: "Ficha"
+        }
+      });
+      assert.equal(missingLink.status, 400);
+      assert.match(String(missingLink.data.error), /perfil de guía/i);
+      assert.equal(
+        (await pool.query(`SELECT count(*)::int AS n FROM ops.users WHERE email = $1`, [
+          `unlinked.invite.${suffix}@example.test`
+        ])).rows[0].n,
+        0
+      );
       assert.equal(resendCalls, 0);
 
       await pool.query(
@@ -640,6 +676,10 @@ test("auth integration (postgres)", { skip: !hasDb }, async (t) => {
       const rotatedCsrf = listed.headers.get("X-CSRF-Token") || listed.cookies[CSRF_COOKIE];
       assert.ok(rotatedCsrf);
       assert.notEqual(rotatedCsrf, login.cookies[CSRF_COOKIE]);
+      const nelaProfile = await pool.query(
+        `INSERT INTO ops.guides (display_name, is_active) VALUES ('Nela Carbajal', true) RETURNING id`
+      );
+      const nelaGuideId = nelaProfile.rows[0].id;
       const stale = await jsonFetch(`${url}/api/ops/users`, {
         method: "POST",
         cookies: { ...login.cookies, ...listed.cookies },
@@ -647,12 +687,15 @@ test("auth integration (postgres)", { skip: !hasDb }, async (t) => {
         body: {
           email: `nela.invite.${suffix}@example.test`,
           role: "guide",
-          firstName: "Nela",
-          lastName: "Carbajal"
+          guideId: nelaGuideId
         }
       });
       assert.equal(stale.status, 403);
       assert.equal(stale.data.error, "CSRF inválido.");
+      assert.equal(
+        (await pool.query(`SELECT user_id FROM ops.guides WHERE id = $1`, [nelaGuideId])).rows[0].user_id,
+        null
+      );
       const sessionCookies = { ...login.cookies, ...listed.cookies, [CSRF_COOKIE]: rotatedCsrf };
       const afterRotate = await jsonFetch(`${url}/api/ops/users`, {
         method: "POST",
@@ -661,13 +704,17 @@ test("auth integration (postgres)", { skip: !hasDb }, async (t) => {
         body: {
           email: `nela.invite.${suffix}@example.test`,
           role: "guide",
-          firstName: "Nela",
-          lastName: "Carbajal"
+          guideId: nelaGuideId
         }
       });
       assert.equal(afterRotate.status, 201, JSON.stringify(afterRotate.data));
       assert.equal(afterRotate.data.user.role, "guide");
+      assert.equal(afterRotate.data.user.guideId, nelaGuideId);
       assert.equal(afterRotate.data.inviteSent, false);
+      assert.equal(
+        (await pool.query(`SELECT user_id FROM ops.guides WHERE id = $1`, [nelaGuideId])).rows[0].user_id,
+        afterRotate.data.user.id
+      );
       assert.equal(resendCalls, 0);
     } finally {
       globalThis.fetch = previousFetch;

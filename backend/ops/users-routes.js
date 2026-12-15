@@ -48,6 +48,22 @@ function assertAssignableRole(actor, role) {
   return null;
 }
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function readGuideId(body) {
+  const raw = body?.guideId ?? body?.guide_id;
+  if (raw == null || raw === "") return null;
+  const guideId = String(raw).trim();
+  if (!UUID_RE.test(guideId)) return { error: "Perfil de guía no encontrado." };
+  return { guideId };
+}
+
+function assertGuideInvite({ role, guideId }) {
+  if (role === "guide" && !guideId) return "Seleccioná el perfil de guía existente.";
+  if (guideId && role !== "guide") return "El perfil de guía solo se vincula a cuentas con rol guía.";
+  return null;
+}
+
 export function createUsersRouter() {
   const router = Router();
   router.use(requireAllowedOrigin);
@@ -84,41 +100,71 @@ export function createUsersRouter() {
       const result = await pool.query(
         `SELECT id, display_name, user_id, is_active FROM ops.guides ORDER BY display_name`
       );
-      return res.json({ ok: true, items: result.rows });
+      return res.json({
+        ok: true,
+        items: result.rows.map((row) => ({
+          id: row.id,
+          guideId: row.id,
+          display_name: row.display_name,
+          displayName: row.display_name,
+          user_id: row.user_id,
+          userId: row.user_id,
+          is_active: row.is_active,
+          isActive: row.is_active
+        }))
+      });
     } catch (err) {
       return next(err);
     }
   });
 
   router.post("/", async (req, res, next) => {
+    const pool = getOpsPool();
+    let client;
     try {
-      const pool = getOpsPool();
       const email = normalizeEmail(req.body?.email);
       const role = String(req.body?.role || "").trim();
-      const guideId = req.body?.guideId ? String(req.body.guideId) : null;
+      const parsedGuide = readGuideId(req.body);
+      if (parsedGuide?.error) return res.status(400).json({ error: parsedGuide.error });
+      const guideId = parsedGuide?.guideId || null;
       const names = readPersonNames(req.body);
       const roleErr = assertAssignableRole(req.opsUser, role);
-      if (!email || !email.includes("@") || roleErr) {
-        return res.status(400).json({ error: roleErr || "Datos inválidos." });
+      const guideErr = assertGuideInvite({ role, guideId });
+      if (!email || !email.includes("@") || roleErr || guideErr) {
+        return res.status(400).json({ error: roleErr || guideErr || "Datos inválidos." });
       }
       let firstName = names.firstName;
       let lastName = names.lastName;
+      client = await pool.connect();
+      await client.query("BEGIN");
       if (guideId) {
-        const guide = await pool.query(`SELECT id, display_name FROM ops.guides WHERE id = $1`, [guideId]);
-        if (!guide.rows[0]) return res.status(400).json({ error: "Perfil de guía no encontrado." });
+        const guide = await client.query(
+          `SELECT id, display_name, user_id, is_active FROM ops.guides WHERE id = $1 FOR UPDATE`,
+          [guideId]
+        );
+        if (!guide.rows[0] || !guide.rows[0].is_active) {
+          await client.query("ROLLBACK");
+          return res.status(400).json({ error: "Perfil de guía no encontrado." });
+        }
+        if (guide.rows[0].user_id) {
+          await client.query("ROLLBACK");
+          return res.status(409).json({ error: "Ese perfil de guía ya tiene una cuenta vinculada." });
+        }
         const fromGuide = splitPersonName(guide.rows[0].display_name);
         firstName = fromGuide.firstName;
         lastName = fromGuide.lastName;
       } else if (!firstName) {
+        await client.query("ROLLBACK");
         return res.status(400).json({ error: "El nombre es obligatorio." });
       }
       const displayName = joinPersonName(firstName, lastName) || null;
-      const exists = await pool.query(`SELECT id FROM ops.users WHERE email = $1`, [email]);
+      const exists = await client.query(`SELECT id FROM ops.users WHERE email = $1`, [email]);
       if (exists.rows[0]) {
+        await client.query("ROLLBACK");
         return res.status(409).json({ error: "No se pudo crear el usuario." });
       }
       const placeholder = await hashPassword(randomToken(32));
-      const created = await pool.query(
+      const created = await client.query(
         `INSERT INTO ops.users (email, password_hash, role, display_name, first_name, last_name, must_change_password)
          VALUES ($1, $2, $3, $4, $5, $6, true)
          RETURNING id`,
@@ -126,14 +172,24 @@ export function createUsersRouter() {
       );
       const user = created.rows[0];
       if (guideId) {
-        await pool.query(`UPDATE ops.guides SET user_id = $2, updated_at = now() WHERE id = $1`, [guideId, user.id]);
+        const linked = await client.query(
+          `UPDATE ops.guides SET user_id = $2, updated_at = now()
+           WHERE id = $1 AND user_id IS NULL
+           RETURNING id`,
+          [guideId, user.id]
+        );
+        if (!linked.rows[0]) {
+          await client.query("ROLLBACK");
+          return res.status(409).json({ error: "No se pudo vincular el perfil de guía." });
+        }
       }
       const resetToken = randomToken(32);
-      await pool.query(
+      await client.query(
         `INSERT INTO ops.password_reset_tokens (user_id, token_hash, expires_at)
          VALUES ($1, $2, now() + interval '48 hours')`,
         [user.id, hashToken(resetToken)]
       );
+      await client.query("COMMIT");
       const resetUrl = resetPasswordUrl(resetToken);
       const mail = await sendInviteEmail({ to: email, resetUrl, role, firstName });
       await logSecurityEvent({
@@ -142,7 +198,7 @@ export function createUsersRouter() {
         actorUserId: req.opsUser.id,
         ip: resolveClientIp(req).ip,
         userAgent: requestUserAgent(req),
-        metadata: { role, inviteSent: Boolean(mail.sent) }
+        metadata: { role, inviteSent: Boolean(mail.sent), guideId: guideId || null }
       });
       const body = {
         ok: true,
@@ -153,7 +209,10 @@ export function createUsersRouter() {
       if (mayReturnResetUrl()) body.resetUrl = resetUrl;
       return res.status(201).json(body);
     } catch (err) {
+      if (client) await client.query("ROLLBACK").catch(() => {});
       return next(err);
+    } finally {
+      client?.release();
     }
   });
 
