@@ -1,7 +1,7 @@
 /**
  * User admin UI. Relies on session cookies + CSRF header from admin.js.
  */
-(function () {
+(function (global) {
   const ROLE_LABELS = {
     admin: "Administrador",
     operations: "Operaciones",
@@ -18,6 +18,42 @@
     d.textContent = s == null ? "" : String(s);
     return d.innerHTML;
   }
+
+  const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+  function readSelectedGuideId(select) {
+    if (!select || select.selectedIndex < 0) return null;
+    const opt = select.options[select.selectedIndex];
+    if (!opt) return null;
+    const raw = String(
+      (opt.dataset && opt.dataset.guideId) ||
+      opt.getAttribute?.("data-guide-id") ||
+      opt.value ||
+      ""
+    ).trim();
+    if (!raw || !UUID_RE.test(raw)) return null;
+    return raw;
+  }
+
+  function guideOptionId(row) {
+    return String(row?.id || row?.guideId || row?.guide_id || "").trim();
+  }
+
+  function buildInvitePayload({ email, role, firstName, lastName, guideId } = {}) {
+    const linked = Boolean(guideId);
+    const payload = {
+      email,
+      role,
+      guideId: linked ? String(guideId) : null
+    };
+    if (!linked) {
+      payload.firstName = firstName;
+      payload.lastName = lastName;
+    }
+    return payload;
+  }
+
+  global.SacramentoOpsUsers = { buildInvitePayload, readSelectedGuideId };
 
   function api() {
     return window.SacramentoOpsAdmin || {};
@@ -56,7 +92,7 @@
     const hint = el("ops-user-name-hint");
     if (!guide || !first || !last) return;
     const opt = guide.options[guide.selectedIndex];
-    const linked = Boolean(guide.value);
+    const linked = Boolean(readSelectedGuideId(guide));
     first.disabled = linked;
     last.disabled = linked;
     first.required = !linked;
@@ -68,23 +104,42 @@
     }
   }
 
+  let guidesLoadSeq = 0;
+
   async function loadGuides() {
     const select = el("ops-user-guide");
     if (!select) return;
+    const request = ++guidesLoadSeq;
+    const restoreId = readSelectedGuideId(select);
+    const restoreLabel = select.options[select.selectedIndex]?.dataset?.guideName || "";
     try {
       const data = await opsFetch("/api/ops/users/guides");
-      const current = select.value;
-      select.innerHTML = '<option value="">—</option>';
+      if (request !== guidesLoadSeq) return;
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "—";
+      select.replaceChildren(placeholder);
       (data.items || []).forEach((g) => {
+        const id = guideOptionId(g);
+        if (!UUID_RE.test(id)) return;
         const opt = document.createElement("option");
-        opt.value = g.id;
-        opt.textContent = g.display_name + (g.user_id ? " (vinculado)" : "");
+        opt.value = id;
+        opt.setAttribute("data-guide-id", id);
+        const name = g.display_name || g.displayName || "";
+        opt.dataset.guideName = name;
+        opt.textContent = name + ((g.user_id || g.userId) ? " (vinculado)" : "");
         select.appendChild(opt);
       });
-      select.value = current;
+      if (restoreId && [...select.options].some((opt) => opt.value === restoreId)) {
+        select.value = restoreId;
+      } else if (restoreLabel) {
+        const match = [...select.options].find((opt) => opt.dataset.guideName === restoreLabel);
+        if (match) select.value = match.value;
+      }
       syncCreateNameFields();
-    } catch {
-      /* finance/guide cannot list */
+    } catch (e) {
+      if (request !== guidesLoadSeq) return;
+      showStatus(e.message || "No se pudieron cargar los perfiles de guía.", "error");
     }
   }
 
@@ -171,26 +226,56 @@
     });
   }
 
+  function syncRoleGuideRequirement() {
+    const role = el("ops-user-role");
+    const guide = el("ops-user-guide");
+    if (!role || !guide) return;
+    const needsGuide = role.value === "guide";
+    guide.required = needsGuide;
+    const label = document.querySelector("label[for='ops-user-guide']");
+    if (label) label.textContent = needsGuide ? "Perfil de guía" : "Perfil de guía (opcional)";
+  }
+
   function bind() {
     const form = el("ops-user-create-form");
     const guide = el("ops-user-guide");
+    const role = el("ops-user-role");
     if (guide) guide.addEventListener("change", syncCreateNameFields);
+    if (role) role.addEventListener("change", () => {
+      syncRoleGuideRequirement();
+      syncCreateNameFields();
+    });
+    syncRoleGuideRequirement();
     if (form) {
       form.addEventListener("submit", async (ev) => {
         ev.preventDefault();
         try {
-          const guideId = el("ops-user-guide").value || null;
+          const guideSelect = el("ops-user-guide");
+          const selectedOpt = guideSelect?.options[guideSelect.selectedIndex];
+          const selectedLabel = selectedOpt?.dataset?.guideName || "";
+          const guideId = readSelectedGuideId(guideSelect);
+          if (el("ops-user-role").value === "guide" && !guideId) {
+            if (guideSelect?.selectedIndex > 0 || selectedLabel) {
+              throw new Error("No se pudo leer el perfil de guía seleccionado. Recargá la lista e intentá de nuevo.");
+            }
+            throw new Error("Seleccioná el perfil de guía existente.");
+          }
+          const payload = buildInvitePayload({
+            email: el("ops-user-email").value,
+            role: el("ops-user-role").value,
+            firstName: el("ops-user-first-name").value,
+            lastName: el("ops-user-last-name").value,
+            guideId
+          });
           const created = await opsFetch("/api/ops/users", {
             method: "POST",
-            json: {
-              email: el("ops-user-email").value,
-              role: el("ops-user-role").value,
-              firstName: guideId ? undefined : el("ops-user-first-name").value,
-              lastName: guideId ? undefined : el("ops-user-last-name").value,
-              guideId
-            }
+            json: payload
           });
+          if (payload.role === "guide" && !created.user?.guideId) {
+            throw new Error("La cuenta se creó sin vincular el perfil de guía.");
+          }
           form.reset();
+          syncRoleGuideRequirement();
           syncCreateNameFields();
           await loadUsers();
           await loadGuides();
@@ -208,12 +293,14 @@
     }
   }
 
-  bind();
-  window.addEventListener("ops-auth-ready", (ev) => {
-    const role = ev.detail?.role;
-    if (role === "admin" || role === "operations") {
-      loadUsers().catch(() => {});
-      loadGuides().catch(() => {});
-    }
-  });
-})();
+  if (typeof document !== "undefined") {
+    bind();
+    window.addEventListener("ops-auth-ready", (ev) => {
+      const role = ev.detail?.role;
+      if (role === "admin" || role === "operations") {
+        loadUsers().catch(() => {});
+        loadGuides().catch(() => {});
+      }
+    });
+  }
+})(typeof window !== "undefined" ? window : globalThis);
