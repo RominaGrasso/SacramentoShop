@@ -17,6 +17,25 @@
   const el = (id) => document.getElementById(id);
   const api = () => window.SacramentoOpsAdmin || {};
 
+  function portalPrefersCompactAgenda() {
+    return window.matchMedia("(max-width: 1023px)").matches;
+  }
+
+  function syncAgendaPresentation() {
+    document.querySelectorAll("[data-guide-agenda-mode]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.guideAgendaMode === mode));
+    });
+    document.querySelectorAll("[data-guide-agenda-view]").forEach((button) => {
+      button.setAttribute("aria-pressed", String(button.dataset.guideAgendaView === view));
+    });
+  }
+
+  function applyDefaultAgendaPresentation() {
+    mode = "week";
+    view = portalPrefersCompactAgenda() ? "board" : "calendar";
+    syncAgendaPresentation();
+  }
+
   async function guideFetch(path, options = {}) {
     const response = api().fetchOps
       ? await api().fetchOps(path, options)
@@ -279,6 +298,23 @@
     );
   }
 
+  function setAgendaMessage(text, kind = "") {
+    const node = el("guide-agenda-message");
+    if (!node) return;
+    node.dataset.kind = kind;
+    node.textContent = text;
+  }
+
+  function agendaErrorText(error) {
+    const status = Number(error?.status);
+    if (status === 401 || status === 403) {
+      return error.message && !/^Error \d+$/.test(error.message)
+        ? error.message
+        : "No autorizado. Iniciá sesión de nuevo o pedí acceso al portal.";
+    }
+    return error?.message || "No se pudo cargar tu agenda. Intentá de nuevo.";
+  }
+
   function render() {
     const schedule = window.SacramentoOpsSchedule;
     schedule.render(el("guide-agenda-calendar"), items, {
@@ -289,9 +325,11 @@
       showOperational: true,
       onOpenActivity: openActivityDetail
     });
-    el("guide-agenda-message").textContent = items.length
-      ? `${items.length} ${items.length === 1 ? "actividad" : "actividades"}`
-      : "No tenés actividades para este período con el estado seleccionado.";
+    if (items.length) {
+      setAgendaMessage(`${items.length} ${items.length === 1 ? "actividad" : "actividades"}`);
+      return;
+    }
+    setAgendaMessage("No tenés actividades para este período con el estado seleccionado.", "empty");
   }
 
   function renderLoading() {
@@ -304,7 +342,7 @@
       showOperational: true,
       onOpenActivity: openActivityDetail
     });
-    el("guide-agenda-message").textContent = "Actualizando tu agenda…";
+    setAgendaMessage("Actualizando tu agenda…", "loading");
   }
 
   async function loadIdentity() {
@@ -367,8 +405,9 @@
     } catch (error) {
       if (!active || currentRequest !== requestId) return;
       items = [];
-      render();
-      el("guide-agenda-message").textContent = error.message;
+      const calendar = el("guide-agenda-calendar");
+      if (calendar) calendar.innerHTML = "";
+      setAgendaMessage(agendaErrorText(error), "error");
       for (const id of ["guide-kpi-upcoming", "guide-kpi-completed", "guide-kpi-passengers"]) {
         el(id).textContent = "—";
       }
@@ -378,17 +417,13 @@
   function setMode(nextMode) {
     if (mode === nextMode) return;
     mode = nextMode;
-    document.querySelectorAll("[data-guide-agenda-mode]").forEach((button) => {
-      button.setAttribute("aria-pressed", String(button.dataset.guideAgendaMode === mode));
-    });
+    syncAgendaPresentation();
     loadAgenda();
   }
 
   function setView(nextView) {
     view = nextView;
-    document.querySelectorAll("[data-guide-agenda-view]").forEach((button) => {
-      button.setAttribute("aria-pressed", String(button.dataset.guideAgendaView === view));
-    });
+    syncAgendaPresentation();
     render();
   }
 
@@ -628,6 +663,7 @@
         return;
       }
       el("guide-agenda-date").value = window.SacramentoOpsSchedule.today();
+      applyDefaultAgendaPresentation();
       loadIdentity().catch(() => {});
       loadAgenda();
     });

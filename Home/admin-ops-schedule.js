@@ -4,6 +4,7 @@
   const TZ = "America/Montevideo";
   const LANG = { es: "Español", en: "Inglés", pt: "Portugués", mixed: "Mixto" };
   const WEEKDAYS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+  const WEEKDAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -148,7 +149,7 @@
       }).join("");
       weeks.push(`<tr>${cells}</tr>`);
     }
-    container.innerHTML = `<table class="ops-calendar"><thead><tr>${WEEKDAYS.map((day) => `<th scope="col">${day}</th>`).join("")}</tr></thead>
+    container.innerHTML = `<table class="ops-calendar"><thead><tr>${WEEKDAYS.map((day, index) => `<th scope="col"><abbr class="ops-weekday-abbr" title="${esc(day)}">${WEEKDAY_SHORT[index]}</abbr><span class="ops-weekday-full">${esc(day)}</span></th>`).join("")}</tr></thead>
       <tbody>${weeks.join("")}</tbody></table>`;
   }
 

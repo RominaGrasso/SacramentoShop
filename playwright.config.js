@@ -33,7 +33,7 @@ module.exports = defineConfig({
     },
     {
       name: "webkit",
-      testMatch: /ops-auth\.spec\.js/,
+      testMatch: /ops-auth\.spec\.js|ops-guide-portal-responsive\.spec\.js/,
       use: { ...devices["Desktop Safari"] }
     }
   ],
