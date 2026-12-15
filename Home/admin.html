@@ -11,7 +11,7 @@
 <link href="admin.css?v=20261213imports" rel="stylesheet"/>
 <link href="admin-ops-people.css?v=20261213admin-contrast" rel="stylesheet"/>
 <link href="admin-ops-imports.css?v=20261214imports-68" rel="stylesheet"/>
-<link href="admin-ops-guide-portal.css?v=20261213guide-availability" rel="stylesheet"/>
+<link href="admin-ops-guide-portal.css?v=20261215portal-mobile4" rel="stylesheet"/>
 
 </head>
 <body>
@@ -89,8 +89,8 @@
 <button aria-pressed="false" class="admin-btn secondary" data-guide-agenda-mode="month" type="button">Mes</button>
 </div>
 <div aria-label="Presentación" class="ops-agenda-views" role="group">
-<button aria-pressed="true" class="admin-btn secondary" data-guide-agenda-view="calendar" type="button">Calendario</button>
-<button aria-pressed="false" class="admin-btn secondary" data-guide-agenda-view="board" type="button">Tablero</button>
+<button aria-pressed="false" class="admin-btn secondary" data-guide-agenda-view="calendar" type="button">Calendario</button>
+<button aria-pressed="true" class="admin-btn secondary" data-guide-agenda-view="board" type="button">Tablero</button>
 </div>
 <div class="ops-agenda-nav guide-agenda-nav">
 <button aria-label="Período anterior" class="admin-btn secondary" id="btn-guide-agenda-prev" type="button">Anterior</button>
@@ -102,7 +102,7 @@
 <div class="ops-agenda-filters guide-agenda-filters">
 <label for="guide-agenda-status">Estado operativo<select id="guide-agenda-status"><option value="">Todos</option><option value="pending_confirmation">Pendiente de confirmación</option><option value="confirmed">Confirmada</option><option value="pending_review">Pendiente de revisión</option><option value="completed">Realizada</option><option value="no_show">No show</option><option value="cancelled">Cancelada</option><option value="mixed">Estados mixtos</option></select></label>
 </div>
-<p aria-live="polite" class="admin-meta ops-agenda-message" id="guide-agenda-message"></p>
+<p aria-live="polite" class="admin-meta ops-agenda-message" data-kind="" id="guide-agenda-message"></p>
 <div aria-label="Mi calendario de actividades" class="ops-calendar-wrap" id="guide-agenda-calendar" role="region" tabindex="0"></div>
 </section>
 <section aria-labelledby="guide-availability-title" class="guide-agenda" hidden="" id="guide-availability-panel">
@@ -729,9 +729,9 @@
 <script src="admin-ops-nav.js?v=20261213imports"></script>
 <script src="admin-ops-users.js?v=20261215guide-link"></script>
 <script src="admin-ops-reservations.js?v=20261214csrf-cookie"></script>
-<script src="admin-ops-schedule.js?v=20261213guide-detail"></script>
+<script src="admin-ops-schedule.js?v=20261215portal-mobile"></script>
 <script src="admin-ops-availability.js?v=20261213guide-availability"></script>
-<script src="admin-ops-guide-portal.js?v=20261214csrf-cookie"></script>
+<script src="admin-ops-guide-portal.js?v=20261215portal-mobile4"></script>
 <script src="admin-ops-board.js?v=20261214csrf-cookie"></script>
 <script src="admin-ops-notices.js?v=20261214csrf-cookie"></script>
 <script src="admin-ops-people.js?v=20261214csrf-cookie"></script>

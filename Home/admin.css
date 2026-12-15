@@ -1384,6 +1384,10 @@ body *:not(.mono) {
   border-collapse: collapse;
 }
 
+.ops-weekday-abbr {
+  display: none;
+}
+
 .ops-calendar th {
   padding: 0.5rem 0.3rem;
   background: var(--admin-blue-soft);

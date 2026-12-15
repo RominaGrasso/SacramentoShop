@@ -19,7 +19,7 @@
 }
 
 .guide-portal-head {
-  display: flex;
+  display: grid;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
@@ -40,19 +40,27 @@
 }
 
 .guide-portal-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0.45rem;
 }
 
 .guide-portal-nav > span,
 .guide-portal-nav > button {
-  min-height: 2.2rem;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  min-height: 44px;
   box-sizing: border-box;
   border: 1px solid var(--admin-blue-mid);
-  border-radius: 999px;
+  width: 100%;
+  height: 100%;
+  border-radius: 8px;
   padding: 0.42rem 0.7rem;
+  text-align: center;
   background: var(--admin-white);
   color: var(--admin-ink);
   font: inherit;
@@ -136,13 +144,177 @@
   color: var(--admin-ink);
 }
 
-body.is-guide-portal .admin-page-title {
-  color: var(--admin-ink);
+body.is-guide-portal {
+  overflow-x: visible;
+}
+
+body.is-guide-portal .admin-shell,
+body.is-guide-portal .admin-wrap,
+body.is-guide-portal .guide-portal,
+body.is-guide-portal .guide-portal-head,
+body.is-guide-portal .guide-agenda,
+body.is-guide-portal .guide-kpi,
+body.is-guide-portal .ops-calendar-wrap {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+body.is-guide-portal .admin-wrap {
+  padding-inline: 0;
+}
+
+body.is-guide-portal .admin-topbar {
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+body.is-guide-portal .admin-page-title,
+body.is-guide-portal .admin-user-meta {
+  display: none;
+}
+
+body.is-guide-portal .admin-logo {
+  width: min(168px, 48vw);
+  height: auto;
+}
+
+body.is-guide-portal .admin-topbar-actions {
+  width: auto;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+
+body.is-guide-portal .ops-bell > button {
+  width: 44px;
+  height: 44px;
 }
 
 body.is-guide-portal #ops-module-nav,
 body.is-guide-portal #btn-logout {
   display: none !important;
+}
+
+body.is-guide-portal .ops-calendar,
+body.is-guide-portal .ops-kanban {
+  min-width: 0;
+  width: 100%;
+}
+
+body.is-guide-portal .ops-weekday-full {
+  display: none;
+}
+
+body.is-guide-portal .ops-weekday-abbr {
+  display: inline;
+  text-decoration: none;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+body.is-guide-portal .ops-calendar .ops-schedule-card {
+  overflow: hidden;
+}
+
+body.is-guide-portal .ops-calendar .ops-schedule-card > .admin-link-btn,
+body.is-guide-portal .ops-calendar .ops-schedule-card > strong {
+  display: block;
+  max-width: 100%;
+  min-height: 44px;
+  overflow: hidden;
+  padding: 0.45rem 0.12rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+body.is-guide-portal .guide-agenda-controls.ops-agenda-controls,
+body.is-guide-portal .guide-agenda-nav.ops-agenda-nav,
+body.is-guide-portal .guide-agenda-controls > .ops-agenda-views {
+  display: grid;
+  gap: 0.45rem;
+  width: 100%;
+  min-width: 0;
+}
+
+body.is-guide-portal .guide-agenda-controls {
+  grid-template-columns: 1fr;
+}
+
+body.is-guide-portal .guide-agenda-controls > .ops-agenda-views:first-child,
+body.is-guide-portal .guide-agenda-nav {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+body.is-guide-portal .guide-agenda-controls > .ops-agenda-views:nth-child(2) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+body.is-guide-portal .guide-agenda-controls .admin-btn,
+body.is-guide-portal .guide-agenda-nav .admin-btn {
+  width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding-inline: 0.35rem;
+}
+
+body.is-guide-portal .guide-agenda-nav input[type="date"] {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+
+.guide-agenda-filters {
+  max-width: none;
+}
+
+.guide-agenda-filters select {
+  min-height: 44px;
+}
+
+#guide-agenda-message[data-kind="empty"],
+#guide-agenda-message[data-kind="error"],
+#guide-agenda-message[data-kind="loading"],
+#guide-availability-message[data-kind="error"],
+#guide-availability-message[data-kind="ok"],
+#guide-availability-message[data-kind="warn"] {
+  border-radius: 8px;
+  padding: 0.7rem 0.8rem;
+}
+
+#guide-agenda-message[data-kind="empty"] {
+  border: 1px dashed var(--admin-blue-mid);
+  background: var(--admin-blue-soft);
+  color: var(--admin-ink-muted);
+}
+
+#guide-agenda-message[data-kind="error"],
+#guide-availability-message[data-kind="error"] {
+  border: 1px solid var(--admin-error-border);
+  background: var(--admin-error-bg);
+  color: var(--admin-error-text);
+  font-weight: 600;
+}
+
+#guide-agenda-message[data-kind="loading"] {
+  border: 1px solid var(--admin-blue-mid);
+  background: var(--admin-white);
+}
+
+#guide-availability-message[data-kind="ok"] {
+  border: 1px solid var(--admin-ok-border);
+  background: var(--admin-ok-bg);
+  color: var(--admin-ok-text);
+}
+
+#guide-availability-message[data-kind="warn"] {
+  border: 1px solid #e6a700;
+  background: #fff7d6;
+  color: var(--admin-ink);
 }
 
 .guide-activity-dialog {
@@ -424,94 +596,104 @@ body.is-guide-portal #btn-logout {
   justify-self: start;
 }
 
-@media (max-width: 760px) {
+@media (max-width: 1023px) {
   body.is-guide-portal .admin-shell {
-    margin: 0.3rem;
+    margin: 0.4rem;
     padding: 0.55rem;
+    border-radius: 14px;
   }
 
-  body.is-guide-portal .admin-topbar {
-    gap: 0.35rem;
-  }
-
-  body.is-guide-portal .admin-page-title,
-  body.is-guide-portal .admin-user-meta {
-    display: none;
+  body.is-guide-portal .admin-panel.guide-portal {
+    padding: 0.55rem;
   }
 
   .guide-portal {
     gap: 0.6rem;
-    padding: 0.6rem;
   }
 
-  .guide-portal-head {
-    display: grid;
-  }
-
-  .guide-portal-nav {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .guide-portal-nav > span,
-  .guide-portal-nav > button {
-    width: 100%;
-    border-radius: 8px;
-    text-align: center;
+  .guide-portal-head,
+  .guide-agenda {
+    padding: 0.7rem;
   }
 
   .guide-kpi {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.4rem;
   }
 
   .guide-kpi article {
-    padding: 0.55rem;
+    padding: 0.5rem 0.4rem;
   }
 
   .guide-kpi p {
     font-size: 0.68rem;
+    overflow-wrap: break-word;
   }
 
   .guide-kpi strong {
     font-size: 1.15rem;
   }
 
-  .guide-agenda-controls,
-  .guide-agenda-nav {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
+  body.is-guide-portal .ops-kanban {
+    grid-template-columns: 1fr;
   }
 
-  .guide-agenda-controls > .ops-agenda-views {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  body.is-guide-portal .ops-calendar th,
+  body.is-guide-portal .ops-calendar td {
+    padding: 0.28rem 0.1rem;
+    vertical-align: top;
   }
 
-  .guide-agenda-controls > .ops-agenda-views:nth-child(2) {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  body.is-guide-portal .ops-calendar th {
+    font-size: 0.68rem;
   }
 
-  .guide-agenda-controls .admin-btn {
-    width: 100%;
-    min-width: 0;
-    padding-inline: 0.35rem;
+  body.is-guide-portal .ops-schedule-card {
+    padding: 0.35rem;
+    font-size: 0.7rem;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
-  .guide-agenda-nav input[type="date"] {
-    grid-column: 1 / -1;
-    width: 100%;
-    box-sizing: border-box;
+  body.is-guide-portal .ops-schedule-day .ops-schedule-card > .admin-link-btn {
+    min-height: 44px;
+    padding: 0.4rem 0.15rem;
   }
 
-  .guide-agenda-filters {
-    max-width: none;
+  body.is-guide-portal .ops-calendar .ops-schedule-card {
+    overflow: hidden;
   }
 
-  .guide-agenda .ops-calendar,
-  .guide-agenda .ops-kanban {
-    min-width: 620px;
+  body.is-guide-portal .ops-calendar .ops-schedule-card > .admin-link-btn {
+    display: block;
+    min-height: 44px;
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0.45rem 0.1rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  body.is-guide-portal .ops-calendar .ops-schedule-card-head {
+    display: block;
+    font-size: 0.62rem;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  body.is-guide-portal .ops-calendar .ops-schedule-card-meta,
+  body.is-guide-portal .ops-calendar .ops-schedule-location,
+  body.is-guide-portal .ops-calendar .ops-schedule-note {
+    display: none;
+  }
+
+  body.is-guide-portal .ops-calendar .ops-status-pill {
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .guide-agenda .ops-schedule-day {
@@ -534,5 +716,82 @@ body.is-guide-portal #btn-logout {
 
   .guide-detail-summary {
     grid-template-columns: 1fr;
+  }
+
+  .guide-result-actions,
+  .guide-result-confirm-actions,
+  .avail-slot,
+  .guide-exception-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 430px) {
+  body.is-guide-portal .admin-logo {
+    width: min(132px, 42vw);
+  }
+
+  .guide-kpi {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .guide-kpi article:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (min-width: 1024px) {
+  body.is-guide-portal .ops-weekday-full {
+    display: inline;
+  }
+
+  body.is-guide-portal .ops-weekday-abbr {
+    display: none;
+  }
+
+  .guide-portal-head {
+    display: flex;
+    align-items: center;
+  }
+
+  .guide-portal-nav {
+    display: flex;
+    flex-wrap: wrap;
+    width: auto;
+    gap: 0.35rem;
+  }
+
+  .guide-portal-nav > span,
+  .guide-portal-nav > button {
+    width: auto;
+    height: auto;
+    border-radius: 999px;
+  }
+
+  body.is-guide-portal .guide-agenda-controls.ops-agenda-controls {
+    display: grid;
+    grid-template-columns: minmax(0, auto) minmax(0, auto) minmax(0, 1fr);
+    align-items: start;
+    justify-content: stretch;
+    gap: 0.65rem;
+  }
+
+  body.is-guide-portal .guide-agenda-controls > .ops-agenda-views,
+  body.is-guide-portal .guide-agenda-nav.ops-agenda-nav {
+    display: flex;
+    flex-wrap: wrap;
+    width: auto;
+  }
+
+  body.is-guide-portal .guide-agenda-controls.ops-agenda-controls .admin-btn,
+  body.is-guide-portal .guide-agenda-nav.ops-agenda-nav .admin-btn {
+    width: auto;
+    flex: 0 1 auto;
+  }
+
+  body.is-guide-portal .guide-agenda-nav input[type="date"] {
+    grid-column: auto;
+    width: auto;
+    min-width: 10.5rem;
   }
 }
